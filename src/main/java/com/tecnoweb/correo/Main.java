@@ -7,15 +7,21 @@ package com.tecnoweb.correo;
 import com.tecnoweb.correo.client.ClientPOP3;
 import com.tecnoweb.correo.dato.CredentialDTO;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
+import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
 import jakarta.persistence.EntityManager;
+import java.util.logging.Logger;
 
 public class Main {
 
+    private static final Logger LOGGER = Logger.getLogger(Main.class.getName());
+
     public static void main(String[] args) {
+        LoggingConfigurator.configure();
+
         EntityManager em = null;
         try {
             em = HibernateUtil.getEntityManager();
-            System.out.println("[Hibernate] Conexion a la base de datos verificada.");
+            LOGGER.info("Conexion a la base de datos verificada.");
         } finally {
             if (em != null && em.isOpen()) {
                 em.close();

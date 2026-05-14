@@ -5,11 +5,13 @@
 package com.tecnoweb.correo.client;
 
 import com.tecnoweb.correo.dato.CredentialDTO;
-import com.tecnoweb.correo.dato.MessageDTO;
-import com.tecnoweb.correo.handler.HanddlerMessage;
+import com.tecnoweb.correo.shared.core.application.EmailCommandApplicationService;
+import com.tecnoweb.correo.shared.core.email.EmailMessage;
 
 import java.io.IOException;
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.mail.*;
 import javax.mail.internet.InternetAddress;
 
@@ -18,10 +20,13 @@ import javax.mail.internet.InternetAddress;
  * @author USER
  */
 public class ClientPOP3 {
+    private static final Logger LOGGER = Logger.getLogger(ClientPOP3.class.getName());
     private CredentialDTO credencial;
+    private final EmailCommandApplicationService applicationService;
 
     public ClientPOP3(CredentialDTO credentialDTO) {
         this.credencial = credentialDTO;// El puerto predeterminado para POP3 es 110
+        this.applicationService = new EmailCommandApplicationService();
     }
 
     public void iniciar() {
@@ -29,7 +34,7 @@ public class ClientPOP3 {
             try {
                 procesarMensaje();
             } catch (Exception e) {
-                System.out.println("POP3 error: " + e.getMessage());
+                LOGGER.log(Level.WARNING, "POP3 error", e);
             }
 
             try {
@@ -42,7 +47,7 @@ public class ClientPOP3 {
         Store store = null;
         Folder folder = null;
         try {
-            System.out.println("Intentando conectar al servidor...");
+            LOGGER.info("Intentando conectar al servidor POP3...");
 
             Properties properties = new Properties();
             properties.put("mail.pop3.host", credencial.getMail_host());
@@ -56,7 +61,7 @@ public class ClientPOP3 {
             folder.open(Folder.READ_WRITE);
 
             Message[] messages = folder.getMessages();
-            System.out.println("Cantidad de mensajes..." + messages.length);
+            LOGGER.info("Cantidad de mensajes: " + messages.length);
 
             if (messages.length == 0) return;
 
@@ -67,27 +72,23 @@ public class ClientPOP3 {
                     String subject = message.getSubject();
                     String body = getTextFromMessage(message);
 
-                    System.out.println("Procesando mensaje " + (i + 1) + " de " + messages.length);
-                    System.out.println("De: " + from);
-                    System.out.println("Cuerpo: " + body);
+                    LOGGER.info("Procesando mensaje " + (i + 1) + " de " + messages.length + " de: " + from);
 
                     String receptor = from;
                     String asunto = subject;
                     String cuerpo = body;
-                    System.out.println("receptor: " + receptor);
-                    System.out.println("asunto: " + asunto);
-                    System.out.println("cuerpo: " + cuerpo);
+                    LOGGER.fine("Asunto: " + asunto);
+                    LOGGER.fine("Cuerpo: " + cuerpo);
 
-                    MessageDTO mensaje = new MessageDTO(receptor, asunto);
-                    HanddlerMessage handdlerMessage = new HanddlerMessage(credencial, mensaje);
-                    handdlerMessage.responderMensaje();
+                    EmailMessage emailMessage = new EmailMessage(receptor, asunto, cuerpo);
+                    applicationService.process(credencial, emailMessage);
                 } catch (Exception e) {
-                    System.out.println("Error al procesar mensaje: " + e.getMessage());
+                    LOGGER.log(Level.WARNING, "Error al procesar mensaje", e);
                 } finally {
                     try {
                         message.setFlag(Flags.Flag.DELETED, true);
                     } catch (Exception e) {
-                        System.out.println("No se pudo marcar el mensaje como eliminado: " + e.getMessage());
+                        LOGGER.log(Level.WARNING, "No se pudo marcar el mensaje como eliminado", e);
                     }
                 }
             }

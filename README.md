@@ -27,7 +27,22 @@ DB_PORT=5432
 DB_USER=user_example
 DB_PASS=password_example
 DB_DATABASE=db_example
+
+HIBERNATE_LOG_LEVEL=WARNING
+HIBERNATE_SHOW_SQL=false
+HIBERNATE_FORMAT_SQL=false
+
+APP_LOG_FORMAT=maven
+APP_LOG_LEVEL=INFO
+APP_LOG_COLORS=true
 ```
+
+- `HIBERNATE_LOG_LEVEL`: nivel de logs de Hibernate (`SEVERE`, `WARNING`, `INFO`, etc.).
+- `HIBERNATE_SHOW_SQL`: `true/false` para imprimir SQL generado.
+- `HIBERNATE_FORMAT_SQL`: `true/false` para formatear SQL en consola.
+- `APP_LOG_FORMAT`: `maven` para ver logs tipo `[INFO] ...`, `jul` para formato Java por defecto.
+- `APP_LOG_LEVEL`: nivel global de logs de la aplicacion (`INFO`, `WARNING`, `SEVERE`, etc.).
+- `APP_LOG_COLORS`: `true/false` para colorear niveles en consola cuando usas formato `maven`.
 
 ## Comandos
 

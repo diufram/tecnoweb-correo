@@ -7,6 +7,8 @@ package com.tecnoweb.correo.client;
 import com.tecnoweb.correo.dato.CredentialDTO;
 
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.mail.Authenticator;
 import javax.mail.Message;
 import javax.mail.MessagingException;
@@ -21,6 +23,8 @@ import javax.mail.internet.MimeMessage;
  * @author USER
  */
 public class ClientSMTP {
+
+    private static final Logger LOGGER = Logger.getLogger(ClientSMTP.class.getName());
 
     private CredentialDTO credencial;
 
@@ -58,7 +62,7 @@ public class ClientSMTP {
         }
 
         try {
-            System.out.println("[SMTP] Preparando envio a: " + destinatario + " usando host=" + credencial.getMail_host() + " puerto=" + credencial.getPort_smtp() + " auth=" + credencial.isSmtp_auth());
+            LOGGER.info("Preparando envio a: " + destinatario + " usando host=" + credencial.getMail_host() + " puerto=" + credencial.getPort_smtp() + " auth=" + credencial.isSmtp_auth());
             Message message = new MimeMessage(session);
             message.setFrom(new InternetAddress(credencial.getMail_email()));
             message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(destinatario));
@@ -66,10 +70,9 @@ public class ClientSMTP {
             message.setContent(cuerpo, "text/html; charset=utf-8");
 
             Transport.send(message);
-            System.out.println("[SMTP] Correo enviado con exito a: " + destinatario + " | asunto: " + asunto);
+            LOGGER.info("Correo enviado con exito a: " + destinatario + " | asunto: " + asunto);
         } catch (MessagingException e) {
-            System.out.println("[SMTP] Error enviando correo a " + destinatario + ": " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Error enviando correo a " + destinatario, e);
         }
     }
 }
