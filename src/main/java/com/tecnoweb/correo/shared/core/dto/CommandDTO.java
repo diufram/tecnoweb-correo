@@ -1,13 +1,5 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-package com.tecnoweb.correo.dato;
+package com.tecnoweb.correo.shared.core.dto;
 
-/**
- *
- * @author USER
- */
 public class CommandDTO {
 
     private String command;
@@ -65,10 +57,10 @@ public class CommandDTO {
         String atr = "";
         String[] atributos = this.parameters[1].split(",");
 
-        for (int i = 0; i < atributos.length-1; i++) {
+        for (int i = 0; i < atributos.length - 1; i++) {
             atr = atr + (atributos[i].split("=").length == 1 ? atributos[i] : atributos[i].split("=")[0]) + ", ";
         }
-        atr=atr+(atributos[atributos.length-1].split("=").length == 1 ? atributos[atributos.length-1] : atributos[atributos.length-1].split("=")[0]);
+        atr = atr + (atributos[atributos.length - 1].split("=").length == 1 ? atributos[atributos.length - 1] : atributos[atributos.length - 1].split("=")[0]);
         return atr;
     }
 

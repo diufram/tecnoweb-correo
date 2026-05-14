@@ -1,7 +1,6 @@
 package com.tecnoweb.correo.shared.core.command;
 
-import com.tecnoweb.correo.dato.CommandDTO;
-import com.tecnoweb.correo.help.Lexer;
+import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 
 public class CommandParser {
 

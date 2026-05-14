@@ -1,13 +1,5 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-package com.tecnoweb.correo.dato;
+package com.tecnoweb.correo.shared.core.dto;
 
-/**
- *
- * @author USER
- */
 public class ResponseDTO {
 
     private String title;
@@ -48,13 +40,13 @@ public class ResponseDTO {
         this.error = error;
     }
 
-    public String MatrizToString() {
+    public String matrizToString() {
         String data = "";
         for (int i = 0; i < this.data.length; i++) {
             for (int j = 0; j < this.data[i].length - 1; j++) {
-                data = data + (this.data[i][j]==null?" - ":this.data[i][j]) + ", ";
+                data = data + (this.data[i][j] == null ? " - " : this.data[i][j]) + ", ";
             }
-            data = data + (this.data[i][this.data[i].length - 1]==null?" - ":this.data[i][this.data[i].length-1]) + "\n";
+            data = data + (this.data[i][this.data[i].length - 1] == null ? " - " : this.data[i][this.data[i].length - 1]) + "\n";
         }
         return data;
     }

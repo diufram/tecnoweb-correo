@@ -1,28 +1,19 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-package com.tecnoweb.correo.help;
+package com.tecnoweb.correo.shared.core.command;
 
-import com.tecnoweb.correo.dato.CommandDTO;
-
+import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import java.util.regex.Pattern;
 
-/**
- *
- * @author USER
- */
 public class Lexer {
 
-    private Pattern patronStart;
-    private Pattern patronHelp;
-    private Pattern patronList;
-    private Pattern patronListAttributes;
-    private Pattern patronInsert;
-    private Pattern patronUpdate;
-    private Pattern patronShow;
-    private Pattern patronDelete;
-    private Pattern patronAtention;
+    private final Pattern patronStart;
+    private final Pattern patronHelp;
+    private final Pattern patronList;
+    private final Pattern patronListAttributes;
+    private final Pattern patronInsert;
+    private final Pattern patronUpdate;
+    private final Pattern patronShow;
+    private final Pattern patronDelete;
+    private final Pattern patronAtention;
 
     public Lexer() {
         this.patronStart = Pattern.compile("^START\\[\\];$");
@@ -56,7 +47,6 @@ public class Lexer {
             String[] attributes = extractAttributes(normalized);
             return new CommandDTO("LIST", new String[]{tableName, String.join(",", attributes)});
         } else if (patronInsert.matcher(normalized).matches()) {
-            System.out.println("ingresa al insertar del input: " + normalized);
             String tableName = extractTableName(normalized);
             String[] keyValues = extractKeyValues(normalized);
             return new CommandDTO("INSERT", new String[]{tableName, String.join(",", keyValues)});
@@ -100,23 +90,4 @@ public class Lexer {
         int end = input.indexOf(']');
         return input.substring(start, end);
     }
-
-    /*public static void main(String[] args) {
-        Lexer analizador = new Lexer();
-        CommandDTO comando = analizador.analizarMensaje("INSERT[users:ci=1,name=christian celso,lastname=mamani soliz];");
-        System.out.println("Comando: " + comando.getCommand());
-        System.out.println("Parametro: " + comando.getParametersToString());
-        System.out.println("tabla: " + comando.getNameTable());
-        System.out.println("atributos: " + comando.getAttributesNameToString());
-        System.out.println("atributos con valor: " + comando.getAttributesValueToString());
-        System.out.println("filas: " + comando.getAttributesValue().length);
-        System.out.println("columnas: " + comando.getAttributesValue()[0].length);
-
-        UserDTO user = new UserDTO();
-        for (int i = 0; i < comando.getAttributesValue().length; i++) {
-            user.setAttribute(comando.getAttributesValue()[i][0], comando.getAttributesValue()[i][1]);
-        }
-        System.out.println("ci: "+user.getCi());
-        System.out.println("nombre: "+user.getName());
-    }*/
 }

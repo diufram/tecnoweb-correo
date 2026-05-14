@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.inventarios;
 
-import com.tecnoweb.correo.dato.ResponseDTO;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Inventario;
 import java.util.ArrayList;
 import java.util.List;

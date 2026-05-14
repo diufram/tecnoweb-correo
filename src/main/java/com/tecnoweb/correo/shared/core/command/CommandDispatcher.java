@@ -1,20 +1,19 @@
 package com.tecnoweb.correo.shared.core.command;
 
-import com.tecnoweb.correo.client.ClientSMTP;
-import com.tecnoweb.correo.dato.CommandDTO;
-import com.tecnoweb.correo.dato.CredentialDTO;
-import com.tecnoweb.correo.dato.ResponseDTO;
 import com.tecnoweb.correo.modules.clientes.ClienteService;
 import com.tecnoweb.correo.modules.inventarios.InventarioService;
 import com.tecnoweb.correo.modules.lotes.LoteService;
 import com.tecnoweb.correo.modules.productos.ProductoService;
+import com.tecnoweb.correo.shared.core.dto.CommandDTO;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.email.EmailMessage;
 import com.tecnoweb.correo.shared.core.response.HtmlResponseRenderer;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.SmtpEmailClient;
 
 public class CommandDispatcher {
 
     private final HtmlResponseRenderer htmlRenderer;
-    private final LegacyCommandBridge legacyBridge;
     private final ClienteService clienteService;
     private final ProductoService productoService;
     private final LoteService loteService;
@@ -22,26 +21,25 @@ public class CommandDispatcher {
 
     public CommandDispatcher() {
         this.htmlRenderer = new HtmlResponseRenderer();
-        this.legacyBridge = new LegacyCommandBridge();
         this.clienteService = new ClienteService();
         this.productoService = new ProductoService();
         this.loteService = new LoteService();
         this.inventarioService = new InventarioService();
     }
 
-    public void dispatch(CredentialDTO credentialDTO, EmailMessage emailMessage, CommandDTO command) {
+    public void dispatch(MailCredentials credentials, EmailMessage emailMessage, CommandDTO command) {
         String commandName = command == null ? "ERROR" : command.getCommand();
-        ClientSMTP smtp = new ClientSMTP(credentialDTO);
+        SmtpEmailClient smtp = new SmtpEmailClient(credentials);
 
         switch (commandName) {
             case "START":
-                smtp.enviarCorreo(emailMessage.getFrom(), "START", htmlRenderer.renderStart());
+                smtp.sendEmail(emailMessage.getFrom(), "START", htmlRenderer.renderStart());
                 return;
             case "HELP":
-                smtp.enviarCorreo(emailMessage.getFrom(), "HELP", htmlRenderer.renderHelp());
+                smtp.sendEmail(emailMessage.getFrom(), "HELP", htmlRenderer.renderHelp());
                 return;
             case "ERROR":
-                smtp.enviarCorreo(emailMessage.getFrom(), "ERROR", htmlRenderer.renderInvalidCommand(emailMessage.getSubject()));
+                smtp.sendEmail(emailMessage.getFrom(), "ERROR", htmlRenderer.renderInvalidCommand(emailMessage.getSubject()));
                 return;
             case "LIST":
                 if (isClientes(command)) {
@@ -51,116 +49,116 @@ public class CommandDispatcher {
                     } else {
                         listResponse = clienteService.all();
                     }
-                    smtp.enviarCorreo(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
                     return;
                 }
                 if (isProductos(command)) {
                     ResponseDTO listResponse = hasAttributeSelection(command)
                             ? productoService.listAtr(command.getAttributesName())
                             : productoService.all();
-                    smtp.enviarCorreo(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
                     return;
                 }
                 if (isLotes(command)) {
                     ResponseDTO listResponse = hasAttributeSelection(command)
                             ? loteService.listAtr(command.getAttributesName())
                             : loteService.all();
-                    smtp.enviarCorreo(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
                     return;
                 }
                 if (isInventarios(command)) {
                     ResponseDTO listResponse = hasAttributeSelection(command)
                             ? inventarioService.listAtr(command.getAttributesName())
                             : inventarioService.all();
-                    smtp.enviarCorreo(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), listResponse.getTitle(), htmlRenderer.renderResponse(listResponse));
                     return;
                 }
                 break;
             case "SHOW":
                 if (isClientes(command)) {
                     ResponseDTO showResponse = clienteService.find(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
                     return;
                 }
                 if (isProductos(command)) {
                     ResponseDTO showResponse = productoService.find(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
                     return;
                 }
                 if (isLotes(command)) {
                     ResponseDTO showResponse = loteService.find(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
                     return;
                 }
                 if (isInventarios(command)) {
                     ResponseDTO showResponse = inventarioService.find(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), showResponse.getTitle(), htmlRenderer.renderResponse(showResponse));
                     return;
                 }
                 break;
             case "INSERT":
                 if (isClientes(command)) {
                     ResponseDTO createResponse = clienteService.create(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
                     return;
                 }
                 if (isProductos(command)) {
                     ResponseDTO createResponse = productoService.create(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
                     return;
                 }
                 if (isLotes(command)) {
                     ResponseDTO createResponse = loteService.create(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
                     return;
                 }
                 if (isInventarios(command)) {
                     ResponseDTO createResponse = inventarioService.create(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), createResponse.getTitle(), htmlRenderer.renderResponse(createResponse));
                     return;
                 }
                 break;
             case "UPDATE":
                 if (isClientes(command)) {
                     ResponseDTO updateResponse = clienteService.update(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
                     return;
                 }
                 if (isProductos(command)) {
                     ResponseDTO updateResponse = productoService.update(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
                     return;
                 }
                 if (isLotes(command)) {
                     ResponseDTO updateResponse = loteService.update(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
                     return;
                 }
                 if (isInventarios(command)) {
                     ResponseDTO updateResponse = inventarioService.update(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), updateResponse.getTitle(), htmlRenderer.renderResponse(updateResponse));
                     return;
                 }
                 break;
             case "DELETE":
                 if (isClientes(command)) {
                     ResponseDTO deleteResponse = clienteService.delete(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
                     return;
                 }
                 if (isProductos(command)) {
                     ResponseDTO deleteResponse = productoService.delete(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
                     return;
                 }
                 if (isLotes(command)) {
                     ResponseDTO deleteResponse = loteService.delete(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
                     return;
                 }
                 if (isInventarios(command)) {
                     ResponseDTO deleteResponse = inventarioService.delete(command.getAttributesValue());
-                    smtp.enviarCorreo(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
+                    smtp.sendEmail(emailMessage.getFrom(), deleteResponse.getTitle(), htmlRenderer.renderResponse(deleteResponse));
                     return;
                 }
                 break;
@@ -168,7 +166,11 @@ public class CommandDispatcher {
                 break;
         }
 
-        legacyBridge.handle(credentialDTO, emailMessage);
+        smtp.sendEmail(
+                emailMessage.getFrom(),
+                "COMANDO_NO_SOPORTADO",
+                htmlRenderer.renderError("Comando o entidad fuera de alcance del sistema de inventario.")
+        );
     }
 
     private boolean isClientes(CommandDTO command) {

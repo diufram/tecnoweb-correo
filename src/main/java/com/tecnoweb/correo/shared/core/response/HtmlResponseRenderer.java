@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.shared.core.response;
 
-import com.tecnoweb.correo.dato.ResponseDTO;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 public class HtmlResponseRenderer {
 

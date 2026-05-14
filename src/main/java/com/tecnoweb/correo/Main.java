@@ -4,9 +4,9 @@
  */
 package com.tecnoweb.correo;
 
-import com.tecnoweb.correo.client.ClientPOP3;
-import com.tecnoweb.correo.dato.CredentialDTO;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.Pop3EmailClient;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
 import jakarta.persistence.EntityManager;
 import java.util.logging.Logger;
@@ -28,8 +28,8 @@ public class Main {
             }
         }
 
-        CredentialDTO credentialDTO = new CredentialDTO();
-        ClientPOP3 clientePOP3 = new ClientPOP3(credentialDTO);
-        clientePOP3.iniciar();
+        MailCredentials credentials = new MailCredentials();
+        Pop3EmailClient pop3EmailClient = new Pop3EmailClient(credentials);
+        pop3EmailClient.start();
     }
 }

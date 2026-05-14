@@ -1,10 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-package com.tecnoweb.correo.client;
-
-import com.tecnoweb.correo.dato.CredentialDTO;
+package com.tecnoweb.correo.shared.infra.email;
 
 import java.util.Properties;
 import java.util.logging.Level;
@@ -18,43 +12,40 @@ import javax.mail.Transport;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
 
-/**
- *
- * @author USER
- */
-public class ClientSMTP {
+public class SmtpEmailClient {
 
-    private static final Logger LOGGER = Logger.getLogger(ClientSMTP.class.getName());
+    private static final Logger LOGGER = Logger.getLogger(SmtpEmailClient.class.getName());
 
-    private CredentialDTO credencial;
+    private final MailCredentials credentials;
 
-    public ClientSMTP(CredentialDTO credencial) {
-        this.credencial = credencial;
+    public SmtpEmailClient(MailCredentials credentials) {
+        this.credentials = credentials;
     }
-    public void enviarCorreo(String destinatario, String asunto, String cuerpo) {
+
+    public void sendEmail(String destinatario, String asunto, String cuerpo) {
         Properties props = new Properties();
-        props.put("mail.smtp.host", credencial.getMail_host());
-        props.put("mail.smtp.port", String.valueOf(credencial.getPort_smtp()));
-        props.put("mail.smtp.auth", String.valueOf(credencial.isSmtp_auth()));
-        props.put("mail.smtp.ssl.trust", credencial.getMail_host());
+        props.put("mail.smtp.host", credentials.getMailHost());
+        props.put("mail.smtp.port", String.valueOf(credentials.getPortSmtp()));
+        props.put("mail.smtp.auth", String.valueOf(credentials.isSmtpAuth()));
+        props.put("mail.smtp.ssl.trust", credentials.getMailHost());
         props.put("mail.smtp.connectiontimeout", "30000");
         props.put("mail.smtp.timeout", "60000");
         props.put("mail.smtp.writetimeout", "30000");
         props.put("mail.smtp.localhost", "mail.tecnoweb.org.bo");
         props.put("mail.debug", "true");
 
-        if (credencial.getPort_smtp() == 587) {
+        if (credentials.getPortSmtp() == 587) {
             props.put("mail.smtp.starttls.enable", "true");
-        } else if (credencial.getPort_smtp() == 465) {
+        } else if (credentials.getPortSmtp() == 465) {
             props.put("mail.smtp.ssl.enable", "true");
         }
 
         Session session;
-        if (credencial.isSmtp_auth()) {
+        if (credentials.isSmtpAuth()) {
             session = Session.getInstance(props, new Authenticator() {
                 @Override
                 protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(credencial.getMail_user(), credencial.getMail_pass());
+                    return new PasswordAuthentication(credentials.getMailUser(), credentials.getMailPass());
                 }
             });
         } else {
@@ -62,9 +53,10 @@ public class ClientSMTP {
         }
 
         try {
-            LOGGER.info("Preparando envio a: " + destinatario + " usando host=" + credencial.getMail_host() + " puerto=" + credencial.getPort_smtp() + " auth=" + credencial.isSmtp_auth());
+            LOGGER.info("Preparando envio a: " + destinatario + " usando host=" + credentials.getMailHost()
+                    + " puerto=" + credentials.getPortSmtp() + " auth=" + credentials.isSmtpAuth());
             Message message = new MimeMessage(session);
-            message.setFrom(new InternetAddress(credencial.getMail_email()));
+            message.setFrom(new InternetAddress(credentials.getMailEmail()));
             message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(destinatario));
             message.setSubject(asunto);
             message.setContent(cuerpo, "text/html; charset=utf-8");

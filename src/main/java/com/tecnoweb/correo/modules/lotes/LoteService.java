@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.lotes;
 
-import com.tecnoweb.correo.dato.ResponseDTO;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Lote;
 import java.time.LocalDate;
 import java.util.ArrayList;

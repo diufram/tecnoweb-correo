@@ -1,69 +1,76 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-package com.tecnoweb.correo.client;
+package com.tecnoweb.correo.shared.infra.email;
 
-import com.tecnoweb.correo.dato.CredentialDTO;
 import com.tecnoweb.correo.shared.core.application.EmailCommandApplicationService;
 import com.tecnoweb.correo.shared.core.email.EmailMessage;
-
 import java.io.IOException;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.mail.*;
+import javax.mail.BodyPart;
+import javax.mail.Flags;
+import javax.mail.Folder;
+import javax.mail.Message;
+import javax.mail.MessagingException;
+import javax.mail.Multipart;
+import javax.mail.Session;
+import javax.mail.Store;
 import javax.mail.internet.InternetAddress;
 
-/**
- *
- * @author USER
- */
-public class ClientPOP3 {
-    private static final Logger LOGGER = Logger.getLogger(ClientPOP3.class.getName());
-    private CredentialDTO credencial;
+public class Pop3EmailClient {
+
+    private static final Logger LOGGER = Logger.getLogger(Pop3EmailClient.class.getName());
+
+    private final MailCredentials credentials;
     private final EmailCommandApplicationService applicationService;
 
-    public ClientPOP3(CredentialDTO credentialDTO) {
-        this.credencial = credentialDTO;// El puerto predeterminado para POP3 es 110
+    public Pop3EmailClient(MailCredentials credentials) {
+        this.credentials = credentials;
         this.applicationService = new EmailCommandApplicationService();
     }
 
-    public void iniciar() {
+    public void start() {
         while (true) {
             try {
-                procesarMensaje();
+                processInbox();
             } catch (Exception e) {
                 LOGGER.log(Level.WARNING, "POP3 error", e);
             }
 
             try {
                 Thread.sleep(5000);
-            } catch (InterruptedException ignored) {}
+            } catch (InterruptedException ignored) {
+            }
         }
     }
 
-    public void procesarMensaje() throws Exception {
+    public void processInbox() throws Exception {
         Store store = null;
         Folder folder = null;
         try {
             LOGGER.info("Intentando conectar al servidor POP3...");
 
             Properties properties = new Properties();
-            properties.put("mail.pop3.host", credencial.getMail_host());
-            properties.put("mail.pop3.port", credencial.getPort_pop3());
+            properties.put("mail.pop3.host", credentials.getMailHost());
+            properties.put("mail.pop3.port", credentials.getPortPop3());
             properties.put("mail.pop3.auth", "true");
 
             Session session = Session.getDefaultInstance(properties);
             store = session.getStore("pop3");
-            store.connect(credencial.getMail_host(), credencial.getPort_pop3(), credencial.getMail_user(), credencial.getMail_pass());
+            store.connect(
+                    credentials.getMailHost(),
+                    credentials.getPortPop3(),
+                    credentials.getMailUser(),
+                    credentials.getMailPass()
+            );
             folder = store.getFolder("INBOX");
             folder.open(Folder.READ_WRITE);
 
             Message[] messages = folder.getMessages();
             LOGGER.info("Cantidad de mensajes: " + messages.length);
 
-            if (messages.length == 0) return;
+            if (messages.length == 0) {
+                return;
+            }
 
             for (int i = 0; i < messages.length; i++) {
                 Message message = messages[i];
@@ -73,15 +80,11 @@ public class ClientPOP3 {
                     String body = getTextFromMessage(message);
 
                     LOGGER.info("Procesando mensaje " + (i + 1) + " de " + messages.length + " de: " + from);
+                    LOGGER.fine("Asunto: " + subject);
+                    LOGGER.fine("Cuerpo: " + body);
 
-                    String receptor = from;
-                    String asunto = subject;
-                    String cuerpo = body;
-                    LOGGER.fine("Asunto: " + asunto);
-                    LOGGER.fine("Cuerpo: " + cuerpo);
-
-                    EmailMessage emailMessage = new EmailMessage(receptor, asunto, cuerpo);
-                    applicationService.process(credencial, emailMessage);
+                    EmailMessage emailMessage = new EmailMessage(from, subject, body);
+                    applicationService.process(credentials, emailMessage);
                 } catch (Exception e) {
                     LOGGER.log(Level.WARNING, "Error al procesar mensaje", e);
                 } finally {
@@ -92,17 +95,21 @@ public class ClientPOP3 {
                     }
                 }
             }
-
         } finally {
-            if (folder != null && folder.isOpen()) folder.close(true);
-            if (store != null && store.isConnected()) store.close();
+            if (folder != null && folder.isOpen()) {
+                folder.close(true);
+            }
+            if (store != null && store.isConnected()) {
+                store.close();
+            }
         }
     }
 
     private static String getTextFromMessage(Message message) throws MessagingException, IOException {
         if (message.isMimeType("text/plain")) {
             return message.getContent().toString();
-        } else if (message.isMimeType("multipart/*")) {
+        }
+        if (message.isMimeType("multipart/*")) {
             Multipart multipart = (Multipart) message.getContent();
             StringBuilder result = new StringBuilder();
             for (int i = 0; i < multipart.getCount(); i++) {
