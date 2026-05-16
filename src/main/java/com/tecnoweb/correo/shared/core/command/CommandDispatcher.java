@@ -9,7 +9,7 @@ import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.email.EmailMessage;
 import com.tecnoweb.correo.shared.core.response.HtmlResponseRenderer;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.SmtpEmailClient;
+import com.tecnoweb.correo.shared.infra.email.SmtpSocketClient;
 
 public class CommandDispatcher {
 
@@ -29,7 +29,7 @@ public class CommandDispatcher {
 
     public void dispatch(MailCredentials credentials, EmailMessage emailMessage, CommandDTO command) {
         String commandName = command == null ? "ERROR" : command.getCommand();
-        SmtpEmailClient smtp = new SmtpEmailClient(credentials);
+        SmtpSocketClient smtp = new SmtpSocketClient(credentials);
 
         switch (commandName) {
             case "START":

@@ -15,6 +15,7 @@ public class MailCredentials {
 
     public MailCredentials() {
         Dotenv dotenv = Dotenv.load();
+        
         this.mailHost = dotenv.get("MAIL_HOST");
         this.mailEmail = dotenv.get("MAIL_EMAIL");
         this.mailUser = dotenv.get("MAIL_USER");
