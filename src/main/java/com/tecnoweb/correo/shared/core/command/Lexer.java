@@ -20,8 +20,8 @@ public class Lexer {
         this.patronHelp = Pattern.compile("^HELP\\[\\];$");
         this.patronList = Pattern.compile("^LIST\\[[a-zA-Z0-9_]+\\];$");
         this.patronListAttributes = Pattern.compile("^LIST\\[[a-zA-Z0-9_]+:(?:[a-zA-Z0-9_]+,)*[a-zA-Z0-9_]+\\];$");
-        this.patronInsert = Pattern.compile("^INSERT\\[[a-zA-Z0-9_]+:(?:[a-zA-Z0-9_]+=[\\w\\-\\s@./:#]+,)*[a-zA-Z0-9_]+=[\\w\\#\\-\\s@./:#]+\\];$");
-        this.patronUpdate = Pattern.compile("^UPDATE\\[[a-zA-Z0-9_]+:(?:[a-zA-Z0-9_]+=[\\w\\-\\s@./:#]+,)*[a-zA-Z0-9_]+=[\\w\\-\\s@./:#]+\\];$");
+        this.patronInsert = Pattern.compile("^INSERT\\[[a-zA-Z0-9_]+:(?:[a-zA-Z0-9_]+=[^;]+,)*[a-zA-Z0-9_]+=[^;]+\\];$");
+        this.patronUpdate = Pattern.compile("^UPDATE\\[[a-zA-Z0-9_]+:(?:[a-zA-Z0-9_]+=[^;]+,)*[a-zA-Z0-9_]+=[^;]+\\];$");
         this.patronShow = Pattern.compile("^SHOW\\[[a-zA-Z0-9_]+:[a-zA-Z0-9_]+=\\w+\\];$");
         this.patronDelete = Pattern.compile("^DELETE\\[[a-zA-Z0-9_]+:[a-zA-Z0-9_]+=\\w+\\];$");
         this.patronAtention = Pattern.compile("^ATENTIONS\\[\\];$");
