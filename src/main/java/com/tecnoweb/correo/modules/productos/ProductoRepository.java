@@ -16,6 +16,19 @@ public class ProductoRepository {
         }
     }
 
+    public boolean exiteNombreProducto(String nombreComercial) {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            Long count = em.createQuery(
+                            "SELECT COUNT(p) FROM Producto p WHERE p.nombreComercial = :nombre", Long.class)
+                    .setParameter("nombre", nombreComercial)
+                    .getSingleResult();
+            return count > 0;
+        } finally {
+            em.close();
+        }
+    }
+
     public Producto findById(Long id) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
