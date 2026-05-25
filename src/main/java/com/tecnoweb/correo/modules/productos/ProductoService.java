@@ -1,8 +1,10 @@
 package com.tecnoweb.correo.modules.productos;
 
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
+import com.tecnoweb.correo.modules.propietario.PropietarioService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Producto;
+import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 
 import java.util.ArrayList;
@@ -11,6 +13,7 @@ import java.util.List;
 public class ProductoService {
 
     private final ProductoRepository repository = new ProductoRepository();
+    PropietarioService propietarioService = new PropietarioService();
     private final AuditoriaService auditoriaService = new AuditoriaService();
 
     public ResponseDTO all() {
@@ -63,7 +66,7 @@ public class ProductoService {
             throw ex;
         }
     }
-    public ResponseDTO create(String[][] attrsVals){
+    public ResponseDTO create1(String[][] attrsVals){
         try {
             Producto p = new Producto();
             p.setNombreComercial(safe(getValue(attrsVals, "nombre_comercial")));
@@ -77,24 +80,25 @@ public class ProductoService {
         }
     }
 
-    // CU02 Gestión de Productos: CREAR //MATIAS FIJATE QUE ENVIE EL USUARIO POR ALGUN TIPO DE LOGIN
-    public ResponseDTO create(String[][] attrsVals, User usuario) {
+    // CU02 Gestión de Productos: CREAR
+    // MATIAS FIJATE QUE ENVIE EL USUARIO POR ALGUN TIPO DE LOGIN
+    public ResponseDTO create(String[][] attrsVals) {
         try {
             String nombre = safe(getValue(attrsVals, "nombre_comercial"));
-
+            Long propietarioId = Long.parseLong(getValue(attrsVals, "propietario_id"));
             if (nombre.isBlank()) return new ResponseDTO("Crear producto", null, "nombre_comercial es obligatorio");
 
             if (repository.exiteNombreProducto(nombre)) {
                 return new ResponseDTO("Crear producto", null, "El producto ya existe");
             }
-
+            Propietario propietario = propietarioService.findById(propietarioId);
             Producto p = new Producto();
             p.setNombreComercial(nombre);
             p.setStockActual(parseIntOrDefault(getValue(attrsVals, "stock_actual"), 0));
 
             Producto created = repository.save(p);
 
-            auditoriaService.registrarAccion("CREAR_PRODUCTO", "ID: " + created.getId(), usuario);
+            auditoriaService.registrarAccion("CREAR_PRODUCTO", "ID: " + created.getId(), propietario);
 
             String[][] data = new String[][]{{"ID", "NOMBRE_COMERCIAL", "STOCK_ACTUAL"}, {String.valueOf(created.getId()), safe(created.getNombreComercial()), String.valueOf(created.getStockActual())}};
             return new ResponseDTO("Crear producto", data, null);
@@ -104,14 +108,16 @@ public class ProductoService {
     }
 
     // CU02 Gestión de Productos: MODIFICAR //MATIAS FIJATE QUE ENVIE EL USUARIO POR ALGUN TIPO DE LOGIN
-    public ResponseDTO update(String[][] attrsVals,  User usuario) {
+    public ResponseDTO update(String[][] attrsVals) {
         try {
             Long id = parseLong(getValue(attrsVals, "id"));
+            Long propietarioId = Long.parseLong(getValue(attrsVals, "propietario_id"));
             if (id == null) return new ResponseDTO("Actualizar producto", null, "ID inválido");
 
             Producto p = repository.findById(id);
             if (p == null) return new ResponseDTO("Actualizar producto", null, "Producto no encontrado");
 
+            Propietario propietario = propietarioService.findById(propietarioId);
             String nuevoNombre = getValue(attrsVals, "nombre_comercial");
             if (nuevoNombre != null && !nuevoNombre.isBlank() && !nuevoNombre.equals(p.getNombreComercial())) {
                 if (repository.exiteNombreProducto(nuevoNombre)) {
@@ -129,7 +135,7 @@ public class ProductoService {
 
             auditoriaService.registrarAccion("MODIFICAR_PRODUCTO",
                     "ID: " + updated.getId() + " - Nuevo nombre: " + updated.getNombreComercial(),
-                    usuario);
+                    propietario);
 
             String[][] data = new String[][]{
                     {"ID", "NOMBRE_COMERCIAL", "STOCK_ACTUAL"},
@@ -142,7 +148,7 @@ public class ProductoService {
         }
     }
 
-    public ResponseDTO update(String[][] attrsVals) {
+    public ResponseDTO update1(String[][] attrsVals) {
         try {
             Long id = parseLong(getValue(attrsVals, "id"));
             if (id == null) return new ResponseDTO("Actualizar producto", null, "ID invalido");
