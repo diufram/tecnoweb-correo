@@ -5,6 +5,7 @@
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
+import com.tecnoweb.correo.shared.infra.db.seeders.DataSeeder;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 import com.tecnoweb.correo.shared.infra.email.Pop3EmailClient;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
@@ -17,6 +18,8 @@ public class Main {
 
     public static void main(String[] args) {
         LoggingConfigurator.configure();
+
+        DataSeeder.seedIfEmpty();
 
         EntityManager em = null;
         try {
