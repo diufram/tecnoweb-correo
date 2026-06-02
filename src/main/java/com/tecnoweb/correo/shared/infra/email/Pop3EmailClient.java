@@ -37,7 +37,7 @@ public class Pop3EmailClient {
             }
 
             try {
-                Thread.sleep(5000);
+                Thread.sleep(1000);
             } catch (InterruptedException ignored) {
             }
         }
@@ -60,8 +60,7 @@ public class Pop3EmailClient {
                     credentials.getMailHost(),
                     credentials.getPortPop3(),
                     credentials.getMailUser(),
-                    credentials.getMailPass()
-            );
+                    credentials.getMailPass());
             folder = store.getFolder("INBOX");
             folder.open(Folder.READ_WRITE);
 
@@ -90,8 +89,9 @@ public class Pop3EmailClient {
                 } finally {
                     try {
                         message.setFlag(Flags.Flag.DELETED, true);
+                        LOGGER.info("Mensaje " + (i + 1) + " marcado para eliminacion");
                     } catch (Exception e) {
-                        LOGGER.log(Level.WARNING, "No se pudo marcar el mensaje como eliminado", e);
+                        LOGGER.log(Level.WARNING, "No se pudo marcar mensaje para eliminacion", e);
                     }
                 }
             }
