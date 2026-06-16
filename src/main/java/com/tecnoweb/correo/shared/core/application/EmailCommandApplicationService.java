@@ -1,22 +1,19 @@
 package com.tecnoweb.correo.shared.core.application;
 
-import com.tecnoweb.correo.shared.core.command.CommandDispatcher;
-import com.tecnoweb.correo.shared.core.command.CommandParser;
-import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.email.EmailMessage;
+import com.tecnoweb.correo.shared.core.response.HtmlResponseRenderer;
 import com.tecnoweb.correo.shared.infra.email.HiloPOPServer;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.SMTPService;
 
 public class EmailCommandApplicationService {
 
-    private final CommandParser commandParser;
-    private final CommandDispatcher commandDispatcher;
     private final HiloPOPServer hiloPOPServer;
+    private final HtmlResponseRenderer htmlResponseRenderer;
 
     public EmailCommandApplicationService() {
-        this.commandParser = new CommandParser();
-        this.commandDispatcher = new CommandDispatcher();
         this.hiloPOPServer = new HiloPOPServer();
+        this.htmlResponseRenderer = new HtmlResponseRenderer();
     }
 
     public void process(MailCredentials credentials, EmailMessage emailMessage) {
@@ -36,7 +33,30 @@ public class EmailCommandApplicationService {
             return;
         }
 
-        CommandDTO command = commandParser.parse(emailMessage.getSubject());
-        commandDispatcher.dispatch(credentials, emailMessage, command);
+        SMTPService smtpService = new SMTPService(credentials);
+        String commandText = firstNotBlank(emailMessage.getSubject(), emailMessage.getBody());
+        String normalized = normalizeCommand(commandText);
+        if ("START[];".equalsIgnoreCase(normalized)) {
+            smtpService.mensaje(emailMessage.getFrom(), htmlResponseRenderer.renderStart());
+            return;
+        }
+        if ("HELP[];".equalsIgnoreCase(normalized)) {
+            smtpService.mensaje(emailMessage.getFrom(), htmlResponseRenderer.renderHelp());
+            return;
+        }
+
+        smtpService.mensajeError(emailMessage.getFrom(), htmlResponseRenderer.renderInvalidCommand(commandText));
+    }
+
+    private String firstNotBlank(String first, String second) {
+        if (first != null && !first.isBlank()) {
+            return first;
+        }
+        return second == null ? "" : second;
+    }
+
+    private String normalizeCommand(String commandText) {
+        String normalized = commandText == null ? "" : commandText.trim();
+        return normalized.endsWith(";") ? normalized : normalized + ";";
     }
 }

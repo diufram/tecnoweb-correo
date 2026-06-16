@@ -11,8 +11,8 @@ public class HtmlResponseRenderer {
                 + "<p>Comandos rapidos:</p>"
                 + "<ul>"
                 + "<li><strong>HELP[];</strong></li>"
-                + "<li><strong>LIST[clientes];</strong></li>"
-                + "<li><strong>SHOW[clientes:id=1];</strong></li>"
+                + "<li><strong>LIST[usuarios];</strong></li>"
+                + "<li><strong>INSERT[usuarios:nombres=Juan,apellidos=Perez,email=juan@test.com,nit=123];</strong></li>"
                 + "</ul>"
                 + "</div>";
     }
@@ -24,12 +24,10 @@ public class HtmlResponseRenderer {
                 + "<ul>"
                 + "<li><strong>START[];</strong></li>"
                 + "<li><strong>HELP[];</strong></li>"
-                + "<li><strong>LIST[entidad];</strong></li>"
-                + "<li><strong>LIST[entidad:atributo1,atributo2];</strong></li>"
-                + "<li><strong>INSERT[entidad:campo=valor];</strong></li>"
-                + "<li><strong>UPDATE[entidad:id=1,campo=valor];</strong></li>"
-                + "<li><strong>SHOW[entidad:id=1];</strong></li>"
-                + "<li><strong>DELETE[entidad:id=1];</strong></li>"
+                + "<li><strong>LIST[usuarios];</strong></li>"
+                + "<li><strong>INSERT[usuarios:nombres=Juan,apellidos=Perez,email=juan@test.com,nit=123];</strong></li>"
+                + "<li><strong>UPDATE[usuarios:id=1,telefono=77777777];</strong></li>"
+                + "<li><strong>DELETE[usuarios:id=1];</strong></li>"
                 + "</ul>"
                 + "</div>";
     }

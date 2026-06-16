@@ -3,6 +3,7 @@ package com.tecnoweb.correo.modules.usuarios;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class UsuarioRepository {
@@ -85,7 +86,8 @@ public class UsuarioRepository {
                 em.getTransaction().rollback();
                 return false;
             }
-            em.remove(cliente);
+            cliente.setDeletedAt(LocalDateTime.now());
+            em.merge(cliente);
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
