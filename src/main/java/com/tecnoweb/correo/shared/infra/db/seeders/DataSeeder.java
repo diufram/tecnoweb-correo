@@ -1,11 +1,9 @@
 package com.tecnoweb.correo.shared.infra.db.seeders;
 
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 
 public class DataSeeder {
 
-    private static final Logger LOGGER = Logger.getLogger(DataSeeder.class.getName());
     private static volatile boolean seeded = false;
 
     public static void seedIfEmpty() {
@@ -17,38 +15,38 @@ public class DataSeeder {
                 return;
             }
 
-            LOGGER.info("=== Iniciando seeders de datos ===");
+            AppLogger.boxStart("DATABASE - Iniciando seeders...");
 
             try {
                 ClienteSeeder.seedIfEmpty();
-                LOGGER.info("Seeder clientes completado");
+                AppLogger.boxLine("Clientes", "Completado");
             } catch (Exception e) {
-                LOGGER.log(Level.SEVERE, "Error en seeder clientes", e);
+                AppLogger.boxLine("Clientes", "Error: " + e.getMessage());
             }
 
             try {
                 ProductoSeeder.seedIfEmpty();
-                LOGGER.info("Seeder productos completado");
+                AppLogger.boxLine("Productos", "Completado");
             } catch (Exception e) {
-                LOGGER.log(Level.SEVERE, "Error en seeder productos", e);
+                AppLogger.boxLine("Productos", "Error: " + e.getMessage());
             }
 
             try {
                 LoteSeeder.seedIfEmpty();
-                LOGGER.info("Seeder lotes completado");
+                AppLogger.boxLine("Lotes", "Completado");
             } catch (Exception e) {
-                LOGGER.log(Level.SEVERE, "Error en seeder lotes", e);
+                AppLogger.boxLine("Lotes", "Error: " + e.getMessage());
             }
 
             try {
                 InventarioSeeder.seedIfEmpty();
-                LOGGER.info("Seeder inventarios completado");
+                AppLogger.boxLine("Inventarios", "Completado");
             } catch (Exception e) {
-                LOGGER.log(Level.SEVERE, "Error en seeder inventarios", e);
+                AppLogger.boxLine("Inventarios", "Error: " + e.getMessage());
             }
 
             seeded = true;
-            LOGGER.info("=== Seeders completados ===");
+            AppLogger.boxEnd("SUCCESS", "Seeders completados");
         }
     }
 }

@@ -12,6 +12,17 @@ import java.util.logging.Logger;
 
 public class HibernateUtil {
 
+    static {
+        Logger.getLogger("org.hibernate").setLevel(Level.WARNING);
+        Logger.getLogger("org.hibernate.SQL").setLevel(Level.WARNING);
+        Logger.getLogger("org.hibernate.orm.jdbc.bind").setLevel(Level.WARNING);
+        Logger.getLogger("jakarta.persistence").setLevel(Level.WARNING);
+        Logger.getLogger("org.hibernate.validator").setLevel(Level.WARNING);
+        Logger.getLogger("org.hibernate.cache").setLevel(Level.SEVERE);
+        Logger.getLogger("org.hibernate.engine.jdbc.connections.internal").setLevel(Level.SEVERE);
+        Logger.getLogger("com.zaxxer.hikari").setLevel(Level.SEVERE);
+    }
+
     private static final Logger LOGGER = Logger.getLogger(HibernateUtil.class.getName());
     private static final EntityManagerFactory emf;
 
@@ -25,9 +36,6 @@ public class HibernateUtil {
             String pass = dotenv.get("DB_PASS", "");
             boolean showSql = parseBoolean(dotenv.get("HIBERNATE_SHOW_SQL", "false"));
             boolean formatSql = parseBoolean(dotenv.get("HIBERNATE_FORMAT_SQL", "false"));
-            String hibernateLogLevel = dotenv.get("HIBERNATE_LOG_LEVEL", "WARNING");
-
-            configureHibernateLogs(hibernateLogLevel);
 
             Map<String, Object> props = new HashMap<>();
             props.put("jakarta.persistence.jdbc.driver", "org.postgresql.Driver");
@@ -38,7 +46,6 @@ public class HibernateUtil {
             props.put("hibernate.format_sql", formatSql);
 
             emf = Persistence.createEntityManagerFactory("sanamedPU", props);
-            LOGGER.info("Conexion a la base de datos inicializada correctamente.");
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Error al inicializar conexion a la base de datos", e);
             throw e;
@@ -74,19 +81,5 @@ public class HibernateUtil {
 
     private static boolean parseBoolean(String value) {
         return value != null && ("true".equalsIgnoreCase(value) || "1".equals(value) || "yes".equalsIgnoreCase(value));
-    }
-
-    private static void configureHibernateLogs(String levelValue) {
-        Level level;
-        try {
-            level = Level.parse(levelValue.toUpperCase());
-        } catch (Exception e) {
-            level = Level.WARNING;
-        }
-
-        Logger.getLogger("org.hibernate").setLevel(level);
-        Logger.getLogger("org.hibernate.SQL").setLevel(level);
-        Logger.getLogger("org.hibernate.orm.jdbc.bind").setLevel(level);
-        Logger.getLogger("org.hibernate.engine.jdbc.connections.internal").setLevel(level);
     }
 }
