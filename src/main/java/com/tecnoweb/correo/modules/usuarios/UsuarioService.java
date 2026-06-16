@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.modules.usuarios;
 
+import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
 import java.util.List;
@@ -7,9 +8,11 @@ import java.util.List;
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
+    private final AuditoriaService auditoriaService;
 
     public UsuarioService() {
         this.usuarioRepository = new UsuarioRepository();
+        this.auditoriaService = new AuditoriaService();
     }
 
     public ResponseDTO crear(String[][] data) {
@@ -38,6 +41,7 @@ public class UsuarioService {
             cliente.setSaldoActual(parseDoubleOrDefault(getValue(data, "saldo_actual"), 0.0));
 
             Cliente created = usuarioRepository.create(cliente);
+            auditoriaService.registrarAccion("CREAR_USUARIO", resumenUsuario(created), created);
             String[][] response = new String[][]{
                 {"ID", "NOMBRE", "EMAIL", "NIT"},
                 {String.valueOf(created.getId()), safe(created.getName()), safe(created.getEmail()), safe(created.getNitFacturacion())}
@@ -103,10 +107,8 @@ public class UsuarioService {
             }
 
             Cliente updated = usuarioRepository.modificar(id, cliente);
-            String[][] response = new String[][]{
-                {"ID", "NOMBRE", "EMAIL", "NIT"},
-                {String.valueOf(updated.getId()), safe(updated.getName()), safe(updated.getEmail()), safe(updated.getNitFacturacion())}
-            };
+            auditoriaService.registrarAccion("MODIFICAR_USUARIO", resumenUsuario(updated), updated);
+            String[][] response = usuarioToResponse(updated);
             return new ResponseDTO("Modificar usuario", response, null);
         } catch (Exception e) {
             return new ResponseDTO("Modificar usuario", null, "Error al modificar usuario: " + e.getMessage());
@@ -119,15 +121,18 @@ public class UsuarioService {
         }
 
         try {
+            Cliente cliente = usuarioRepository.findById(id);
+            if (cliente == null) {
+                return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
+            }
+
+            auditoriaService.registrarAccion("DESACTIVAR_USUARIO", resumenUsuario(cliente), cliente);
             boolean deactivated = usuarioRepository.desactivar(id);
             if (!deactivated) {
                 return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
             }
 
-            String[][] response = new String[][]{
-                {"ID", "ESTADO"},
-                {String.valueOf(id), "DESACTIVADO"}
-            };
+            String[][] response = usuarioToResponse(cliente);
             return new ResponseDTO("Desactivar usuario", response, null);
         } catch (Exception e) {
             return new ResponseDTO("Desactivar usuario", null, "Error al desactivar usuario: " + e.getMessage());
@@ -137,16 +142,33 @@ public class UsuarioService {
     public ResponseDTO listarUsuarios() {
         try {
             List<Cliente> usuarios = usuarioRepository.listarUsuarios();
-            String[][] response = new String[usuarios.size() + 1][4];
-            response[0] = new String[]{"ID", "NOMBRE", "EMAIL", "NIT"};
+            String[][] response = new String[usuarios.size() + 1][10];
+            response[0] = new String[]{
+                "ID",
+                "CI_NIT",
+                "NOMBRE",
+                "EMAIL",
+                "DIRECCION",
+                "TELEFONO",
+                "LINEA_CREDITO",
+                "NIT_FACTURACION",
+                "SALDO_ACTUAL",
+                "TIPO"
+            };
 
             for (int i = 0; i < usuarios.size(); i++) {
                 Cliente usuario = usuarios.get(i);
                 response[i + 1] = new String[]{
                     String.valueOf(usuario.getId()),
+                    safe(usuario.getCiNit()),
                     safe(usuario.getName()),
                     safe(usuario.getEmail()),
-                    safe(usuario.getNitFacturacion())
+                    safe(usuario.getDireccion()),
+                    safe(usuario.getTelefono()),
+                    String.valueOf(usuario.getLineaCredito()),
+                    safe(usuario.getNitFacturacion()),
+                    String.valueOf(usuario.getSaldoActual()),
+                    "CLIENTE"
                 };
             }
 
@@ -201,5 +223,41 @@ public class UsuarioService {
         }
         String[] parts = fullName.trim().split("\\s+", 2);
         return parts.length == 1 ? new String[]{parts[0], ""} : parts;
+    }
+
+    private static String resumenUsuario(Cliente usuario) {
+        return "ID: " + usuario.getId()
+                + ", nombre: " + safe(usuario.getName())
+                + ", email: " + safe(usuario.getEmail())
+                + ", nit: " + safe(usuario.getNitFacturacion());
+    }
+
+    private static String[][] usuarioToResponse(Cliente usuario) {
+        return new String[][]{
+            {
+                "ID",
+                "CI_NIT",
+                "NOMBRE",
+                "EMAIL",
+                "DIRECCION",
+                "TELEFONO",
+                "LINEA_CREDITO",
+                "NIT_FACTURACION",
+                "SALDO_ACTUAL",
+                "TIPO"
+            },
+            {
+                String.valueOf(usuario.getId()),
+                safe(usuario.getCiNit()),
+                safe(usuario.getName()),
+                safe(usuario.getEmail()),
+                safe(usuario.getDireccion()),
+                safe(usuario.getTelefono()),
+                String.valueOf(usuario.getLineaCredito()),
+                safe(usuario.getNitFacturacion()),
+                String.valueOf(usuario.getSaldoActual()),
+                "CLIENTE"
+            }
+        };
     }
 }
