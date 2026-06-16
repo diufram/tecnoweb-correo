@@ -23,6 +23,9 @@ public class Cuota extends BaseEntity {
     @Column(name = "fecha_vencimiento", nullable = false)
     private LocalDate fechaVencimiento;
 
+    @Column(name = "id_transaccion_pago_facil")
+    private String idTransaccionPagoFacil;
+
     @Column(nullable = false)
     private Double monto;
 

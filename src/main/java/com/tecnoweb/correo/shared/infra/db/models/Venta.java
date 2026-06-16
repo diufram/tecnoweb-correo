@@ -19,6 +19,9 @@ import org.hibernate.annotations.SQLRestriction;
 @NoArgsConstructor
 public class Venta extends BaseEntity {
 
+    @Column(name = "estado_venta", nullable = false)
+    private String estadoVenta;
+
     @Column(nullable = false)
     private LocalDate fecha;
 
