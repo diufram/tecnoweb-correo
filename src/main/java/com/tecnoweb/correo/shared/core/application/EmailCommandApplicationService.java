@@ -24,6 +24,18 @@ public class EmailCommandApplicationService {
             return;
         }
 
+        if (hiloPOPServer.procesarModificarUsuario(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarDesactivarUsuario(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarListarUsuarios(credentials, emailMessage)) {
+            return;
+        }
+
         CommandDTO command = commandParser.parse(emailMessage.getSubject());
         commandDispatcher.dispatch(credentials, emailMessage, command);
     }

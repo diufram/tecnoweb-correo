@@ -17,4 +17,16 @@ public class AnalizadorLexico {
     public CommandDTO crear(String data) {
         return sintaxisComando(data);
     }
+
+    public CommandDTO modificar(String data) {
+        return sintaxisComando(data);
+    }
+
+    public CommandDTO desactivar(String data) {
+        return sintaxisComando(data);
+    }
+
+    public CommandDTO listarUsuarios(String data) {
+        return sintaxisComando(data);
+    }
 }
