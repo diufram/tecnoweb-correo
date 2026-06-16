@@ -24,4 +24,11 @@ public class AuditoriaService {
         auditoria.setUser(usuario);
         auditoriaRepository.registrarAccion(auditoria);
     }
+
+    public void registrarAccion(String accion, String datosNuevos, String emailUsuario) {
+        if (emailUsuario == null || emailUsuario.isBlank()) {
+            return;
+        }
+        registrarAccion(accion, datosNuevos, auditoriaRepository.findUserByEmail(emailUsuario));
+    }
 }

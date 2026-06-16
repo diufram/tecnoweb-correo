@@ -29,4 +29,8 @@ public class AnalizadorLexico {
     public CommandDTO listarUsuarios(String data) {
         return sintaxisComando(data);
     }
+
+    public CommandDTO listarProductos(String data) {
+        return sintaxisComando(data);
+    }
 }

@@ -21,7 +21,15 @@ public class EmailCommandApplicationService {
             return;
         }
 
+        if (hiloPOPServer.procesarCrearProducto(credentials, emailMessage)) {
+            return;
+        }
+
         if (hiloPOPServer.procesarModificarUsuario(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarModificarProducto(credentials, emailMessage)) {
             return;
         }
 
@@ -29,7 +37,15 @@ public class EmailCommandApplicationService {
             return;
         }
 
+        if (hiloPOPServer.procesarDesactivarProducto(credentials, emailMessage)) {
+            return;
+        }
+
         if (hiloPOPServer.procesarListarUsuarios(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarListarProductos(credentials, emailMessage)) {
             return;
         }
 
