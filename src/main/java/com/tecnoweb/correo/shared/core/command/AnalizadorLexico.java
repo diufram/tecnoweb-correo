@@ -1,6 +1,8 @@
 package com.tecnoweb.correo.shared.core.command;
 
+import com.tecnoweb.correo.modules.compras.CompraController;
 import com.tecnoweb.correo.modules.productos.ProductoController;
+import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
@@ -11,11 +13,15 @@ public class AnalizadorLexico {
     private final Lexer lexer;
     private final UsuarioController usuarioController;
     private final ProductoController productoController;
+    private final ProveedorController proveedorController;
+    private final CompraController compraController;
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
         this.usuarioController = new UsuarioController();
         this.productoController = new ProductoController();
+        this.proveedorController = new ProveedorController();
+        this.compraController = new CompraController();
     }
 
     public CommandDTO sintaxisComando(String texto) {
@@ -62,6 +68,31 @@ public class AnalizadorLexico {
         return command == null ? null : productoController.listarProductos();
     }
 
+    public ResponseDTO procesarListarProveedores(String subject, String body) {
+        CommandDTO command = encontrarComando(subject, body, this::isListarProveedores);
+        return command == null ? null : proveedorController.listarProveedores();
+    }
+
+    public ResponseDTO procesarEnviarSolicitudCompra(String subject, String body, String emailPropietario) {
+        CommandDTO command = encontrarComando(subject, body, this::isEnviarSolicitudCompra);
+        return command == null ? null : compraController.enviarSolicitud(command.getAttributesValue(), emailPropietario);
+    }
+
+    public ResponseDTO procesarEnviarContraOferta(String subject, String body, String emailProveedor) {
+        CommandDTO command = encontrarComando(subject, body, this::isEnviarContraOferta);
+        return command == null ? null : compraController.enviarContraOferta(command.getAttributesValue(), emailProveedor);
+    }
+
+    public ResponseDTO procesarAprobarSolicitudCompra(String subject, String body, String emailProveedor) {
+        CommandDTO command = encontrarComando(subject, body, this::isAprobarSolicitudCompra);
+        return command == null ? null : compraController.aprobarSolicitud(command.getAttributesValue(), emailProveedor);
+    }
+
+    public ResponseDTO procesarRechazarSolicitudCompra(String subject, String body, String emailProveedor) {
+        CommandDTO command = encontrarComando(subject, body, this::isRechazarSolicitudCompra);
+        return command == null ? null : compraController.rechazarSolicitud(command.getAttributesValue(), emailProveedor);
+    }
+
     private CommandDTO encontrarComando(String subject, String body, Predicate<CommandDTO> matcher) {
         CommandDTO command = sintaxisComando(textoCuerpo(subject));
         if (matcher.test(command)) {
@@ -78,6 +109,14 @@ public class AnalizadorLexico {
 
     private boolean isProductos(CommandDTO command) {
         return isEntity(command, "productos");
+    }
+
+    private boolean isProveedores(CommandDTO command) {
+        return isEntity(command, "proveedores");
+    }
+
+    private boolean isCompras(CommandDTO command) {
+        return isEntity(command, "compras");
     }
 
     private boolean isEntity(CommandDTO command, String entity) {
@@ -115,6 +154,47 @@ public class AnalizadorLexico {
 
     private boolean isListarProductos(CommandDTO command) {
         return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isProductos(command);
+    }
+
+    private boolean isListarProveedores(CommandDTO command) {
+        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isProveedores(command);
+    }
+
+    private boolean isEnviarSolicitudCompra(CommandDTO command) {
+        return command != null && "INSERT".equalsIgnoreCase(command.getCommand()) && isCompras(command);
+    }
+
+    private boolean isEnviarContraOferta(CommandDTO command) {
+        return command != null
+                && "UPDATE".equalsIgnoreCase(command.getCommand())
+                && isCompras(command)
+                && "CONTRA_OFERTA".equalsIgnoreCase(getValue(command.getAttributesValue(), "estado"));
+    }
+
+    private boolean isAprobarSolicitudCompra(CommandDTO command) {
+        return command != null
+                && "UPDATE".equalsIgnoreCase(command.getCommand())
+                && isCompras(command)
+                && "APROBADO".equalsIgnoreCase(getValue(command.getAttributesValue(), "estado"));
+    }
+
+    private boolean isRechazarSolicitudCompra(CommandDTO command) {
+        return command != null
+                && "UPDATE".equalsIgnoreCase(command.getCommand())
+                && isCompras(command)
+                && "RECHAZADO".equalsIgnoreCase(getValue(command.getAttributesValue(), "estado"));
+    }
+
+    private String getValue(String[][] data, String key) {
+        if (data == null) {
+            return null;
+        }
+        for (String[] pair : data) {
+            if (pair != null && pair.length >= 2 && key.equalsIgnoreCase(pair[0])) {
+                return pair[1];
+            }
+        }
+        return null;
     }
 
     private Long getId(String[][] data) {

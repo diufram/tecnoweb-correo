@@ -13,10 +13,15 @@ public class HtmlResponseRenderer {
                 + "<li><strong>HELP[];</strong></li>"
                 + "<li><strong>LIST[usuarios];</strong></li>"
                 + "<li><strong>LIST[productos];</strong></li>"
+                + "<li><strong>LIST[proveedores];</strong></li>"
                 + "<li><strong>INSERT[usuarios:nombres=Juan,apellidos=Perez,email=juan@test.com,nit=123];</strong></li>"
                 + "<li><strong>INSERT[productos:nombre_comercial=Paracetamol,stock_actual=100];</strong></li>"
                 + "<li><strong>UPDATE[productos:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</strong></li>"
                 + "<li><strong>DELETE[productos:id=1];</strong></li>"
+                + "<li><strong>INSERT[compras:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];</strong></li>"
+                + "<li><strong>UPDATE[compras:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</strong></li>"
+                + "<li><strong>UPDATE[compras:id=1,estado=APROBADO];</strong></li>"
+                + "<li><strong>UPDATE[compras:id=1,estado=RECHAZADO];</strong></li>"
                 + "</ul>"
                 + "</div>";
     }
@@ -30,12 +35,17 @@ public class HtmlResponseRenderer {
                 + "<li><strong>HELP[];</strong></li>"
                 + "<li><strong>LIST[usuarios];</strong></li>"
                 + "<li><strong>LIST[productos];</strong></li>"
+                + "<li><strong>LIST[proveedores];</strong></li>"
                 + "<li><strong>INSERT[usuarios:nombres=Juan,apellidos=Perez,email=juan@test.com,nit=123];</strong></li>"
                 + "<li><strong>UPDATE[usuarios:id=1,telefono=77777777];</strong></li>"
                 + "<li><strong>DELETE[usuarios:id=1];</strong></li>"
                 + "<li><strong>INSERT[productos:nombre_comercial=Paracetamol,stock_actual=100];</strong></li>"
                 + "<li><strong>UPDATE[productos:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</strong></li>"
                 + "<li><strong>DELETE[productos:id=1];</strong></li>"
+                + "<li><strong>INSERT[compras:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];</strong></li>"
+                + "<li><strong>UPDATE[compras:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</strong></li>"
+                + "<li><strong>UPDATE[compras:id=1,estado=APROBADO];</strong></li>"
+                + "<li><strong>UPDATE[compras:id=1,estado=RECHAZADO];</strong></li>"
                 + "</ul>"
                 + "</div>";
     }

@@ -49,6 +49,26 @@ public class EmailCommandApplicationService {
             return;
         }
 
+        if (hiloPOPServer.procesarListarProveedores(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarEnviarSolicitudCompra(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarEnviarContraOferta(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarAprobarSolicitudCompra(credentials, emailMessage)) {
+            return;
+        }
+
+        if (hiloPOPServer.procesarRechazarSolicitudCompra(credentials, emailMessage)) {
+            return;
+        }
+
         SMTPService smtpService = new SMTPService(credentials);
         String commandText = firstNotBlank(emailMessage.getSubject(), emailMessage.getBody());
         String normalized = normalizeCommand(commandText);

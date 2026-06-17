@@ -47,6 +47,26 @@ public class HiloPOPServer {
         return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarListarProductos(emailMessage.getSubject(), emailMessage.getBody()));
     }
 
+    public boolean procesarListarProveedores(MailCredentials credentials, EmailMessage emailMessage) {
+        return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarListarProveedores(emailMessage.getSubject(), emailMessage.getBody()));
+    }
+
+    public boolean procesarEnviarSolicitudCompra(MailCredentials credentials, EmailMessage emailMessage) {
+        return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarEnviarSolicitudCompra(emailMessage.getSubject(), emailMessage.getBody(), emailMessage.getFrom()));
+    }
+
+    public boolean procesarEnviarContraOferta(MailCredentials credentials, EmailMessage emailMessage) {
+        return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarEnviarContraOferta(emailMessage.getSubject(), emailMessage.getBody(), emailMessage.getFrom()));
+    }
+
+    public boolean procesarAprobarSolicitudCompra(MailCredentials credentials, EmailMessage emailMessage) {
+        return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarAprobarSolicitudCompra(emailMessage.getSubject(), emailMessage.getBody(), emailMessage.getFrom()));
+    }
+
+    public boolean procesarRechazarSolicitudCompra(MailCredentials credentials, EmailMessage emailMessage) {
+        return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarRechazarSolicitudCompra(emailMessage.getSubject(), emailMessage.getBody(), emailMessage.getFrom()));
+    }
+
     public String textoCuerpo(String emailTexto) {
         return emailTexto == null ? "" : emailTexto.trim();
     }
