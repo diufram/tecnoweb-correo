@@ -71,6 +71,10 @@ public class HiloPOPServer {
         return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarComprasPendientes(emailMessage.getSubject(), emailMessage.getBody(), emailMessage.getFrom()));
     }
 
+    public boolean procesarHistorialAuditoria(MailCredentials credentials, EmailMessage emailMessage) {
+        return responderSiProcesado(credentials, emailMessage, analizadorLexico.procesarHistorialAuditoria(emailMessage.getSubject(), emailMessage.getBody(), emailMessage.getFrom()));
+    }
+
     public String textoCuerpo(String emailTexto) {
         return emailTexto == null ? "" : emailTexto.trim();
     }

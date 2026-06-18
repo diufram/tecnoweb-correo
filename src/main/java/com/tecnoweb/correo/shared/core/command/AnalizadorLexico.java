@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.shared.core.command;
 
+import com.tecnoweb.correo.modules.auditoria.AuditoriaController;
 import com.tecnoweb.correo.modules.compras.CompraController;
 import com.tecnoweb.correo.modules.inventarios.InventarioController;
 import com.tecnoweb.correo.modules.productos.ProductoController;
@@ -17,6 +18,7 @@ public class AnalizadorLexico {
     private final ProveedorController proveedorController;
     private final CompraController compraController;
     private final InventarioController inventarioController;
+    private final AuditoriaController auditoriaController;
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
@@ -25,6 +27,7 @@ public class AnalizadorLexico {
         this.proveedorController = new ProveedorController();
         this.compraController = new CompraController();
         this.inventarioController = new InventarioController();
+        this.auditoriaController = new AuditoriaController();
     }
 
     public CommandDTO sintaxisComando(String texto) {
@@ -101,8 +104,22 @@ public class AnalizadorLexico {
         return command == null ? null : inventarioController.getComprasPendientes(emailPropietario);
     }
 
+    public ResponseDTO procesarHistorialAuditoria(String subject, String body, String emailPropietario) {
+        CommandDTO command = encontrarComando(subject, body, this::isHistorialAuditoria);
+        return command == null ? null : auditoriaController.filtrarAuditoria(command.getAttributesValue(), emailPropietario);
+    }
+
     private boolean isComprasPendientes(CommandDTO command) {
         return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isComprasPendientesEntity(command);
+    }
+
+    private boolean isHistorialAuditoria(CommandDTO command) {
+        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isAuditoriaEntity(command);
+    }
+
+    private boolean isAuditoriaEntity(CommandDTO command) {
+        String[] parameters = command == null ? null : command.getParameters();
+        return parameters != null && parameters.length > 0 && "auditoria".equalsIgnoreCase(parameters[0]);
     }
 
     private boolean isComprasPendientesEntity(CommandDTO command) {
