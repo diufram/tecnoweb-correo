@@ -84,7 +84,16 @@ public class VentaService {
 
             PlanPago planPago = null;
             String concepto = "Venta producto " + productoId;
-            PagoFacilService.PagoData pagoData = pagoFacilService.generarQr(total, concepto);
+            PagoFacilService.PagoData pagoData = pagoFacilService.generarQr(
+                    total,
+                    concepto,
+                    cliente.getName(),
+                    cliente.getCiNit(),
+                    cliente.getTelefono(),
+                    cliente.getEmail(),
+                    String.valueOf(cliente.getId()),
+                    null
+            );
 
             if ("CREDITO".equalsIgnoreCase(tipoPago)) {
                 planPago = crearPlanPagoCredito(venta, total, cuotas, pagoData.getIdTransaccion());
