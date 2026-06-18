@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.Socket;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 public class SmtpSocketClient {
 
@@ -26,6 +28,21 @@ public class SmtpSocketClient {
             sendMailFrom();
             sendRcptTo(destinatario);
             sendData(asunto, cuerpo);
+            disconnect();
+        } catch (UnknownHostException e) {
+            AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
+        } catch (IOException e) {
+            AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + e.getMessage());
+        }
+    }
+
+    public void sendEmailWithInlineImage(String destinatario, String asunto, String cuerpo, String imageBase64, String contentId) {
+        try {
+            connect();
+            sendHELO();
+            sendMailFrom();
+            sendRcptTo(destinatario);
+            sendDataWithInlineImage(asunto, cuerpo, imageBase64, contentId);
             disconnect();
         } catch (UnknownHostException e) {
             AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
@@ -73,6 +90,42 @@ public class SmtpSocketClient {
         message.append("\r\n");
         message.append(cuerpo);
         message.append("\r\n.\r\n");
+
+        writer.writeBytes(message.toString());
+        readResponse();
+    }
+
+    private void sendDataWithInlineImage(String asunto, String cuerpo, String imageBase64, String contentId) throws IOException {
+        String command = "DATA\r\n";
+        writer.writeBytes(command);
+        readResponse();
+
+        String boundary = "----=_TecnoWebCorreo_" + System.currentTimeMillis();
+        String cleanBase64 = imageBase64 == null ? "" : imageBase64.replaceAll("\\s", "");
+        byte[] imageBytes = Base64.getDecoder().decode(cleanBase64);
+        String encodedImage = Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(imageBytes);
+
+        StringBuilder message = new StringBuilder();
+        message.append("MIME-Version: 1.0\r\n");
+        message.append("Subject: ").append(asunto).append("\r\n");
+        message.append("Content-Type: multipart/related; boundary=\"").append(boundary).append("\"\r\n");
+        message.append("\r\n");
+
+        message.append("--").append(boundary).append("\r\n");
+        message.append("Content-Type: text/html; charset=utf-8\r\n");
+        message.append("Content-Transfer-Encoding: 8bit\r\n");
+        message.append("\r\n");
+        message.append(cuerpo).append("\r\n");
+
+        message.append("--").append(boundary).append("\r\n");
+        message.append("Content-Type: image/png; name=\"qr.png\"\r\n");
+        message.append("Content-Transfer-Encoding: base64\r\n");
+        message.append("Content-ID: <").append(contentId).append(">\r\n");
+        message.append("Content-Disposition: inline; filename=\"qr.png\"\r\n");
+        message.append("\r\n");
+        message.append(encodedImage).append("\r\n");
+        message.append("--").append(boundary).append("--\r\n");
+        message.append(".\r\n");
 
         writer.writeBytes(message.toString());
         readResponse();

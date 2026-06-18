@@ -12,6 +12,10 @@ public class SMTPService {
         smtpSocketClient.sendEmail(email, "Respuesta del sistema", content);
     }
 
+    public void mensajeConImagen(String email, String content, String imageBase64, String contentId) {
+        smtpSocketClient.sendEmailWithInlineImage(email, "Respuesta del sistema", content, imageBase64, contentId);
+    }
+
     public void mensajeError(String email, String texto) {
         smtpSocketClient.sendEmail(email, "Error", texto);
     }

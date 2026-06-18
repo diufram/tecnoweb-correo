@@ -92,6 +92,8 @@ public class HiloPOPServer {
         SMTPService smtpService = new SMTPService(credentials);
         if (response.getError() != null) {
             smtpService.mensajeError(emailMessage.getFrom(), content);
+        } else if (response.hasInlineImage()) {
+            smtpService.mensajeConImagen(emailMessage.getFrom(), content, response.getInlineImageBase64(), response.getInlineImageContentId());
         } else {
             smtpService.mensaje(emailMessage.getFrom(), content);
         }

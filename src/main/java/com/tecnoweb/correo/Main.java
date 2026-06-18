@@ -14,7 +14,6 @@ import com.tecnoweb.correo.shared.infra.email.Pop3Handler;
 import com.tecnoweb.correo.shared.infra.email.SmtpHandler;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
-import jakarta.persistence.EntityManager;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -34,7 +33,8 @@ public class Main {
         AppLogger.boxLine("Monitor", "Verificacion cada 60s");
         AppLogger.boxEnd("INFO", "Configuracion cargada");
 
-        // Initialize Hibernate EARLY - this triggers its warnings before our first AppLogger output
+        // Initialize Hibernate EARLY - this triggers its warnings before our first
+        // AppLogger output
         HibernateUtil.getEntityManager().close();
         AppLogger.success("DATABASE", "Conexion verificada");
 
@@ -53,25 +53,22 @@ public class Main {
         scheduler = Executors.newScheduledThreadPool(3);
 
         scheduler.scheduleAtFixedRate(
-            new Pop3Handler(credentials, messageQueue),
-            0,
-            30,
-            TimeUnit.SECONDS
-        );
+                new Pop3Handler(credentials, messageQueue),
+                0,
+                30,
+                TimeUnit.SECONDS);
 
         scheduler.scheduleAtFixedRate(
-            new SmtpHandler(credentials, messageQueue),
-            0,
-            5,
-            TimeUnit.SECONDS
-        );
+                new SmtpHandler(credentials, messageQueue),
+                0,
+                5,
+                TimeUnit.SECONDS);
 
         scheduler.scheduleAtFixedRate(
-            new ConnectionMonitor(),
-            0,
-            60,
-            TimeUnit.SECONDS
-        );
+                new ConnectionMonitor(),
+                0,
+                60,
+                TimeUnit.SECONDS);
 
         AppLogger.boxStart("SISTEMA - Ejecutando");
         AppLogger.boxLine("POP3", "Hilo activo (cada 30s)");

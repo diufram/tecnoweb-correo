@@ -5,6 +5,8 @@ public class ResponseDTO {
     private String title;
     private String[][] data;
     private String error;
+    private String inlineImageBase64;
+    private String inlineImageContentId;
 
     public ResponseDTO(String title, String[][] data, String error) {
         this.title = title;
@@ -38,6 +40,27 @@ public class ResponseDTO {
 
     public void setError(String error) {
         this.error = error;
+    }
+
+    public String getInlineImageBase64() {
+        return inlineImageBase64;
+    }
+
+    public void setInlineImageBase64(String inlineImageBase64) {
+        this.inlineImageBase64 = inlineImageBase64;
+    }
+
+    public String getInlineImageContentId() {
+        return inlineImageContentId;
+    }
+
+    public void setInlineImageContentId(String inlineImageContentId) {
+        this.inlineImageContentId = inlineImageContentId;
+    }
+
+    public boolean hasInlineImage() {
+        return inlineImageBase64 != null && !inlineImageBase64.isBlank()
+                && inlineImageContentId != null && !inlineImageContentId.isBlank();
     }
 
     public String matrizToString() {

@@ -59,11 +59,6 @@ public class VentaService {
                 return new ResponseDTO("Pedido de compra", null, "Stock insuficiente para el producto solicitado");
             }
 
-            boolean reservado = inventarioService.reservarStock(productoId, cantidad);
-            if (!reservado) {
-                return new ResponseDTO("Pedido de compra", null, "No se pudo reservar stock");
-            }
-
             Propietario propietario = ventaRepository.findPropietario();
             if (propietario == null) {
                 return new ResponseDTO("Pedido de compra", null, "No hay propietario configurado en el sistema");
@@ -95,6 +90,11 @@ public class VentaService {
                     null
             );
 
+            boolean reservado = inventarioService.reservarStock(productoId, cantidad);
+            if (!reservado) {
+                return new ResponseDTO("Pedido de compra", null, "No se pudo reservar stock");
+            }
+
             if ("CREDITO".equalsIgnoreCase(tipoPago)) {
                 planPago = crearPlanPagoCredito(venta, total, cuotas, pagoData.getIdTransaccion());
             } else {
@@ -104,11 +104,14 @@ public class VentaService {
             Venta created = ventaRepository.crearTransaccion(venta, planPago);
             auditoriaService.registrarAccion("PEDIDO_VENTA", resumenVenta(created, pagoData.getIdTransaccion(), tipoPago), cliente);
 
-            return new ResponseDTO(
+            ResponseDTO response = new ResponseDTO(
                     "Pedido de compra",
                     ventaToResponse(created, detalle, pagoData, tipoPago, planPago == null ? null : planPago.getCuotas().size()),
                     null
             );
+            response.setInlineImageBase64(pagoData.getQrBase64());
+            response.setInlineImageContentId("qrPagoFacil");
+            return response;
         } catch (IllegalStateException e) {
             return new ResponseDTO("Pedido de compra", null, e.getMessage());
         } catch (Exception e) {
@@ -170,7 +173,7 @@ public class VentaService {
 
     private static String[][] ventaToResponse(Venta venta, VentaDetalle detalle, PagoFacilService.PagoData pagoData, String tipoPago, Integer cantidadCuotas) {
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{"ID", "ESTADO", "FECHA", "CLIENTE", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "TOTAL", "TIPO_PAGO", "CUOTAS", "TRANSACCION", "QR_PAGO"});
+        rows.add(new String[]{"ID", "ESTADO", "FECHA", "CLIENTE", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "TOTAL", "TIPO_PAGO", "CUOTAS", "TRANSACCION"});
         rows.add(new String[]{
             String.valueOf(venta.getId()),
             safe(venta.getEstadoVenta()),
@@ -182,8 +185,7 @@ public class VentaService {
             String.valueOf(venta.getTotal()),
             safe(tipoPago),
             cantidadCuotas == null ? "" : String.valueOf(cantidadCuotas),
-            safe(pagoData.getIdTransaccion()),
-            safe(pagoData.getQrBase64())
+            safe(pagoData.getIdTransaccion())
         });
         return rows.toArray(new String[0][]);
     }
