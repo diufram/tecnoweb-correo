@@ -3,6 +3,8 @@ package com.tecnoweb.correo.modules.inventarios;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Compra;
 import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
+import com.tecnoweb.correo.shared.infra.db.models.Inventario;
+import com.tecnoweb.correo.shared.infra.db.models.Producto;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
 import java.util.ArrayList;
@@ -34,6 +36,25 @@ public class InventarioService {
         } catch (Exception e) {
             return new ResponseDTO("Compras pendientes", null, "Error al listar compras pendientes: " + e.getMessage());
         }
+    }
+
+    public Inventario consultarStock(Long productoId, Integer cantidad) {
+        if (productoId == null || cantidad == null || cantidad <= 0) {
+            return null;
+        }
+        List<Inventario> inventarios = inventarioRepository.findByProductoIdOrderByFechaVencimiento(productoId);
+        int disponible = inventarios.stream().mapToInt(Inventario::getCantidadDisponible).sum();
+        if (disponible < cantidad) {
+            return null;
+        }
+        return inventarios.isEmpty() ? null : inventarios.get(0);
+    }
+
+    public boolean reservarStock(Long productoId, Integer cantidad) {
+        if (productoId == null || cantidad == null || cantidad <= 0) {
+            return false;
+        }
+        return inventarioRepository.reservarStock(productoId, cantidad);
     }
 
     private static String[][] comprasToResponse(List<Compra> compras) {

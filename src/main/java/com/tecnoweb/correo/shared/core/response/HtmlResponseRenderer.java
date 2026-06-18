@@ -25,6 +25,8 @@ public class HtmlResponseRenderer {
                 + "<li><strong>UPDATE[compras:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</strong></li>"
                 + "<li><strong>UPDATE[compras:id=1,estado=APROBADO];</strong></li>"
                 + "<li><strong>UPDATE[compras:id=1,estado=RECHAZADO];</strong></li>"
+                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</strong></li>"
+                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</strong></li>"
                 + "</ul>"
                 + "</div>";
     }
@@ -52,6 +54,8 @@ public class HtmlResponseRenderer {
                 + "<li><strong>UPDATE[compras:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</strong></li>"
                 + "<li><strong>UPDATE[compras:id=1,estado=APROBADO];</strong></li>"
                 + "<li><strong>UPDATE[compras:id=1,estado=RECHAZADO];</strong></li>"
+                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</strong></li>"
+                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</strong></li>"
                 + "</ul>"
                 + "</div>";
     }

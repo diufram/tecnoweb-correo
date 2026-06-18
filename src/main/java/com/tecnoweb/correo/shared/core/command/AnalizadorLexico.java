@@ -6,6 +6,7 @@ import com.tecnoweb.correo.modules.inventarios.InventarioController;
 import com.tecnoweb.correo.modules.productos.ProductoController;
 import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
+import com.tecnoweb.correo.modules.ventas.VentaController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import java.util.function.Predicate;
@@ -19,6 +20,7 @@ public class AnalizadorLexico {
     private final CompraController compraController;
     private final InventarioController inventarioController;
     private final AuditoriaController auditoriaController;
+    private final VentaController ventaController;
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
@@ -28,6 +30,7 @@ public class AnalizadorLexico {
         this.compraController = new CompraController();
         this.inventarioController = new InventarioController();
         this.auditoriaController = new AuditoriaController();
+        this.ventaController = new VentaController();
     }
 
     public CommandDTO sintaxisComando(String texto) {
@@ -107,6 +110,29 @@ public class AnalizadorLexico {
     public ResponseDTO procesarHistorialAuditoria(String subject, String body, String emailPropietario) {
         CommandDTO command = encontrarComando(subject, body, this::isHistorialAuditoria);
         return command == null ? null : auditoriaController.filtrarAuditoria(command.getAttributesValue(), emailPropietario);
+    }
+
+    public ResponseDTO procesarPedidoCompra(String subject, String body, String emailCliente) {
+        CommandDTO command = encontrarComando(subject, body, this::isPedidoCompra);
+        return command == null ? null : ventaController.pedidoCompra(command.getAttributesValue(), emailCliente);
+    }
+
+    private boolean isHistorialAuditoria(CommandDTO command) {
+        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isAuditoriaEntity(command);
+    }
+
+    private boolean isPedidoCompra(CommandDTO command) {
+        return command != null && "INSERT".equalsIgnoreCase(command.getCommand()) && isVentaEntity(command);
+    }
+
+    private boolean isAuditoriaEntity(CommandDTO command) {
+        String[] parameters = command == null ? null : command.getParameters();
+        return parameters != null && parameters.length > 0 && "auditoria".equalsIgnoreCase(parameters[0]);
+    }
+
+    private boolean isVentaEntity(CommandDTO command) {
+        String[] parameters = command == null ? null : command.getParameters();
+        return parameters != null && parameters.length > 0 && "venta".equalsIgnoreCase(parameters[0]);
     }
 
     private boolean isComprasPendientes(CommandDTO command) {
