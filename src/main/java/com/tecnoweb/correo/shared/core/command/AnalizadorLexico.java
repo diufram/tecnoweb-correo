@@ -141,7 +141,7 @@ public class AnalizadorLexico {
 
     private boolean isComprasPendientesEntity(CommandDTO command) {
         String[] parameters = command == null ? null : command.getParameters();
-        return parameters != null && parameters.length > 0 && "compras_pendientes".equalsIgnoreCase(parameters[0]);
+        return parameters != null && parameters.length > 0 && "compra_pendiente".equalsIgnoreCase(parameters[0]);
     }
 
     private CommandDTO encontrarComando(String subject, String body, Predicate<CommandDTO> matcher) {
@@ -155,19 +155,19 @@ public class AnalizadorLexico {
     }
 
     private boolean isUsuarios(CommandDTO command) {
-        return isEntity(command, "usuarios");
+        return isEntity(command, "usuario");
     }
 
     private boolean isProductos(CommandDTO command) {
-        return isEntity(command, "productos");
+        return isEntity(command, "producto");
     }
 
     private boolean isProveedores(CommandDTO command) {
-        return isEntity(command, "proveedores");
+        return isEntity(command, "proveedor");
     }
 
     private boolean isCompras(CommandDTO command) {
-        return isEntity(command, "compras");
+        return isEntity(command, "compra");
     }
 
     private boolean isEntity(CommandDTO command, String entity) {

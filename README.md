@@ -149,10 +149,79 @@ Formatos soportados (el `;` final es opcional):
 - `HELP[];`
 - `LIST[entidad];`
 - `LIST[entidad:atributo1,atributo2];`
+- `LIST[entidad:campo=valor,campo2=valor2];`
 - `SHOW[entidad:id=1];`
 - `INSERT[entidad:campo=valor];`
 - `UPDATE[entidad:id=1,campo=valor];`
 - `DELETE[entidad:id=1];`
+
+Los nombres de entidad usados en comandos van en singular, igual que las tablas principales.
+
+El orden de los campos no importa. Cada modulo busca los valores por nombre de campo.
+
+Reglas del parser:
+
+- El comando puede ir en el asunto o en el cuerpo del correo.
+- El asunto tiene prioridad sobre el cuerpo.
+- El `;` final es opcional.
+- Los campos se escriben como `campo=valor`.
+- Los campos se separan con coma.
+- Los valores no deben contener comas ni punto y coma.
+- Los nombres de entidad son singulares.
+
+Entidades aceptadas por comando:
+
+- `usuario`
+- `producto`
+- `proveedor`
+- `compra`
+- `compra_pendiente`
+- `auditoria`
+- `venta`
+
+Campos principales por entidad:
+
+- `usuario`: `id`, `name`, `email`, `ci_nit`, `direccion`, `telefono`, `linea_credito`, `saldo_actual`.
+- `producto`: `id`, `nombre_comercial`, `stock_actual`.
+- `proveedor`: solo `LIST[proveedor];`.
+- `compra`: `id`, `proveedor_id`, `producto_id`, `cantidad`, `precio_unitario`, `observaciones`, `estado`.
+- `compra_pendiente`: solo `LIST[compra_pendiente];`.
+- `auditoria`: `accion`, `desde`, `hasta`, `email_usuario`.
+- `venta`: `producto_id`, `cantidad`, `tipo_pago`, `cuotas`.
+
+Estados validos para `compra`:
+
+- `CONTRA_OFERTA`
+- `APROBADO`
+- `RECHAZADO`
+
+Valores validos para `venta.tipo_pago`:
+
+- `CONTADO`
+- `CREDITO`
+
+Si `tipo_pago=CREDITO`, el campo `cuotas` es obligatorio.
+
+Ejemplos:
+
+- `LIST[usuario];`
+- `INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];`
+- `UPDATE[usuario:id=1,telefono=77777777];`
+- `DELETE[usuario:id=1];`
+- `LIST[producto];`
+- `INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];`
+- `UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];`
+- `DELETE[producto:id=1];`
+- `LIST[proveedor];`
+- `INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];`
+- `UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];`
+- `UPDATE[compra:id=1,estado=APROBADO];`
+- `UPDATE[compra:id=1,estado=RECHAZADO];`
+- `LIST[compra_pendiente];`
+- `LIST[auditoria];`
+- `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
+- `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];`
+- `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];`
 
 ## Tablas
 
