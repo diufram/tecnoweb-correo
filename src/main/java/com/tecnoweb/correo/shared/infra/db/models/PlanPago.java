@@ -7,8 +7,8 @@ import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
 @Entity
-@Table(name = "planes_pago")
-@SQLDelete(sql = "UPDATE planes_pago SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
+@Table(name = "plan_pago")
+@SQLDelete(sql = "UPDATE plan_pago SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
 @SQLRestriction("deleted_at IS NULL")
 public class PlanPago extends BaseEntity {
 

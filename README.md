@@ -143,18 +143,24 @@ Formatos soportados (el `;` final es opcional):
 - `UPDATE[entidad:id=1,campo=valor];`
 - `DELETE[entidad:id=1];`
 
-## Entidades
+## Tablas
 
-### Migradas al core nuevo
+Nombres fisicos esperados en PostgreSQL:
 
-- `clientes`
-- `productos`
-- `lotes`
-- `inventarios`
-
-### Compatibilidad temporal (fallback legacy)
-
-- Comandos/entidades aun no migrados se derivan por `LegacyCommandBridge`.
+- `auditoria`
+- `cliente`
+- `compra`
+- `cuota`
+- `detalle_compra`
+- `inventario`
+- `lote`
+- `plan_pago`
+- `producto`
+- `propietario`
+- `proveedor`
+- `usuario`
+- `venta`
+- `venta_detalle`
 
 ## Notas operativas
 

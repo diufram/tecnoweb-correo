@@ -5,8 +5,8 @@ import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
 @Entity
-@Table(name = "ventas_detalle")
-@SQLDelete(sql = "UPDATE ventas_detalle SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
+@Table(name = "venta_detalle")
+@SQLDelete(sql = "UPDATE venta_detalle SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
 @SQLRestriction("deleted_at IS NULL")
 public class VentaDetalle extends BaseEntity {
 
