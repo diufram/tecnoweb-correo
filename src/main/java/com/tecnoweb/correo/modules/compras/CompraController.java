@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.compras;
 
-import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 
 public class CompraController {
 
@@ -10,19 +10,19 @@ public class CompraController {
         this.compraService = new CompraService();
     }
 
-    public ResponseDTO enviarSolicitud(String[][] data, String emailPropietario) {
-        return compraService.enviarSolicitudCompra(data, emailPropietario);
+    public void enviarSolicitud(String[][] data, String email, MailCredentials credentials) {
+        compraService.enviarSolicitudCompra(data, email, credentials);
     }
 
-    public ResponseDTO enviarContraOferta(String[][] data, String emailProveedor) {
-        return compraService.enviarContraOferta(data, emailProveedor);
+    public void enviarContraOferta(String[][] data, String email, MailCredentials credentials) {
+        compraService.enviarContraOferta(data, email, credentials);
     }
 
-    public ResponseDTO aprobarSolicitud(String[][] data, String emailProveedor) {
-        return compraService.aprobarSolicitud(data, emailProveedor);
+    public void aprobarSolicitud(String[][] data, String email, MailCredentials credentials) {
+        compraService.aprobarSolicitud(data, email, credentials);
     }
 
-    public ResponseDTO rechazarSolicitud(String[][] data, String emailProveedor) {
-        return compraService.rechazarSolicitud(data, emailProveedor);
+    public void rechazarSolicitud(String[][] data, String email, MailCredentials credentials) {
+        compraService.rechazarSolicitud(data, email, credentials);
     }
 }

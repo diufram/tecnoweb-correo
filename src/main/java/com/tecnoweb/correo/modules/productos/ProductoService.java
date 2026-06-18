@@ -3,6 +3,8 @@ package com.tecnoweb.correo.modules.productos;
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Producto;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.util.List;
 
 public class ProductoService {
@@ -15,21 +17,20 @@ public class ProductoService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public ResponseDTO crear(String[][] data) {
-        return crear(data, null);
-    }
-
-    public ResponseDTO crear(String[][] data, String emailUsuario) {
+    public void crear(String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             String nombre = safe(getValue(data, "nombre_comercial"));
             Integer stockActual = parseIntOrDefault(getValue(data, "stock_actual"), 0);
 
             if (nombre.isBlank()) {
-                return new ResponseDTO("Crear producto", null, "nombre_comercial es obligatorio");
+                smtpService.mensaje(email, new ResponseDTO("Crear producto", null, "nombre_comercial es obligatorio"));
+                return;
             }
 
             if (!productoRepository.validarNombre(nombre)) {
-                return new ResponseDTO("Crear producto", null, "El producto ya existe");
+                smtpService.mensaje(email, new ResponseDTO("Crear producto", null, "El producto ya existe"));
+                return;
             }
 
             Producto producto = new Producto();
@@ -37,28 +38,32 @@ public class ProductoService {
             producto.setStockActual(stockActual);
 
             Producto created = productoRepository.crear(producto);
-            auditoriaService.registrarAccion("CREAR_PRODUCTO", resumenProducto(created), emailUsuario);
-            return new ResponseDTO("Crear producto", productoToResponse(created), null);
+            auditoriaService.registrarAccion("CREAR_PRODUCTO", resumenProducto(created), email);
+            smtpService.mensaje(email, new ResponseDTO("Crear producto", productoToResponse(created), null));
         } catch (Exception e) {
-            return new ResponseDTO("Crear producto", null, "Error al crear producto: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Crear producto", null, "Error al crear producto: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO modificar(Long id, String[][] data, String emailUsuario) {
+    public void modificar(Long id, String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         if (id == null) {
-            return new ResponseDTO("Modificar producto", null, "ID invalido para modificar producto");
+            smtpService.mensaje(email, new ResponseDTO("Modificar producto", null, "ID invalido para modificar producto"));
+            return;
         }
 
         try {
             Producto producto = productoRepository.findById(id);
             if (producto == null) {
-                return new ResponseDTO("Modificar producto", null, "Producto no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Modificar producto", null, "Producto no encontrado"));
+                return;
             }
 
             String nombre = getValue(data, "nombre_comercial");
             if (nombre != null && !nombre.isBlank() && !nombre.equalsIgnoreCase(producto.getNombreComercial())) {
                 if (!productoRepository.validarNombre(nombre, id)) {
-                    return new ResponseDTO("Modificar producto", null, "El producto ya existe");
+                    smtpService.mensaje(email, new ResponseDTO("Modificar producto", null, "El producto ya existe"));
+                    return;
                 }
                 producto.setNombreComercial(nombre);
             }
@@ -69,54 +74,47 @@ public class ProductoService {
             }
 
             Producto updated = productoRepository.modificar(producto);
-            auditoriaService.registrarAccion("MODIFICAR_PRODUCTO", resumenProducto(updated), emailUsuario);
-            return new ResponseDTO("Modificar producto", productoToResponse(updated), null);
+            auditoriaService.registrarAccion("MODIFICAR_PRODUCTO", resumenProducto(updated), email);
+            smtpService.mensaje(email, new ResponseDTO("Modificar producto", productoToResponse(updated), null));
         } catch (Exception e) {
-            return new ResponseDTO("Modificar producto", null, "Error al modificar producto: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Modificar producto", null, "Error al modificar producto: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO listarProductos() {
+    public void listarProductos(String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             List<Producto> productos = productoRepository.listarProductos();
-            String[][] response = new String[productos.size() + 1][3];
-            response[0] = new String[]{"ID", "NOMBRE_COMERCIAL", "STOCK_ACTUAL"};
-
-            for (int i = 0; i < productos.size(); i++) {
-                Producto producto = productos.get(i);
-                response[i + 1] = new String[]{
-                    String.valueOf(producto.getId()),
-                    safe(producto.getNombreComercial()),
-                    String.valueOf(producto.getStockActual())
-                };
-            }
-
-            return new ResponseDTO("Lista de productos", response, null);
+            smtpService.mensaje(email, new ResponseDTO("Lista de productos", productosToResponse(productos), null));
         } catch (Exception e) {
-            return new ResponseDTO("Lista de productos", null, "Error al listar productos: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Lista de productos", null, "Error al listar productos: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO desactivar(Long id, String emailUsuario) {
+    public void desactivar(Long id, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         if (id == null) {
-            return new ResponseDTO("Desactivar producto", null, "ID invalido para desactivar producto");
+            smtpService.mensaje(email, new ResponseDTO("Desactivar producto", null, "ID invalido para desactivar producto"));
+            return;
         }
 
         try {
             Producto producto = productoRepository.findById(id);
             if (producto == null) {
-                return new ResponseDTO("Desactivar producto", null, "Producto no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Desactivar producto", null, "Producto no encontrado"));
+                return;
             }
 
-            auditoriaService.registrarAccion("DESACTIVAR_PRODUCTO", resumenProducto(producto), emailUsuario);
+            auditoriaService.registrarAccion("DESACTIVAR_PRODUCTO", resumenProducto(producto), email);
             boolean deactivated = productoRepository.desactivar(id);
             if (!deactivated) {
-                return new ResponseDTO("Desactivar producto", null, "Producto no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Desactivar producto", null, "Producto no encontrado"));
+                return;
             }
 
-            return new ResponseDTO("Desactivar producto", productoToResponse(producto), null);
+            smtpService.mensaje(email, new ResponseDTO("Desactivar producto", productoToResponse(producto), null));
         } catch (Exception e) {
-            return new ResponseDTO("Desactivar producto", null, "Error al desactivar producto: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Desactivar producto", null, "Error al desactivar producto: " + e.getMessage()));
         }
     }
 
@@ -155,8 +153,22 @@ public class ProductoService {
 
     private static String[][] productoToResponse(Producto producto) {
         return new String[][]{
-            {"ID", "NOMBRE_COMERCIAL", "STOCK_ACTUAL"},
-            {String.valueOf(producto.getId()), safe(producto.getNombreComercial()), String.valueOf(producto.getStockActual())}
+                {"ID", "NOMBRE_COMERCIAL", "STOCK_ACTUAL"},
+                {String.valueOf(producto.getId()), safe(producto.getNombreComercial()), String.valueOf(producto.getStockActual())}
         };
+    }
+
+    private static String[][] productosToResponse(List<Producto> productos) {
+        String[][] response = new String[productos.size() + 1][3];
+        response[0] = new String[]{"ID", "NOMBRE_COMERCIAL", "STOCK_ACTUAL"};
+        for (int i = 0; i < productos.size(); i++) {
+            Producto producto = productos.get(i);
+            response[i + 1] = new String[]{
+                    String.valueOf(producto.getId()),
+                    safe(producto.getNombreComercial()),
+                    String.valueOf(producto.getStockActual())
+            };
+        }
+        return response;
     }
 }

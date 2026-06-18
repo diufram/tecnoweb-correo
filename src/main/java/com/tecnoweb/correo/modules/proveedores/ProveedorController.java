@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.proveedores;
 
-import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 
 public class ProveedorController {
 
@@ -10,7 +10,7 @@ public class ProveedorController {
         this.proveedorService = new ProveedorService();
     }
 
-    public ResponseDTO listarProveedores() {
-        return proveedorService.listarProveedores();
+    public void listarProveedores(String email, MailCredentials credentials) {
+        proveedorService.listarProveedores(email, credentials);
     }
 }

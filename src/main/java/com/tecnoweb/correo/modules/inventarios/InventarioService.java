@@ -4,9 +4,10 @@ import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Compra;
 import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
 import com.tecnoweb.correo.shared.infra.db.models.Inventario;
-import com.tecnoweb.correo.shared.infra.db.models.Producto;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,23 +19,26 @@ public class InventarioService {
         this.inventarioRepository = new InventarioRepository();
     }
 
-    public ResponseDTO getComprasPendientes(String emailPropietario) {
+    public void getComprasPendientes(String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
-            Propietario propietario = inventarioRepository.findPropietarioByEmail(emailPropietario);
+            Propietario propietario = inventarioRepository.findPropietarioByEmail(email);
             if (propietario == null) {
-                return new ResponseDTO("Compras pendientes", null, "El remitente no esta registrado como propietario");
+                smtpService.mensaje(email, new ResponseDTO("Compras pendientes", null, "El remitente no esta registrado como propietario"));
+                return;
             }
 
             List<String> estadosPendientes = List.of("SOLICITUD", "CONTRA_OFERTA");
             List<Compra> compras = inventarioRepository.buscarPorEstados(estadosPendientes);
 
             if (compras.isEmpty()) {
-                return new ResponseDTO("Compras pendientes", new String[][]{{"MENSAJE"}, {"No hay compras pendientes"}}, null);
+                smtpService.mensaje(email, new ResponseDTO("Compras pendientes", new String[][]{{"MENSAJE"}, {"No hay compras pendientes"}}, null));
+                return;
             }
 
-            return new ResponseDTO("Compras pendientes", comprasToResponse(compras), null);
+            smtpService.mensaje(email, new ResponseDTO("Compras pendientes", comprasToResponse(compras), null));
         } catch (Exception e) {
-            return new ResponseDTO("Compras pendientes", null, "Error al listar compras pendientes: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Compras pendientes", null, "Error al listar compras pendientes: " + e.getMessage()));
         }
     }
 
@@ -67,17 +71,17 @@ public class InventarioService {
             Proveedor proveedor = compra.getProveedor();
 
             rows.add(new String[]{
-                String.valueOf(compra.getId()),
-                safe(compra.getEstado()),
-                String.valueOf(compra.getFechaEmision()),
-                propietario == null ? "" : safe(propietario.getName()),
-                proveedor == null ? "" : safe(proveedor.getEmpresa()),
-                detalle == null || detalle.getProducto() == null ? "" : safe(detalle.getProducto().getNombreComercial()),
-                detalle == null ? "" : String.valueOf(detalle.getCantidad()),
-                detalle == null ? "" : String.valueOf(detalle.getPrecioUnitario()),
-                detalle == null ? "" : String.valueOf(detalle.getSubtotal()),
-                String.valueOf(compra.getMontoTotal()),
-                safe(compra.getObservaciones())
+                    String.valueOf(compra.getId()),
+                    safe(compra.getEstado()),
+                    String.valueOf(compra.getFechaEmision()),
+                    propietario == null ? "" : safe(propietario.getName()),
+                    proveedor == null ? "" : safe(proveedor.getEmpresa()),
+                    detalle == null || detalle.getProducto() == null ? "" : safe(detalle.getProducto().getNombreComercial()),
+                    detalle == null ? "" : String.valueOf(detalle.getCantidad()),
+                    detalle == null ? "" : String.valueOf(detalle.getPrecioUnitario()),
+                    detalle == null ? "" : String.valueOf(detalle.getSubtotal()),
+                    String.valueOf(compra.getMontoTotal()),
+                    safe(compra.getObservaciones())
             });
         }
 

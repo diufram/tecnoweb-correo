@@ -7,6 +7,8 @@ import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
 import com.tecnoweb.correo.shared.infra.db.models.Producto;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.time.LocalDate;
 
 public class CompraService {
@@ -19,7 +21,8 @@ public class CompraService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public ResponseDTO enviarSolicitudCompra(String[][] data, String emailPropietario) {
+    public void enviarSolicitudCompra(String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             Long proveedorId = parseLong(getValue(data, "proveedor_id"));
             Long productoId = parseLong(getValue(data, "producto_id"));
@@ -28,25 +31,30 @@ public class CompraService {
             String observaciones = safe(getValue(data, "observaciones"));
 
             if (proveedorId == null || productoId == null || cantidad == null || precioUnitario == null) {
-                return new ResponseDTO("Solicitar compra", null, "proveedor_id, producto_id, cantidad y precio_unitario son obligatorios");
+                smtpService.mensaje(email, new ResponseDTO("Solicitar compra", null, "proveedor_id, producto_id, cantidad y precio_unitario son obligatorios"));
+                return;
             }
             if (cantidad <= 0 || precioUnitario <= 0) {
-                return new ResponseDTO("Solicitar compra", null, "cantidad y precio_unitario deben ser mayores a cero");
+                smtpService.mensaje(email, new ResponseDTO("Solicitar compra", null, "cantidad y precio_unitario deben ser mayores a cero"));
+                return;
             }
 
-            Propietario propietario = compraRepository.findPropietarioByEmail(emailPropietario);
+            Propietario propietario = compraRepository.findPropietarioByEmail(email);
             if (propietario == null) {
-                return new ResponseDTO("Solicitar compra", null, "El remitente no esta registrado como propietario");
+                smtpService.mensaje(email, new ResponseDTO("Solicitar compra", null, "El remitente no esta registrado como propietario"));
+                return;
             }
 
             Proveedor proveedor = compraRepository.findProveedorById(proveedorId);
             if (proveedor == null) {
-                return new ResponseDTO("Solicitar compra", null, "Proveedor no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Solicitar compra", null, "Proveedor no encontrado"));
+                return;
             }
 
             Producto producto = compraRepository.findProductoById(productoId);
             if (producto == null) {
-                return new ResponseDTO("Solicitar compra", null, "Producto no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Solicitar compra", null, "Producto no encontrado"));
+                return;
             }
 
             Double subtotal = cantidad * precioUnitario;
@@ -68,13 +76,14 @@ public class CompraService {
 
             Compra created = compraRepository.registrarSolicitud(compra);
             auditoriaService.registrarAccion("SOLICITAR_COMPRA", resumenCompra(created), propietario);
-            return new ResponseDTO("Solicitar compra", compraToResponse(created, proveedor, producto, detalle), null);
+            smtpService.mensaje(email, new ResponseDTO("Solicitar compra", compraToResponse(created, proveedor, producto, detalle), null));
         } catch (Exception e) {
-            return new ResponseDTO("Solicitar compra", null, "Error al solicitar compra: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Solicitar compra", null, "Error al solicitar compra: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO enviarContraOferta(String[][] data, String emailProveedor) {
+    public void enviarContraOferta(String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             Long compraId = parseLong(getValue(data, "id"));
             Integer cantidad = parseInt(getValue(data, "cantidad"));
@@ -82,98 +91,114 @@ public class CompraService {
             String observaciones = safe(getValue(data, "observaciones"));
 
             if (compraId == null) {
-                return new ResponseDTO("Contra oferta", null, "id es obligatorio para responder la solicitud");
+                smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "id es obligatorio para responder la solicitud"));
+                return;
             }
             if (cantidad != null && cantidad <= 0) {
-                return new ResponseDTO("Contra oferta", null, "cantidad debe ser mayor a cero");
+                smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "cantidad debe ser mayor a cero"));
+                return;
             }
             if (precioUnitario != null && precioUnitario <= 0) {
-                return new ResponseDTO("Contra oferta", null, "precio_unitario debe ser mayor a cero");
+                smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "precio_unitario debe ser mayor a cero"));
+                return;
             }
 
-            Proveedor proveedor = compraRepository.findProveedorByEmail(emailProveedor);
+            Proveedor proveedor = compraRepository.findProveedorByEmail(email);
             if (proveedor == null) {
-                return new ResponseDTO("Contra oferta", null, "El remitente no esta registrado como proveedor");
+                smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "El remitente no esta registrado como proveedor"));
+                return;
             }
 
             Compra compra = compraRepository.enviarContraOferta(compraId, proveedor.getId(), cantidad, precioUnitario, observaciones);
             if (compra == null) {
-                return new ResponseDTO("Contra oferta", null, "Solicitud de compra no encontrada");
+                smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "Solicitud de compra no encontrada"));
+                return;
             }
 
             DetalleCompra detalle = compra.getDetalles().isEmpty() ? null : compra.getDetalles().get(0);
             if (detalle == null) {
-                return new ResponseDTO("Contra oferta", null, "La solicitud no tiene detalle de compra");
+                smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "La solicitud no tiene detalle de compra"));
+                return;
             }
 
             auditoriaService.registrarAccion("CONTRA_OFERTA_COMPRA", resumenCompra(compra), proveedor);
-            return new ResponseDTO("Contra oferta", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null);
+            smtpService.mensaje(email, new ResponseDTO("Contra oferta", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null));
         } catch (IllegalStateException e) {
-            return new ResponseDTO("Contra oferta", null, e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, e.getMessage()));
         } catch (Exception e) {
-            return new ResponseDTO("Contra oferta", null, "Error al enviar contra oferta: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Contra oferta", null, "Error al enviar contra oferta: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO aprobarSolicitud(String[][] data, String emailProveedor) {
+    public void aprobarSolicitud(String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             Long compraId = parseLong(getValue(data, "id"));
             if (compraId == null) {
-                return new ResponseDTO("Aprobar solicitud", null, "id es obligatorio para aprobar la solicitud");
+                smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", null, "id es obligatorio para aprobar la solicitud"));
+                return;
             }
 
-            Proveedor proveedor = compraRepository.findProveedorByEmail(emailProveedor);
+            Proveedor proveedor = compraRepository.findProveedorByEmail(email);
             if (proveedor == null) {
-                return new ResponseDTO("Aprobar solicitud", null, "El remitente no esta registrado como proveedor");
+                smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", null, "El remitente no esta registrado como proveedor"));
+                return;
             }
 
             Compra compra = compraRepository.cambiarEstado(compraId, proveedor.getId(), "APROBADO");
             if (compra == null) {
-                return new ResponseDTO("Aprobar solicitud", null, "Solicitud de compra no encontrada");
+                smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", null, "Solicitud de compra no encontrada"));
+                return;
             }
 
             DetalleCompra detalle = compra.getDetalles().isEmpty() ? null : compra.getDetalles().get(0);
             if (detalle == null) {
-                return new ResponseDTO("Aprobar solicitud", null, "La solicitud no tiene detalle de compra");
+                smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", null, "La solicitud no tiene detalle de compra"));
+                return;
             }
 
             auditoriaService.registrarAccion("APROBAR_SOLICITUD_COMPRA", resumenCompra(compra), proveedor);
-            return new ResponseDTO("Aprobar solicitud", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null);
+            smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null));
         } catch (IllegalStateException e) {
-            return new ResponseDTO("Aprobar solicitud", null, e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", null, e.getMessage()));
         } catch (Exception e) {
-            return new ResponseDTO("Aprobar solicitud", null, "Error al aprobar solicitud: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Aprobar solicitud", null, "Error al aprobar solicitud: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO rechazarSolicitud(String[][] data, String emailProveedor) {
+    public void rechazarSolicitud(String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             Long compraId = parseLong(getValue(data, "id"));
             if (compraId == null) {
-                return new ResponseDTO("Rechazar solicitud", null, "id es obligatorio para rechazar la solicitud");
+                smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", null, "id es obligatorio para rechazar la solicitud"));
+                return;
             }
 
-            Proveedor proveedor = compraRepository.findProveedorByEmail(emailProveedor);
+            Proveedor proveedor = compraRepository.findProveedorByEmail(email);
             if (proveedor == null) {
-                return new ResponseDTO("Rechazar solicitud", null, "El remitente no esta registrado como proveedor");
+                smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", null, "El remitente no esta registrado como proveedor"));
+                return;
             }
 
             Compra compra = compraRepository.cambiarEstado(compraId, proveedor.getId(), "RECHAZADO");
             if (compra == null) {
-                return new ResponseDTO("Rechazar solicitud", null, "Solicitud de compra no encontrada");
+                smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", null, "Solicitud de compra no encontrada"));
+                return;
             }
 
             DetalleCompra detalle = compra.getDetalles().isEmpty() ? null : compra.getDetalles().get(0);
             if (detalle == null) {
-                return new ResponseDTO("Rechazar solicitud", null, "La solicitud no tiene detalle de compra");
+                smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", null, "La solicitud no tiene detalle de compra"));
+                return;
             }
 
             auditoriaService.registrarAccion("RECHAZAR_SOLICITUD_COMPRA", resumenCompra(compra), proveedor);
-            return new ResponseDTO("Rechazar solicitud", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null);
+            smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null));
         } catch (IllegalStateException e) {
-            return new ResponseDTO("Rechazar solicitud", null, e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", null, e.getMessage()));
         } catch (Exception e) {
-            return new ResponseDTO("Rechazar solicitud", null, "Error al rechazar solicitud: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Rechazar solicitud", null, "Error al rechazar solicitud: " + e.getMessage()));
         }
     }
 
@@ -225,19 +250,19 @@ public class CompraService {
 
     private static String[][] compraToResponse(Compra compra, Proveedor proveedor, Producto producto, DetalleCompra detalle) {
         return new String[][]{
-            {"ID", "ESTADO", "FECHA", "PROVEEDOR", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "SUBTOTAL", "TOTAL", "OBSERVACIONES"},
-            {
-                String.valueOf(compra.getId()),
-                safe(compra.getEstado()),
-                String.valueOf(compra.getFechaEmision()),
-                safe(proveedor.getEmpresa()),
-                safe(producto.getNombreComercial()),
-                String.valueOf(detalle.getCantidad()),
-                String.valueOf(detalle.getPrecioUnitario()),
-                String.valueOf(detalle.getSubtotal()),
-                String.valueOf(compra.getMontoTotal()),
-                safe(compra.getObservaciones())
-            }
+                {"ID", "ESTADO", "FECHA", "PROVEEDOR", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "SUBTOTAL", "TOTAL", "OBSERVACIONES"},
+                {
+                        String.valueOf(compra.getId()),
+                        safe(compra.getEstado()),
+                        String.valueOf(compra.getFechaEmision()),
+                        safe(proveedor.getEmpresa()),
+                        safe(producto.getNombreComercial()),
+                        String.valueOf(detalle.getCantidad()),
+                        String.valueOf(detalle.getPrecioUnitario()),
+                        String.valueOf(detalle.getSubtotal()),
+                        String.valueOf(compra.getMontoTotal()),
+                        safe(compra.getObservaciones())
+                }
         };
     }
 }

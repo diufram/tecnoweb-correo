@@ -8,7 +8,7 @@ import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
 import com.tecnoweb.correo.modules.ventas.VentaController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
-import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 import java.util.function.Predicate;
 
 public class AnalizadorLexico {
@@ -37,84 +37,148 @@ public class AnalizadorLexico {
         return lexer.analizarMensaje(texto);
     }
 
-    public ResponseDTO procesarCrearUsuario(String subject, String body) {
+    public boolean procesarCrearUsuario(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isCrearUsuario);
-        return command == null ? null : usuarioController.crear(command.getAttributesValue());
+        if (command == null) {
+            return false;
+        }
+        usuarioController.crear(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarModificarUsuario(String subject, String body) {
+    public boolean procesarModificarUsuario(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isModificarUsuario);
-        return command == null ? null : usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue());
+        if (command == null) {
+            return false;
+        }
+        usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarDesactivarUsuario(String subject, String body) {
+    public boolean procesarDesactivarUsuario(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isDesactivarUsuario);
-        return command == null ? null : usuarioController.desactivar(getId(command.getAttributesValue()));
+        if (command == null) {
+            return false;
+        }
+        usuarioController.desactivar(getId(command.getAttributesValue()), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarListarUsuarios(String subject, String body) {
+    public boolean procesarListarUsuarios(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isListarUsuarios);
-        return command == null ? null : usuarioController.listarUsuarios();
+        if (command == null) {
+            return false;
+        }
+        usuarioController.listarUsuarios(email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarCrearProducto(String subject, String body, String emailUsuario) {
+    public boolean procesarCrearProducto(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isCrearProducto);
-        return command == null ? null : productoController.crear(command.getAttributesValue(), emailUsuario);
+        if (command == null) {
+            return false;
+        }
+        productoController.crear(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarModificarProducto(String subject, String body, String emailUsuario) {
+    public boolean procesarModificarProducto(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isModificarProducto);
-        return command == null ? null : productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), emailUsuario);
+        if (command == null) {
+            return false;
+        }
+        productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarDesactivarProducto(String subject, String body, String emailUsuario) {
+    public boolean procesarDesactivarProducto(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isDesactivarProducto);
-        return command == null ? null : productoController.desactivar(getId(command.getAttributesValue()), emailUsuario);
+        if (command == null) {
+            return false;
+        }
+        productoController.desactivar(getId(command.getAttributesValue()), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarListarProductos(String subject, String body) {
+    public boolean procesarListarProductos(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isListarProductos);
-        return command == null ? null : productoController.listarProductos();
+        if (command == null) {
+            return false;
+        }
+        productoController.listarProductos(email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarListarProveedores(String subject, String body) {
+    public boolean procesarListarProveedores(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isListarProveedores);
-        return command == null ? null : proveedorController.listarProveedores();
+        if (command == null) {
+            return false;
+        }
+        proveedorController.listarProveedores(email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarEnviarSolicitudCompra(String subject, String body, String emailPropietario) {
+    public boolean procesarEnviarSolicitudCompra(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isEnviarSolicitudCompra);
-        return command == null ? null : compraController.enviarSolicitud(command.getAttributesValue(), emailPropietario);
+        if (command == null) {
+            return false;
+        }
+        compraController.enviarSolicitud(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarEnviarContraOferta(String subject, String body, String emailProveedor) {
+    public boolean procesarEnviarContraOferta(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isEnviarContraOferta);
-        return command == null ? null : compraController.enviarContraOferta(command.getAttributesValue(), emailProveedor);
+        if (command == null) {
+            return false;
+        }
+        compraController.enviarContraOferta(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarAprobarSolicitudCompra(String subject, String body, String emailProveedor) {
+    public boolean procesarAprobarSolicitudCompra(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isAprobarSolicitudCompra);
-        return command == null ? null : compraController.aprobarSolicitud(command.getAttributesValue(), emailProveedor);
+        if (command == null) {
+            return false;
+        }
+        compraController.aprobarSolicitud(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarRechazarSolicitudCompra(String subject, String body, String emailProveedor) {
+    public boolean procesarRechazarSolicitudCompra(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isRechazarSolicitudCompra);
-        return command == null ? null : compraController.rechazarSolicitud(command.getAttributesValue(), emailProveedor);
+        if (command == null) {
+            return false;
+        }
+        compraController.rechazarSolicitud(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarComprasPendientes(String subject, String body, String emailPropietario) {
+    public boolean procesarComprasPendientes(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isComprasPendientes);
-        return command == null ? null : inventarioController.getComprasPendientes(emailPropietario);
+        if (command == null) {
+            return false;
+        }
+        inventarioController.getComprasPendientes(email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarHistorialAuditoria(String subject, String body, String emailPropietario) {
+    public boolean procesarHistorialAuditoria(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isHistorialAuditoria);
-        return command == null ? null : auditoriaController.filtrarAuditoria(command.getAttributesValue(), emailPropietario);
+        if (command == null) {
+            return false;
+        }
+        auditoriaController.filtrarAuditoria(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
-    public ResponseDTO procesarPedidoCompra(String subject, String body, String emailCliente) {
+    public boolean procesarPedidoCompra(String subject, String body, String email, MailCredentials credentials) {
         CommandDTO command = encontrarComando(subject, body, this::isPedidoCompra);
-        return command == null ? null : ventaController.pedidoCompra(command.getAttributesValue(), emailCliente);
+        if (command == null) {
+            return false;
+        }
+        ventaController.pedidoCompra(command.getAttributesValue(), email, credentials);
+        return true;
     }
 
     private boolean isHistorialAuditoria(CommandDTO command) {

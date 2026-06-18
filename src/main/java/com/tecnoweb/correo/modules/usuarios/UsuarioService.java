@@ -3,6 +3,8 @@ package com.tecnoweb.correo.modules.usuarios;
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
+import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.util.List;
 
 public class UsuarioService {
@@ -15,25 +17,27 @@ public class UsuarioService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public ResponseDTO crear(String[][] data) {
+    public void crear(String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             Cliente cliente = new Cliente();
             String nombres = safe(getValue(data, "nombres"));
             String apellidos = safe(getValue(data, "apellidos"));
             String nombre = safe(getValue(data, "name"));
-            String email = safe(getValue(data, "email"));
+            String emailCliente = safe(getValue(data, "email"));
             String nit = firstNotBlank(getValue(data, "nit"), getValue(data, "nit_facturacion"), getValue(data, "ci_nit"));
 
             if (nombre.isBlank()) {
                 nombre = (nombres + " " + apellidos).trim();
             }
-            if (nombre.isBlank() || email.isBlank()) {
-                return new ResponseDTO("Crear usuario", null, "Datos invalidos para crear usuario");
+            if (nombre.isBlank() || emailCliente.isBlank()) {
+                smtpService.mensaje(email, new ResponseDTO("Crear usuario", null, "Datos invalidos para crear usuario"));
+                return;
             }
 
             cliente.setName(nombre);
-            cliente.setEmail(email);
-            cliente.setCiNit(nit.isBlank() ? email : nit);
+            cliente.setEmail(emailCliente);
+            cliente.setCiNit(nit.isBlank() ? emailCliente : nit);
             cliente.setNitFacturacion(nit);
             cliente.setDireccion(safe(getValue(data, "direccion")));
             cliente.setTelefono(safe(getValue(data, "telefono")));
@@ -42,25 +46,24 @@ public class UsuarioService {
 
             Cliente created = usuarioRepository.create(cliente);
             auditoriaService.registrarAccion("CREAR_USUARIO", resumenUsuario(created), created);
-            String[][] response = new String[][]{
-                {"ID", "NOMBRE", "EMAIL", "NIT"},
-                {String.valueOf(created.getId()), safe(created.getName()), safe(created.getEmail()), safe(created.getNitFacturacion())}
-            };
-            return new ResponseDTO("Crear usuario", response, null);
+            smtpService.mensaje(email, new ResponseDTO("Crear usuario", usuarioToResponse(created), null));
         } catch (Exception e) {
-            return new ResponseDTO("Crear usuario", null, "Error al crear usuario: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Crear usuario", null, "Error al crear usuario: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO modificar(Long id, String[][] data) {
+    public void modificar(Long id, String[][] data, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         if (id == null) {
-            return new ResponseDTO("Modificar usuario", null, "ID invalido para modificar usuario");
+            smtpService.mensaje(email, new ResponseDTO("Modificar usuario", null, "ID invalido para modificar usuario"));
+            return;
         }
 
         try {
             Cliente cliente = usuarioRepository.findById(id);
             if (cliente == null) {
-                return new ResponseDTO("Modificar usuario", null, "Usuario no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Modificar usuario", null, "Usuario no encontrado"));
+                return;
             }
 
             String nombres = getValue(data, "nombres");
@@ -75,9 +78,9 @@ public class UsuarioService {
                 cliente.setName((nuevoNombre + " " + nuevoApellido).trim());
             }
 
-            String email = getValue(data, "email");
-            if (email != null && !email.isBlank()) {
-                cliente.setEmail(email);
+            String emailCliente = getValue(data, "email");
+            if (emailCliente != null && !emailCliente.isBlank()) {
+                cliente.setEmail(emailCliente);
             }
 
             String nit = firstNotBlank(getValue(data, "nit"), getValue(data, "nit_facturacion"), getValue(data, "ci_nit"));
@@ -108,73 +111,46 @@ public class UsuarioService {
 
             Cliente updated = usuarioRepository.modificar(id, cliente);
             auditoriaService.registrarAccion("MODIFICAR_USUARIO", resumenUsuario(updated), updated);
-            String[][] response = usuarioToResponse(updated);
-            return new ResponseDTO("Modificar usuario", response, null);
+            smtpService.mensaje(email, new ResponseDTO("Modificar usuario", usuarioToResponse(updated), null));
         } catch (Exception e) {
-            return new ResponseDTO("Modificar usuario", null, "Error al modificar usuario: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Modificar usuario", null, "Error al modificar usuario: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO desactivar(Long id) {
+    public void desactivar(Long id, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         if (id == null) {
-            return new ResponseDTO("Desactivar usuario", null, "ID invalido para desactivar usuario");
+            smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "ID invalido para desactivar usuario"));
+            return;
         }
 
         try {
             Cliente cliente = usuarioRepository.findById(id);
             if (cliente == null) {
-                return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado"));
+                return;
             }
 
             auditoriaService.registrarAccion("DESACTIVAR_USUARIO", resumenUsuario(cliente), cliente);
             boolean deactivated = usuarioRepository.desactivar(id);
             if (!deactivated) {
-                return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
+                smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado"));
+                return;
             }
 
-            String[][] response = usuarioToResponse(cliente);
-            return new ResponseDTO("Desactivar usuario", response, null);
+            smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", usuarioToResponse(cliente), null));
         } catch (Exception e) {
-            return new ResponseDTO("Desactivar usuario", null, "Error al desactivar usuario: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "Error al desactivar usuario: " + e.getMessage()));
         }
     }
 
-    public ResponseDTO listarUsuarios() {
+    public void listarUsuarios(String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
         try {
             List<Cliente> usuarios = usuarioRepository.listarUsuarios();
-            String[][] response = new String[usuarios.size() + 1][10];
-            response[0] = new String[]{
-                "ID",
-                "CI_NIT",
-                "NOMBRE",
-                "EMAIL",
-                "DIRECCION",
-                "TELEFONO",
-                "LINEA_CREDITO",
-                "NIT_FACTURACION",
-                "SALDO_ACTUAL",
-                "TIPO"
-            };
-
-            for (int i = 0; i < usuarios.size(); i++) {
-                Cliente usuario = usuarios.get(i);
-                response[i + 1] = new String[]{
-                    String.valueOf(usuario.getId()),
-                    safe(usuario.getCiNit()),
-                    safe(usuario.getName()),
-                    safe(usuario.getEmail()),
-                    safe(usuario.getDireccion()),
-                    safe(usuario.getTelefono()),
-                    String.valueOf(usuario.getLineaCredito()),
-                    safe(usuario.getNitFacturacion()),
-                    String.valueOf(usuario.getSaldoActual()),
-                    "CLIENTE"
-                };
-            }
-
-            return new ResponseDTO("Lista de usuarios", response, null);
+            smtpService.mensaje(email, new ResponseDTO("Lista de usuarios", usuariosToResponse(usuarios), null));
         } catch (Exception e) {
-            return new ResponseDTO("Lista de usuarios", null, "Error al listar usuarios: " + e.getMessage());
+            smtpService.mensaje(email, new ResponseDTO("Lista de usuarios", null, "Error al listar usuarios: " + e.getMessage()));
         }
     }
 
@@ -234,7 +210,36 @@ public class UsuarioService {
 
     private static String[][] usuarioToResponse(Cliente usuario) {
         return new String[][]{
-            {
+                {
+                        "ID",
+                        "CI_NIT",
+                        "NOMBRE",
+                        "EMAIL",
+                        "DIRECCION",
+                        "TELEFONO",
+                        "LINEA_CREDITO",
+                        "NIT_FACTURACION",
+                        "SALDO_ACTUAL",
+                        "TIPO"
+                },
+                {
+                        String.valueOf(usuario.getId()),
+                        safe(usuario.getCiNit()),
+                        safe(usuario.getName()),
+                        safe(usuario.getEmail()),
+                        safe(usuario.getDireccion()),
+                        safe(usuario.getTelefono()),
+                        String.valueOf(usuario.getLineaCredito()),
+                        safe(usuario.getNitFacturacion()),
+                        String.valueOf(usuario.getSaldoActual()),
+                        "CLIENTE"
+                }
+        };
+    }
+
+    private static String[][] usuariosToResponse(List<Cliente> usuarios) {
+        String[][] response = new String[usuarios.size() + 1][10];
+        response[0] = new String[]{
                 "ID",
                 "CI_NIT",
                 "NOMBRE",
@@ -245,19 +250,24 @@ public class UsuarioService {
                 "NIT_FACTURACION",
                 "SALDO_ACTUAL",
                 "TIPO"
-            },
-            {
-                String.valueOf(usuario.getId()),
-                safe(usuario.getCiNit()),
-                safe(usuario.getName()),
-                safe(usuario.getEmail()),
-                safe(usuario.getDireccion()),
-                safe(usuario.getTelefono()),
-                String.valueOf(usuario.getLineaCredito()),
-                safe(usuario.getNitFacturacion()),
-                String.valueOf(usuario.getSaldoActual()),
-                "CLIENTE"
-            }
         };
+
+        for (int i = 0; i < usuarios.size(); i++) {
+            Cliente usuario = usuarios.get(i);
+            response[i + 1] = new String[]{
+                    String.valueOf(usuario.getId()),
+                    safe(usuario.getCiNit()),
+                    safe(usuario.getName()),
+                    safe(usuario.getEmail()),
+                    safe(usuario.getDireccion()),
+                    safe(usuario.getTelefono()),
+                    String.valueOf(usuario.getLineaCredito()),
+                    safe(usuario.getNitFacturacion()),
+                    String.valueOf(usuario.getSaldoActual()),
+                    "CLIENTE"
+            };
+        }
+
+        return response;
     }
 }

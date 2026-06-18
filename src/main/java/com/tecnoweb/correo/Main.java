@@ -5,16 +5,13 @@
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
-import com.tecnoweb.correo.shared.infra.email.ConnectionMonitor;
 import com.tecnoweb.correo.shared.infra.email.EmailTestService;
+import com.tecnoweb.correo.shared.infra.email.HiloPOPServer;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.MessageQueue;
-import com.tecnoweb.correo.shared.infra.email.Pop3Handler;
-import com.tecnoweb.correo.shared.infra.email.SmtpHandler;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class Main {
@@ -30,8 +27,6 @@ public class Main {
         AppLogger.info("SISTEMA", "SMTP mail.tecnoweb.org.bo:25 cada 5s");
         AppLogger.info("SISTEMA", "Monitor cada 60s");
 
-        // Initialize Hibernate EARLY - this triggers its warnings before our first
-        // AppLogger output
         HibernateUtil.getEntityManager().close();
         AppLogger.success("DATABASE", "Conexion verificada");
 
@@ -41,35 +36,21 @@ public class Main {
                 AppLogger.error("EMAIL", "Uso: --test-email correo@ejemplo.com");
                 return;
             }
-            EmailTestService emailTestService = new EmailTestService();
-            emailTestService.enviarPrueba(email);
+            new EmailTestService().enviarPrueba(email);
             return;
         }
 
         MailCredentials credentials = new MailCredentials();
-        MessageQueue messageQueue = new MessageQueue();
+        HiloPOPServer hiloPOPServer = new HiloPOPServer();
 
-        scheduler = Executors.newScheduledThreadPool(3);
-
+        scheduler = Executors.newScheduledThreadPool(1);
         scheduler.scheduleAtFixedRate(
-                new Pop3Handler(credentials, messageQueue),
+                () -> hiloPOPServer.run(credentials),
                 0,
                 30,
                 TimeUnit.SECONDS);
 
-        scheduler.scheduleAtFixedRate(
-                new SmtpHandler(credentials, messageQueue),
-                0,
-                5,
-                TimeUnit.SECONDS);
-
-        scheduler.scheduleAtFixedRate(
-                new ConnectionMonitor(),
-                0,
-                60,
-                TimeUnit.SECONDS);
-
-        AppLogger.success("SISTEMA", "Servicios iniciados: POP3, SMTP y MONITOR");
+        AppLogger.success("SISTEMA", "Hilo HiloPOPServer activo (cada 30s)");
     }
 
     private static boolean hasArg(String[] args, String expected) {
