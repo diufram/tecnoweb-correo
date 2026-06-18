@@ -11,6 +11,7 @@ import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
+import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import jakarta.persistence.EntityManager;
 
 public class AnalizadorLexico {
@@ -37,16 +38,17 @@ public class AnalizadorLexico {
         this.ventaController = new VentaController();
     }
 
-    public void procesar(String emailTexto) {
+    public boolean procesar(String emailTexto) {
         String from = extractEmail(emailTexto);
         String comandoTexto = stripEmail(emailTexto);
 
         if (!isRegisteredSender(from)) {
+            AppLogger.warning("POP3", "Mensaje rechazado por remitente no autorizado: " + from);
             smtpService.mensajeErrorTexto(
                     from,
                     "Correo no autorizado. El remitente no esta registrado en el sistema."
             );
-            return;
+            return false;
         }
 
         String texto = textoCuerpo(comandoTexto);
@@ -56,14 +58,14 @@ public class AnalizadorLexico {
             String normalized = normalizeCommand(texto);
             if ("START[];".equalsIgnoreCase(normalized)) {
                 smtpService.mensajeStart(from);
-                return;
+                return true;
             }
             if ("HELP[];".equalsIgnoreCase(normalized)) {
                 smtpService.mensajeHelp(from);
-                return;
+                return true;
             }
             smtpService.mensajeComandoInvalido(from, comandoTexto);
-            return;
+            return true;
         }
 
         String entity = command.getParameters()[0];
@@ -109,10 +111,11 @@ public class AnalizadorLexico {
 
         if (response == null) {
             smtpService.mensajeComandoInvalido(from, comandoTexto);
-            return;
+            return true;
         }
 
         smtpService.mensaje(from, response);
+        return true;
     }
 
     public CommandDTO sintaxisComando(String texto) {

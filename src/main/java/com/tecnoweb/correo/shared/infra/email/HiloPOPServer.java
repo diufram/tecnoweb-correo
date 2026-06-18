@@ -59,11 +59,15 @@ public class HiloPOPServer {
                     AppLogger.info("POP3", "Mensaje recibido de " + from + " | Asunto: " + subject);
 
                     String emailTexto = buildEmailTexto(subject, body, from);
-                    analizadorLexico.procesar(emailTexto);
+                    boolean aceptado = analizadorLexico.procesar(emailTexto);
 
                     message.setFlag(Flags.Flag.DELETED, true);
-                    AppLogger.success("POP3", "Mensaje procesado: " + from);
-                    AppLogger.incrementCounter("pop3_processed");
+                    if (aceptado) {
+                        AppLogger.success("POP3", "Mensaje procesado: " + from);
+                        AppLogger.incrementCounter("pop3_processed");
+                    } else {
+                        AppLogger.incrementCounter("pop3_rejected");
+                    }
                 } catch (Exception e) {
                     AppLogger.error("POP3", "Error al procesar mensaje: " + e.getMessage());
                 }

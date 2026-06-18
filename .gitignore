@@ -6,3 +6,4 @@ target/
 .DS_Store
 *.log
 ARCHITECTURE.md
+credentials.txt
