@@ -2,9 +2,6 @@ package com.tecnoweb.correo.shared.infra.db.models;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -12,9 +9,6 @@ import org.hibernate.annotations.SQLRestriction;
 @Table(name = "auditorias")
 @SQLDelete(sql = "UPDATE auditorias SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
 @SQLRestriction("deleted_at IS NULL")
-@Getter
-@Setter
-@NoArgsConstructor
 public class Auditoria extends BaseEntity {
 
     @Column(nullable = false)
@@ -32,4 +26,47 @@ public class Auditoria extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
+    public Auditoria() {
+    }
+
+
+    public String getAccion() {
+        return accion;
+    }
+
+    public void setAccion(String accion) {
+        this.accion = accion;
+    }
+
+    public String getDatosAnteriores() {
+        return datosAnteriores;
+    }
+
+    public void setDatosAnteriores(String datosAnteriores) {
+        this.datosAnteriores = datosAnteriores;
+    }
+
+    public String getDatosNuevos() {
+        return datosNuevos;
+    }
+
+    public void setDatosNuevos(String datosNuevos) {
+        this.datosNuevos = datosNuevos;
+    }
+
+    public LocalDateTime getFechaHora() {
+        return fechaHora;
+    }
+
+    public void setFechaHora(LocalDateTime fechaHora) {
+        this.fechaHora = fechaHora;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+    }
 }

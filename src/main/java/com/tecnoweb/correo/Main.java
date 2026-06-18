@@ -7,6 +7,7 @@ package com.tecnoweb.correo;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.seeders.DataSeeder;
 import com.tecnoweb.correo.shared.infra.email.ConnectionMonitor;
+import com.tecnoweb.correo.shared.infra.email.EmailTestService;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 import com.tecnoweb.correo.shared.infra.email.MessageQueue;
 import com.tecnoweb.correo.shared.infra.email.Pop3Handler;
@@ -38,6 +39,13 @@ public class Main {
         AppLogger.success("DATABASE", "Conexion verificada");
 
         DataSeeder.seedIfEmpty();
+
+        // Enviar correo de prueba si se pasa argumento
+        if (args.length > 0 && !args[0].isBlank()) {
+            EmailTestService emailTestService = new EmailTestService();
+            emailTestService.enviarPrueba(args[0]);
+            return;
+        }
 
         MailCredentials credentials = new MailCredentials();
         MessageQueue messageQueue = new MessageQueue();

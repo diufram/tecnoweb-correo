@@ -79,13 +79,13 @@ public class PagoFacilService {
             try (Response response = CLIENT.newCall(request).execute()) {
                 String responseBody = response.body() != null ? response.body().string() : "";
                 if (!response.isSuccessful() || responseBody.isBlank()) {
-                    AppLogger.warn("PAGOFACIL", "Respuesta no exitosa al generar QR: " + response.code());
+                    AppLogger.warning("PAGOFACIL", "Respuesta no exitosa al generar QR: " + response.code());
                     return generarQrSimulado(monto, concepto);
                 }
 
                 JSONObject json = new JSONObject(responseBody);
                 if (json.optInt("error", -1) != 0) {
-                    AppLogger.warn("PAGOFACIL", "Error en respuesta de generar QR: " + json.optString("message"));
+                    AppLogger.warning("PAGOFACIL", "Error en respuesta de generar QR: " + json.optString("message"));
                     return generarQrSimulado(monto, concepto);
                 }
 
@@ -137,13 +137,13 @@ public class PagoFacilService {
         try (Response response = CLIENT.newCall(request).execute()) {
             String responseBody = response.body() != null ? response.body().string() : "";
             if (!response.isSuccessful() || responseBody.isBlank()) {
-                AppLogger.warn("PAGOFACIL", "Login fallido HTTP " + response.code());
+                AppLogger.warning("PAGOFACIL", "Login fallido HTTP " + response.code());
                 return null;
             }
 
             JSONObject json = new JSONObject(responseBody);
             if (json.optInt("status", 0) != 1) {
-                AppLogger.warn("PAGOFACIL", "Login fallido: " + json.optString("message"));
+                AppLogger.warning("PAGOFACIL", "Login fallido: " + json.optString("message"));
                 return null;
             }
 

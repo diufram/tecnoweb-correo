@@ -139,15 +139,6 @@ public class AnalizadorLexico {
         return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isComprasPendientesEntity(command);
     }
 
-    private boolean isHistorialAuditoria(CommandDTO command) {
-        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isAuditoriaEntity(command);
-    }
-
-    private boolean isAuditoriaEntity(CommandDTO command) {
-        String[] parameters = command == null ? null : command.getParameters();
-        return parameters != null && parameters.length > 0 && "auditoria".equalsIgnoreCase(parameters[0]);
-    }
-
     private boolean isComprasPendientesEntity(CommandDTO command) {
         String[] parameters = command == null ? null : command.getParameters();
         return parameters != null && parameters.length > 0 && "compras_pendientes".equalsIgnoreCase(parameters[0]);

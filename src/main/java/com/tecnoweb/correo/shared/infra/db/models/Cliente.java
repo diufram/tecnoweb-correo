@@ -3,9 +3,6 @@ package com.tecnoweb.correo.shared.infra.db.models;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -14,9 +11,6 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLDelete(sql = "UPDATE clientes SET deleted_at = CURRENT_TIMESTAMP WHERE user_id = ?")
 @SQLRestriction("deleted_at IS NULL")
 @PrimaryKeyJoinColumn(name = "user_id")
-@Getter
-@Setter
-@NoArgsConstructor
 public class Cliente extends User {
 
     @Column(name = "linea_credito", nullable = false)
@@ -30,4 +24,39 @@ public class Cliente extends User {
 
     @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Venta> ventas = new ArrayList<>();
+    public Cliente() {
+    }
+
+
+    public Double getLineaCredito() {
+        return lineaCredito;
+    }
+
+    public void setLineaCredito(Double lineaCredito) {
+        this.lineaCredito = lineaCredito;
+    }
+
+    public String getNitFacturacion() {
+        return nitFacturacion;
+    }
+
+    public void setNitFacturacion(String nitFacturacion) {
+        this.nitFacturacion = nitFacturacion;
+    }
+
+    public Double getSaldoActual() {
+        return saldoActual;
+    }
+
+    public void setSaldoActual(Double saldoActual) {
+        this.saldoActual = saldoActual;
+    }
+
+    public List<Venta> getVentas() {
+        return ventas;
+    }
+
+    public void setVentas(List<Venta> ventas) {
+        this.ventas = ventas;
+    }
 }

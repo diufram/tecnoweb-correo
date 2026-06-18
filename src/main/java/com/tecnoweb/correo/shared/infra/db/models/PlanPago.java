@@ -3,9 +3,6 @@ package com.tecnoweb.correo.shared.infra.db.models;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -13,9 +10,6 @@ import org.hibernate.annotations.SQLRestriction;
 @Table(name = "planes_pago")
 @SQLDelete(sql = "UPDATE planes_pago SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
 @SQLRestriction("deleted_at IS NULL")
-@Getter
-@Setter
-@NoArgsConstructor
 public class PlanPago extends BaseEntity {
 
     @Column(name = "estado_plan", nullable = false)
@@ -30,4 +24,39 @@ public class PlanPago extends BaseEntity {
 
     @OneToMany(mappedBy = "planPago", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Cuota> cuotas = new ArrayList<>();
+    public PlanPago() {
+    }
+
+
+    public String getEstadoPlan() {
+        return estadoPlan;
+    }
+
+    public void setEstadoPlan(String estadoPlan) {
+        this.estadoPlan = estadoPlan;
+    }
+
+    public String getTipoPago() {
+        return tipoPago;
+    }
+
+    public void setTipoPago(String tipoPago) {
+        this.tipoPago = tipoPago;
+    }
+
+    public Venta getVenta() {
+        return venta;
+    }
+
+    public void setVenta(Venta venta) {
+        this.venta = venta;
+    }
+
+    public List<Cuota> getCuotas() {
+        return cuotas;
+    }
+
+    public void setCuotas(List<Cuota> cuotas) {
+        this.cuotas = cuotas;
+    }
 }
