@@ -44,10 +44,7 @@ public class AnalizadorLexico {
 
         if (!isRegisteredSender(from)) {
             AppLogger.warning("POP3", "Mensaje rechazado por remitente no autorizado: " + from);
-            smtpService.mensajeErrorTexto(
-                    from,
-                    "Correo no autorizado. El remitente no esta registrado en el sistema."
-            );
+            smtpService.mensajeNoAutorizado(from);
             return false;
         }
 
@@ -56,10 +53,6 @@ public class AnalizadorLexico {
 
         if (command == null || command.getParameters() == null || command.getParameters().length == 0) {
             String normalized = normalizeCommand(texto);
-            if ("START[];".equalsIgnoreCase(normalized)) {
-                smtpService.mensajeStart(from);
-                return true;
-            }
             if ("HELP[];".equalsIgnoreCase(normalized)) {
                 smtpService.mensajeHelp(from);
                 return true;

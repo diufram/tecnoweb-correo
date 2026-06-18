@@ -39,111 +39,116 @@ public class SMTPService {
         smtpSocketClient.sendEmail(email, "Error", renderError(texto));
     }
 
-    public void mensajeStart(String email) {
-        smtpSocketClient.sendEmail(email, "Respuesta del sistema", renderStart());
+    public void mensajeNoAutorizado(String email) {
+        smtpSocketClient.sendEmail(email, "Acceso denegado", renderNoAutorizado());
     }
 
     public void mensajeHelp(String email) {
-        smtpSocketClient.sendEmail(email, "Respuesta del sistema", renderHelp());
+        smtpSocketClient.sendEmail(email, "Ayuda de Comandos SanaMed", renderHelp());
     }
 
     public void mensajeComandoInvalido(String email, String commandText) {
-        smtpSocketClient.sendEmail(email, "Error", renderInvalidCommand(commandText));
+        smtpSocketClient.sendEmail(email, "Comando invalido", renderInvalidCommand(commandText));
     }
 
-    private String renderStart() {
-        return "<div style=\"font-family:Arial,sans-serif;padding:20px;\">"
-                + "<h1 style=\"color:#2c3e50;\">TecnoWeb Correo</h1>"
-                + "<p>Bienvenido al sistema de comandos por correo.</p>"
-                + "<p>Comandos rapidos:</p>"
-                + "<ul>"
-                + "<li><strong>HELP[];</strong></li>"
-                + "<li><strong>LIST[usuario];</strong></li>"
-                + "<li><strong>LIST[producto];</strong></li>"
-                + "<li><strong>LIST[proveedor];</strong></li>"
-                + "<li><strong>LIST[compra_pendiente];</strong></li>"
-                + "<li><strong>LIST[auditoria];</strong></li>"
-                + "<li><strong>LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];</strong></li>"
-                + "<li><strong>INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];</strong></li>"
-                + "<li><strong>INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];</strong></li>"
-                + "<li><strong>UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</strong></li>"
-                + "<li><strong>DELETE[producto:id=1];</strong></li>"
-                + "<li><strong>INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];</strong></li>"
-                + "<li><strong>UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</strong></li>"
-                + "<li><strong>UPDATE[compra:id=1,estado=APROBADO];</strong></li>"
-                + "<li><strong>UPDATE[compra:id=1,estado=RECHAZADO];</strong></li>"
-                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</strong></li>"
-                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</strong></li>"
-                + "</ul>"
-                + "</div>";
+    private String wrap(String title, String subtitle, String body) {
+        return "<!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>"
+                + "<html xmlns='http://www.w3.org/1999/xhtml'><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8' />"
+                + "<title>" + escape(title) + "</title></head>"
+                + "<body style='margin:0;padding:0;background:#f4f7fb;'>"
+                + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='background:#f4f7fb;'>"
+                + "<tr><td align='center' style='padding:24px 12px;'>"
+                + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='680' style='max-width:680px;width:100%;background:#ffffff;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,0.08);overflow:hidden;border:1px solid #e5e7eb;'>"
+                + "<tr><td style='background:#0f766e;color:#ffffff;padding:22px 28px;'>"
+                + "<h1 style='margin:0;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:600;line-height:1.2;'>" + escape(title) + "</h1>"
+                + "<p style='margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.4;opacity:0.9;'>" + escape(subtitle) + "</p>"
+                + "</td></tr>"
+                + "<tr><td style='padding:24px 28px;font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:14px;line-height:1.55;'>"
+                + body
+                + "</td></tr>"
+                + "<tr><td style='padding:0;'>"
+                + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='background:#f8fafc;border-top:1px solid #e2e8f0;border-radius:0 0 14px 14px;'>"
+                + "<tr><td align='center' style='padding:14px 28px;background:#f8fafc;color:#64748b;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;border-radius:0 0 14px 14px;'>"
+                + "TecnoWeb Correo - SanaMed Mail System"
+                + "</td></tr>"
+                + "</table>"
+                + "</td></tr>"
+                + "</table>"
+                + "</td></tr></table>"
+                + "</body></html>";
     }
 
     private String renderHelp() {
-        return "<div style=\"font-family:Arial,sans-serif;padding:20px;\">"
-                + "<h1 style=\"color:#2c3e50;\">Ayuda de Comandos</h1>"
-                + "<p>Usa los siguientes formatos en el asunto del correo:</p>"
-                + "<ul>"
-                + "<li><strong>START[];</strong></li>"
-                + "<li><strong>HELP[];</strong></li>"
-                + "<li><strong>LIST[usuario];</strong></li>"
-                + "<li><strong>LIST[producto];</strong></li>"
-                + "<li><strong>LIST[proveedor];</strong></li>"
-                + "<li><strong>LIST[compra_pendiente];</strong></li>"
-                + "<li><strong>LIST[auditoria];</strong></li>"
-                + "<li><strong>LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];</strong></li>"
-                + "<li><strong>INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];</strong></li>"
-                + "<li><strong>UPDATE[usuario:id=1,telefono=77777777];</strong></li>"
-                + "<li><strong>DELETE[usuario:id=1];</strong></li>"
-                + "<li><strong>INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];</strong></li>"
-                + "<li><strong>UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</strong></li>"
-                + "<li><strong>DELETE[producto:id=1];</strong></li>"
-                + "<li><strong>INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];</strong></li>"
-                + "<li><strong>UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</strong></li>"
-                + "<li><strong>UPDATE[compra:id=1,estado=APROBADO];</strong></li>"
-                + "<li><strong>UPDATE[compra:id=1,estado=RECHAZADO];</strong></li>"
-                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</strong></li>"
-                + "<li><strong>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</strong></li>"
-                + "</ul>"
-                + "</div>";
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:18px;'>Comandos por entidad</h2>"
+                + helpSection("Generales",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>HELP[];</code></li>")
+                + helpSection("Usuario",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[usuario];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[usuario:id=1,telefono=77777777];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>DELETE[usuario:id=1];</code></li>")
+                + helpSection("Producto",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[producto];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>DELETE[producto:id=1];</code></li>")
+                + helpSection("Proveedor",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[proveedor];</code></li>")
+                + helpSection("Compra",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[compra:id=1,estado=APROBADO];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[compra:id=1,estado=RECHAZADO];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[compra_pendiente];</code></li>")
+                + helpSection("Auditoria",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[auditoria];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];</code></li>")
+                + helpSection("Venta",
+                    "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</code></li>"
+                    + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</code></li>");
+        return wrap("SanaMed - Ayuda de Comandos", "Formatos validos para enviar comandos por correo", body);
+    }
+
+    private String helpSection(String title, String items) {
+        return "<p style='margin:14px 0 6px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:14px;font-weight:600;'>" + escape(title) + ":</p>"
+                + "<ul style='margin:0;padding-left:18px;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:13px;line-height:1.6;'>" + items + "</ul>";
     }
 
     private String renderInvalidCommand(String subject) {
-        return "<div style=\"font-family:Arial,sans-serif;padding:20px;color:#c0392b;\">"
-                + "<h2>Comando invalido</h2>"
-                + "<p>No se pudo interpretar: <strong>" + escape(subject) + "</strong></p>"
-                + "<p>Prueba con <strong>HELP[];</strong> para ver formatos validos.</p>"
-                + "</div>";
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:18px;'>Comando no reconocido</h2>"
+                + "<p style='margin:0 0 8px;font-family:Arial,Helvetica,sans-serif;color:#334155;'>No se pudo interpretar:</p>"
+                + "<p style='margin:0 0 14px;'><code style='background:#f1f5f9;padding:6px 10px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:13px;color:#0f172a;display:inline-block;'>" + escape(subject) + "</code></p>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:#334155;'>Usa <code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>HELP[];</code> en el asunto para ver los formatos validos.</p>";
+        return wrap("Comando invalido", "El comando enviado no se reconoce", body);
     }
 
     private String renderResponse(ResponseDTO response) {
-        StringBuilder html = new StringBuilder();
-        html.append("<div style=\"font-family:Arial,sans-serif;padding:20px;\">")
-                .append("<h2 style=\"color:#2c3e50;\">")
-                .append(escape(response.getTitle()))
-                .append("</h2>");
+        StringBuilder body = new StringBuilder();
+        body.append("<h2 style='margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:18px;'>").append(escape(response.getTitle())).append("</h2>");
 
         String[][] data = response.getData();
         if (data == null || data.length == 0) {
-            html.append("<p>Operacion completada.</p>");
+            body.append("<div style='background:#f8fafc;border:1px dashed #cbd5e1;padding:14px;border-radius:10px;color:#475569;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>Operacion completada sin resultados.</div>");
         } else {
-            html.append("<table border=\"1\" cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%;\">");
-            for (int i = 0; i < data.length; i++) {
-                html.append("<tr>");
-                String[] row = data[i];
-                for (String col : row) {
-                    if (i == 0) {
-                        html.append("<th style=\"background:#f4f4f4;\">").append(escape(col)).append("</th>");
-                    } else {
-                        html.append("<td>").append(escape(col)).append("</td>");
-                    }
-                }
-                html.append("</tr>");
+            body.append("<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='border-collapse:collapse;margin:10px 0 18px;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>");
+            body.append("<thead><tr>");
+            String[] headers = data[0];
+            for (String header : headers) {
+                body.append("<th align='left' style='background:#f8fafc;padding:10px 12px;border:1px solid #e2e8f0;color:#475569;font-weight:600;'>").append(escape(header)).append("</th>");
             }
-            html.append("</table>");
+            body.append("</tr></thead><tbody>");
+            for (int i = 1; i < data.length; i++) {
+                String[] row = data[i];
+                body.append("<tr>");
+                for (int j = 0; j < headers.length && j < row.length; j++) {
+                    body.append("<td style='padding:10px 12px;border:1px solid #e2e8f0;color:#1f2937;'>").append(escape(row[j])).append("</td>");
+                }
+                body.append("</tr>");
+            }
+            body.append("</tbody></table>");
         }
 
-        html.append("</div>");
-        return html.toString();
+        return wrap("SanaMed - Resultado", "Detalle de la operacion realizada", body.toString());
     }
 
     private String renderPaymentResponse(ResponseDTO response) {
@@ -156,42 +161,55 @@ public class SMTPService {
         String tipoPago = getValue(data, "TIPO_PAGO");
         String transaccion = getValue(data, "TRANSACCION");
 
-        return "<div style='margin:0;padding:0;background:#f4f7fb;font-family:Arial,Helvetica,sans-serif;color:#1f2937;'>"
-                + "<div style='max-width:650px;margin:0 auto;padding:32px 16px;'>"
-                + "<div style='background:#0f766e;border-radius:24px 24px 0 0;padding:26px 30px;color:#ffffff;'>"
-                + "<div style='font-size:13px;letter-spacing:0.12em;text-transform:uppercase;opacity:0.86;'>SanaMed</div>"
-                + "<h1 style='margin:8px 0 0;font-size:28px;line-height:1.2;font-weight:700;'>Pedido generado</h1>"
-                + "<p style='margin:8px 0 0;font-size:15px;line-height:1.5;opacity:0.92;'>Escanea el codigo QR para completar el pago de tu compra.</p>"
-                + "</div>"
-                + "<div style='background:#ffffff;border-radius:0 0 24px 24px;padding:30px;box-shadow:0 18px 45px rgba(15,23,42,0.10);'>"
-                + "<div style='text-align:center;margin-bottom:26px;'>"
-                + "<div style='background:#ffffff;border:1px solid #e5e7eb;border-radius:18px;padding:18px;display:inline-block;box-shadow:0 10px 28px rgba(15,23,42,0.10);'>"
+        String pillBg = "#fef3c7";
+        String pillColor = "#92400e";
+        if ("PAGADO".equalsIgnoreCase(estado) || "APROBADO".equalsIgnoreCase(estado)) {
+            pillBg = "#dcfce7";
+            pillColor = "#166534";
+        } else if ("RECHAZADO".equalsIgnoreCase(estado)) {
+            pillBg = "#fee2e2";
+            pillColor = "#991b1b";
+        }
+
+        String body = "<div style='text-align:center;margin:6px 0 24px;'>"
+                + "<div style='display:inline-block;background:#ffffff;border:1px solid #e5e7eb;border-radius:18px;padding:18px;box-shadow:0 10px 28px rgba(15,23,42,0.10);'>"
                 + "<img src='cid:" + escape(response.getInlineImageContentId()) + "' alt='QR PagoFacil' style='display:block;width:290px;max-width:100%;height:auto;border-radius:10px;'/>"
-                + "</div>"
-                + "</div>"
-                + "<div style='background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:18px 20px;margin-bottom:22px;'>"
-                + detailRow("Venta", id)
-                + detailRow("Transaccion", transaccion)
-                + detailRow("Producto", producto)
-                + detailRow("Cantidad", cantidad)
-                + detailRow("Tipo de pago", tipoPago)
-                + detailRow("Estado", estado)
-                + "<div style='display:flex;justify-content:space-between;gap:14px;'>"
-                + "<span style='font-size:13px;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;'>Total</span>"
-                + "<strong style='font-size:18px;color:#0f172a;'>" + escape(total) + " BOB</strong>"
-                + "</div>"
-                + "</div>"
-                + "<p style='margin:0;font-size:13px;line-height:1.6;color:#64748b;text-align:center;'>Este QR fue generado con PagoFacil. Si ya realizaste el pago, espera la confirmacion del sistema.</p>"
-                + "</div>"
-                + "</div>"
-                + "</div>";
+                + "</div></div>"
+                + kv("Venta", id)
+                + kv("Transaccion", transaccion)
+                + kv("Producto", producto)
+                + kv("Cantidad", cantidad)
+                + kv("Tipo de pago", tipoPago)
+                + kvWithPill("Estado", estado, pillBg, pillColor)
+                + kv("Total", total + " BOB")
+                + "<p style='margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;color:#64748b;font-size:12px;line-height:1.5;text-align:center;'>Este QR fue generado con PagoFacil. Si ya realizaste el pago, espera la confirmacion del sistema.</p>";
+
+        return wrap("SanaMed - Pedido generado", "Escanea el codigo QR para completar el pago de tu compra", body);
     }
 
-    private String detailRow(String label, String value) {
-        return "<div style='display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid #e5e7eb;padding-bottom:12px;margin-bottom:12px;'>"
-                + "<span style='font-size:13px;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;'>" + escape(label) + "</span>"
-                + "<strong style='font-size:15px;color:#0f172a;text-align:right;'>" + escape(value) + "</strong>"
-                + "</div>";
+    private String kv(String label, String value) {
+        return "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='border-bottom:1px solid #e5e7eb;'>"
+                + "<tr><td style='padding:10px 0;font-family:Arial,Helvetica,sans-serif;color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;'>" + escape(label) + "</td>"
+                + "<td align='right' style='padding:10px 0;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:14px;font-weight:600;'>" + escape(value) + "</td></tr></table>";
+    }
+
+    private String kvWithPill(String label, String value, String bg, String color) {
+        return "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='border-bottom:1px solid #e5e7eb;'>"
+                + "<tr><td style='padding:10px 0;font-family:Arial,Helvetica,sans-serif;color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;'>" + escape(label) + "</td>"
+                + "<td align='right' style='padding:10px 0;'><span style='display:inline-block;padding:4px 10px;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:600;background:" + bg + ";color:" + color + ";'>" + escape(value) + "</span></td></tr></table>";
+    }
+
+    private String renderError(String error) {
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:#991b1b;font-size:18px;'>Ocurrio un problema</h2>"
+                + "<p style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:14px;line-height:1.55;'>" + escape(error) + "</p>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:14px;'>Usa <code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>HELP[];</code> en el asunto para ver los comandos disponibles.</p>";
+        return wrap("SanaMed - Error", "No se pudo completar la operacion", body);
+    }
+
+    private String renderNoAutorizado() {
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:#991b1b;font-size:18px;'>Acceso denegado</h2>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:14px;line-height:1.55;'>El remitente no esta registrado en el sistema.</p>";
+        return wrap("SanaMed - Acceso denegado", "Tu correo no esta autorizado para usar este sistema", body);
     }
 
     private String getValue(String[][] data, String column) {
@@ -204,14 +222,6 @@ public class SMTPService {
             }
         }
         return "";
-    }
-
-    private String renderError(String error) {
-        return "<div style=\"font-family:Arial,sans-serif;padding:20px;color:#c0392b;\">"
-                + "<h2>Error</h2>"
-                + "<p>" + escape(error) + "</p>"
-                + "<p>Usa <strong>HELP[];</strong> para ver comandos validos.</p>"
-                + "</div>";
     }
 
     private String escape(String text) {

@@ -145,7 +145,6 @@ Luego de esa validacion global, cada modulo puede aplicar reglas adicionales por
 
 Formatos soportados (el `;` final es opcional):
 
-- `START[];`
 - `HELP[];`
 - `LIST[entidad];`
 - `LIST[entidad:atributo1,atributo2];`

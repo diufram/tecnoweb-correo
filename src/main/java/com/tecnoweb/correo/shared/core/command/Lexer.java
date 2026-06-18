@@ -5,7 +5,6 @@ import java.util.regex.Pattern;
 
 public class Lexer {
 
-    private final Pattern patronStart;
     private final Pattern patronHelp;
     private final Pattern patronList;
     private final Pattern patronListAttributes;
@@ -16,7 +15,6 @@ public class Lexer {
     private final Pattern patronAtention;
 
     public Lexer() {
-        this.patronStart = Pattern.compile("^START\\[\\];$");
         this.patronHelp = Pattern.compile("^HELP\\[\\];$");
         this.patronList = Pattern.compile("^LIST\\[[a-zA-Z0-9_]+\\];$");
         this.patronListAttributes = Pattern.compile("^LIST\\[[a-zA-Z0-9_]+:(?:[a-zA-Z0-9_]+(?:=[^;]+)?,)*[a-zA-Z0-9_]+(?:=[^;]+)?\\];$");
@@ -33,9 +31,7 @@ public class Lexer {
             normalized = normalized + ";";
         }
 
-        if (patronStart.matcher(normalized).matches()) {
-            return new CommandDTO("START", null);
-        } else if (patronHelp.matcher(normalized).matches()) {
+        if (patronHelp.matcher(normalized).matches()) {
             return new CommandDTO("HELP", null);
         } else if (patronAtention.matcher(normalized).matches()) {
             return new CommandDTO("ATENTIONS", null);
