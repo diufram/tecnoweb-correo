@@ -5,3 +5,6 @@ target/
 *.iml
 .DS_Store
 *.log
+
+
+docker-compose.yaml

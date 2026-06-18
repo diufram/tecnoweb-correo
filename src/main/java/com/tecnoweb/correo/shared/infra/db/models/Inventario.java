@@ -23,7 +23,7 @@ public class Inventario extends BaseEntity {
     private Producto producto;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lote_id", nullable = false)
+    @JoinColumn(name = "id_lote", nullable = false)
     private Lote lote;
 
     @OneToMany(mappedBy = "inventario", cascade = CascadeType.ALL, orphanRemoval = true)
