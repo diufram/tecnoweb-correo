@@ -27,7 +27,7 @@ public class Cuota extends BaseEntity {
     private Integer nroCuota;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "plan_pago_id", nullable = false)
+    @JoinColumn(name = "id_plan_pago", nullable = false)
     private PlanPago planPago;
     public Cuota() {
     }

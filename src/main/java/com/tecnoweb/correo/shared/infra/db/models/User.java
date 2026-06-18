@@ -16,7 +16,7 @@ public abstract class User extends BaseEntity {
     @Column(name = "ci_nit", nullable = false, unique = true)
     private String ciNit;
 
-    @Column(nullable = false)
+    @Column(name= "nombre", nullable = false)
     private String name;
 
     @Column(nullable = false)

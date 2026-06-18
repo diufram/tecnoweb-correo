@@ -11,7 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLRestriction("deleted_at IS NULL")
 public class Auditoria extends BaseEntity {
 
-    @Column(nullable = false)
+    @Column(name="accion", nullable = false)
     private String accion;
 
     @Column(name = "datos_anteriores")
@@ -24,7 +24,7 @@ public class Auditoria extends BaseEntity {
     private LocalDateTime fechaHora;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "id_usuario", nullable = false)
     private User user;
     public Auditoria() {
     }

@@ -10,7 +10,7 @@ import org.hibernate.annotations.SQLRestriction;
 @Table(name = "cliente")
 @SQLDelete(sql = "UPDATE cliente SET deleted_at = CURRENT_TIMESTAMP WHERE user_id = ?")
 @SQLRestriction("deleted_at IS NULL")
-@PrimaryKeyJoinColumn(name = "user_id")
+@PrimaryKeyJoinColumn(name = "id_usuario")
 public class Cliente extends User {
 
     @Column(name = "linea_credito", nullable = false)
