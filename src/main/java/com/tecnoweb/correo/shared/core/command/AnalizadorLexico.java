@@ -8,8 +8,10 @@ import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
 import com.tecnoweb.correo.modules.ventas.VentaController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
+import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import java.util.function.Predicate;
+import com.tecnoweb.correo.shared.infra.email.SMTPService;
+import jakarta.persistence.EntityManager;
 
 public class AnalizadorLexico {
 
@@ -33,271 +35,121 @@ public class AnalizadorLexico {
         this.ventaController = new VentaController();
     }
 
+    public void procesar(String emailTexto, String email, MailCredentials credentials) {
+        SMTPService smtpService = new SMTPService(credentials);
+
+        if (!isRegisteredSender(email)) {
+            smtpService.mensajeErrorTexto(
+                    email,
+                    "Correo no autorizado. El remitente no esta registrado en el sistema."
+            );
+            return;
+        }
+
+        String texto = textoCuerpo(emailTexto);
+        CommandDTO command = sintaxisComando(texto);
+
+        if (command == null || command.getParameters() == null || command.getParameters().length == 0) {
+            String normalized = normalizeCommand(texto);
+            if ("START[];".equalsIgnoreCase(normalized)) {
+                smtpService.mensajeStart(email);
+                return;
+            }
+            if ("HELP[];".equalsIgnoreCase(normalized)) {
+                smtpService.mensajeHelp(email);
+                return;
+            }
+            smtpService.mensajeComandoInvalido(email, emailTexto);
+            return;
+        }
+
+        String entity = command.getParameters()[0];
+        String accion = command.getCommand();
+
+        if ("LIST".equalsIgnoreCase(accion) && "proveedor".equalsIgnoreCase(entity)) {
+            proveedorController.listarProveedores(email, credentials);
+            return;
+        }
+        if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
+            inventarioController.getComprasPendientes(email, credentials);
+            return;
+        }
+        if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
+            auditoriaController.filtrarAuditoria(command.getAttributesValue(), email, credentials);
+            return;
+        }
+        if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            usuarioController.listarUsuarios(email, credentials);
+            return;
+        }
+        if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            productoController.listarProductos(email, credentials);
+            return;
+        }
+
+        if ("INSERT".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            usuarioController.crear(command.getAttributesValue(), email, credentials);
+            return;
+        }
+        if ("UPDATE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
+            return;
+        }
+        if ("DELETE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            usuarioController.desactivar(getId(command.getAttributesValue()), email, credentials);
+            return;
+        }
+
+        if ("INSERT".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            productoController.crear(command.getAttributesValue(), email, credentials);
+            return;
+        }
+        if ("UPDATE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
+            return;
+        }
+        if ("DELETE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            productoController.desactivar(getId(command.getAttributesValue()), email, credentials);
+            return;
+        }
+
+        if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+            compraController.enviarSolicitud(command.getAttributesValue(), email, credentials);
+            return;
+        }
+        if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+            String estado = getValue(command.getAttributesValue(), "estado");
+            if ("CONTRA_OFERTA".equalsIgnoreCase(estado)) {
+                compraController.enviarContraOferta(command.getAttributesValue(), email, credentials);
+            } else if ("APROBADO".equalsIgnoreCase(estado)) {
+                compraController.aprobarSolicitud(command.getAttributesValue(), email, credentials);
+            } else if ("RECHAZADO".equalsIgnoreCase(estado)) {
+                compraController.rechazarSolicitud(command.getAttributesValue(), email, credentials);
+            } else {
+                smtpService.mensajeComandoInvalido(email, emailTexto);
+            }
+            return;
+        }
+
+        if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
+            ventaController.pedidoCompra(command.getAttributesValue(), email, credentials);
+            return;
+        }
+
+        smtpService.mensajeComandoInvalido(email, emailTexto);
+    }
+
     public CommandDTO sintaxisComando(String texto) {
         return lexer.analizarMensaje(texto);
     }
 
-    public boolean procesarCrearUsuario(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isCrearUsuario);
-        if (command == null) {
-            return false;
-        }
-        usuarioController.crear(command.getAttributesValue(), email, credentials);
-        return true;
+    public String textoCuerpo(String emailTexto) {
+        return emailTexto == null ? "" : emailTexto.trim();
     }
 
-    public boolean procesarModificarUsuario(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isModificarUsuario);
-        if (command == null) {
-            return false;
-        }
-        usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarDesactivarUsuario(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isDesactivarUsuario);
-        if (command == null) {
-            return false;
-        }
-        usuarioController.desactivar(getId(command.getAttributesValue()), email, credentials);
-        return true;
-    }
-
-    public boolean procesarListarUsuarios(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isListarUsuarios);
-        if (command == null) {
-            return false;
-        }
-        usuarioController.listarUsuarios(email, credentials);
-        return true;
-    }
-
-    public boolean procesarCrearProducto(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isCrearProducto);
-        if (command == null) {
-            return false;
-        }
-        productoController.crear(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarModificarProducto(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isModificarProducto);
-        if (command == null) {
-            return false;
-        }
-        productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarDesactivarProducto(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isDesactivarProducto);
-        if (command == null) {
-            return false;
-        }
-        productoController.desactivar(getId(command.getAttributesValue()), email, credentials);
-        return true;
-    }
-
-    public boolean procesarListarProductos(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isListarProductos);
-        if (command == null) {
-            return false;
-        }
-        productoController.listarProductos(email, credentials);
-        return true;
-    }
-
-    public boolean procesarListarProveedores(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isListarProveedores);
-        if (command == null) {
-            return false;
-        }
-        proveedorController.listarProveedores(email, credentials);
-        return true;
-    }
-
-    public boolean procesarEnviarSolicitudCompra(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isEnviarSolicitudCompra);
-        if (command == null) {
-            return false;
-        }
-        compraController.enviarSolicitud(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarEnviarContraOferta(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isEnviarContraOferta);
-        if (command == null) {
-            return false;
-        }
-        compraController.enviarContraOferta(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarAprobarSolicitudCompra(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isAprobarSolicitudCompra);
-        if (command == null) {
-            return false;
-        }
-        compraController.aprobarSolicitud(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarRechazarSolicitudCompra(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isRechazarSolicitudCompra);
-        if (command == null) {
-            return false;
-        }
-        compraController.rechazarSolicitud(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarComprasPendientes(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isComprasPendientes);
-        if (command == null) {
-            return false;
-        }
-        inventarioController.getComprasPendientes(email, credentials);
-        return true;
-    }
-
-    public boolean procesarHistorialAuditoria(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isHistorialAuditoria);
-        if (command == null) {
-            return false;
-        }
-        auditoriaController.filtrarAuditoria(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    public boolean procesarPedidoCompra(String subject, String body, String email, MailCredentials credentials) {
-        CommandDTO command = encontrarComando(subject, body, this::isPedidoCompra);
-        if (command == null) {
-            return false;
-        }
-        ventaController.pedidoCompra(command.getAttributesValue(), email, credentials);
-        return true;
-    }
-
-    private boolean isHistorialAuditoria(CommandDTO command) {
-        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isAuditoriaEntity(command);
-    }
-
-    private boolean isPedidoCompra(CommandDTO command) {
-        return command != null && "INSERT".equalsIgnoreCase(command.getCommand()) && isVentaEntity(command);
-    }
-
-    private boolean isAuditoriaEntity(CommandDTO command) {
-        String[] parameters = command == null ? null : command.getParameters();
-        return parameters != null && parameters.length > 0 && "auditoria".equalsIgnoreCase(parameters[0]);
-    }
-
-    private boolean isVentaEntity(CommandDTO command) {
-        String[] parameters = command == null ? null : command.getParameters();
-        return parameters != null && parameters.length > 0 && "venta".equalsIgnoreCase(parameters[0]);
-    }
-
-    private boolean isComprasPendientes(CommandDTO command) {
-        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isComprasPendientesEntity(command);
-    }
-
-    private boolean isComprasPendientesEntity(CommandDTO command) {
-        String[] parameters = command == null ? null : command.getParameters();
-        return parameters != null && parameters.length > 0 && "compra_pendiente".equalsIgnoreCase(parameters[0]);
-    }
-
-    private CommandDTO encontrarComando(String subject, String body, Predicate<CommandDTO> matcher) {
-        CommandDTO command = sintaxisComando(textoCuerpo(subject));
-        if (matcher.test(command)) {
-            return command;
-        }
-
-        command = sintaxisComando(textoCuerpo(body));
-        return matcher.test(command) ? command : null;
-    }
-
-    private boolean isUsuarios(CommandDTO command) {
-        return isEntity(command, "usuario");
-    }
-
-    private boolean isProductos(CommandDTO command) {
-        return isEntity(command, "producto");
-    }
-
-    private boolean isProveedores(CommandDTO command) {
-        return isEntity(command, "proveedor");
-    }
-
-    private boolean isCompras(CommandDTO command) {
-        return isEntity(command, "compra");
-    }
-
-    private boolean isEntity(CommandDTO command, String entity) {
-        String[] parameters = command == null ? null : command.getParameters();
-        return parameters != null && parameters.length > 0 && entity.equalsIgnoreCase(parameters[0]);
-    }
-
-    private boolean isCrearUsuario(CommandDTO command) {
-        return command != null && "INSERT".equalsIgnoreCase(command.getCommand()) && isUsuarios(command);
-    }
-
-    private boolean isModificarUsuario(CommandDTO command) {
-        return command != null && "UPDATE".equalsIgnoreCase(command.getCommand()) && isUsuarios(command);
-    }
-
-    private boolean isDesactivarUsuario(CommandDTO command) {
-        return command != null && "DELETE".equalsIgnoreCase(command.getCommand()) && isUsuarios(command);
-    }
-
-    private boolean isListarUsuarios(CommandDTO command) {
-        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isUsuarios(command);
-    }
-
-    private boolean isCrearProducto(CommandDTO command) {
-        return command != null && "INSERT".equalsIgnoreCase(command.getCommand()) && isProductos(command);
-    }
-
-    private boolean isModificarProducto(CommandDTO command) {
-        return command != null && "UPDATE".equalsIgnoreCase(command.getCommand()) && isProductos(command);
-    }
-
-    private boolean isDesactivarProducto(CommandDTO command) {
-        return command != null && "DELETE".equalsIgnoreCase(command.getCommand()) && isProductos(command);
-    }
-
-    private boolean isListarProductos(CommandDTO command) {
-        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isProductos(command);
-    }
-
-    private boolean isListarProveedores(CommandDTO command) {
-        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isProveedores(command);
-    }
-
-    private boolean isEnviarSolicitudCompra(CommandDTO command) {
-        return command != null && "INSERT".equalsIgnoreCase(command.getCommand()) && isCompras(command);
-    }
-
-    private boolean isEnviarContraOferta(CommandDTO command) {
-        return command != null
-                && "UPDATE".equalsIgnoreCase(command.getCommand())
-                && isCompras(command)
-                && "CONTRA_OFERTA".equalsIgnoreCase(getValue(command.getAttributesValue(), "estado"));
-    }
-
-    private boolean isAprobarSolicitudCompra(CommandDTO command) {
-        return command != null
-                && "UPDATE".equalsIgnoreCase(command.getCommand())
-                && isCompras(command)
-                && "APROBADO".equalsIgnoreCase(getValue(command.getAttributesValue(), "estado"));
-    }
-
-    private boolean isRechazarSolicitudCompra(CommandDTO command) {
-        return command != null
-                && "UPDATE".equalsIgnoreCase(command.getCommand())
-                && isCompras(command)
-                && "RECHAZADO".equalsIgnoreCase(getValue(command.getAttributesValue(), "estado"));
+    private String normalizeCommand(String commandText) {
+        String normalized = commandText == null ? "" : commandText.trim();
+        return normalized.endsWith(";") ? normalized : normalized + ";";
     }
 
     private String getValue(String[][] data, String key) {
@@ -328,7 +180,35 @@ public class AnalizadorLexico {
         return null;
     }
 
-    private String textoCuerpo(String emailTexto) {
-        return emailTexto == null ? "" : emailTexto.trim();
+    private boolean isRegisteredSender(String email) {
+        String normalizedEmail = normalizeEmail(email);
+        if (normalizedEmail.isBlank()) {
+            return false;
+        }
+
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            Long count = em.createQuery(
+                    "SELECT COUNT(u) FROM User u WHERE LOWER(u.email) = LOWER(:email)",
+                    Long.class
+            ).setParameter("email", normalizedEmail).getSingleResult();
+            return count > 0;
+        } finally {
+            em.close();
+        }
+    }
+
+    private String normalizeEmail(String email) {
+        if (email == null) {
+            return "";
+        }
+
+        String value = email.trim();
+        int start = value.indexOf('<');
+        int end = value.indexOf('>');
+        if (start >= 0 && end > start) {
+            value = value.substring(start + 1, end).trim();
+        }
+        return value.toLowerCase();
     }
 }

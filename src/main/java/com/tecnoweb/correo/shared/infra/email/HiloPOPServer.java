@@ -2,25 +2,17 @@ package com.tecnoweb.correo.shared.infra.email;
 
 import com.tecnoweb.correo.shared.core.command.AnalizadorLexico;
 import com.tecnoweb.correo.shared.core.email.EmailMessage;
-import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
-import jakarta.persistence.EntityManager;
 import java.io.IOException;
-import java.util.Properties;
-import java.util.logging.Logger;
 import javax.mail.BodyPart;
 import javax.mail.Flags;
 import javax.mail.Folder;
 import javax.mail.Message;
 import javax.mail.MessagingException;
 import javax.mail.Multipart;
-import javax.mail.Session;
-import javax.mail.Store;
 import javax.mail.internet.InternetAddress;
 
 public class HiloPOPServer {
-
-    private static final Logger LOGGER = Logger.getLogger(HiloPOPServer.class.getName());
 
     private final AnalizadorLexico analizadorLexico;
 
@@ -29,156 +21,8 @@ public class HiloPOPServer {
     }
 
     public void procesar(MailCredentials credentials, EmailMessage emailMessage) {
-        SMTPService smtpService = new SMTPService(credentials);
-
-        if (!isRegisteredSender(emailMessage.getFrom())) {
-            smtpService.mensajeErrorTexto(
-                    emailMessage.getFrom(),
-                    "Correo no autorizado. El remitente no esta registrado en el sistema."
-            );
-            return;
-        }
-
-        if (analizadorLexico.procesarListarProveedores(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarCrearUsuario(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarModificarUsuario(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarDesactivarUsuario(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarListarUsuarios(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarCrearProducto(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarModificarProducto(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarDesactivarProducto(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarListarProductos(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarEnviarSolicitudCompra(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarEnviarContraOferta(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarAprobarSolicitudCompra(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarRechazarSolicitudCompra(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarComprasPendientes(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarHistorialAuditoria(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        if (analizadorLexico.procesarPedidoCompra(
-                emailMessage.getSubject(),
-                emailMessage.getBody(),
-                emailMessage.getFrom(),
-                credentials)) {
-            return;
-        }
-
-        String commandText = firstNotBlank(emailMessage.getSubject(), emailMessage.getBody());
-        String normalized = normalizeCommand(commandText);
-        if ("START[];".equalsIgnoreCase(normalized)) {
-            smtpService.mensajeStart(emailMessage.getFrom());
-            return;
-        }
-        if ("HELP[];".equalsIgnoreCase(normalized)) {
-            smtpService.mensajeHelp(emailMessage.getFrom());
-            return;
-        }
-
-        smtpService.mensajeComandoInvalido(emailMessage.getFrom(), commandText);
+        String emailTexto = buildEmailTexto(emailMessage);
+        analizadorLexico.procesar(emailTexto, emailMessage.getFrom(), credentials);
     }
 
     public void run(MailCredentials credentials) {
@@ -190,15 +34,10 @@ public class HiloPOPServer {
     }
 
     private void processInbox(MailCredentials credentials) throws Exception {
-        Store store = null;
         Folder folder = null;
+        javax.mail.Store store = null;
         try {
-            Properties properties = new Properties();
-            properties.put("mail.pop3.host", credentials.getMailHost());
-            properties.put("mail.pop3.port", credentials.getPortPop3());
-            properties.put("mail.pop3.auth", "true");
-
-            Session session = Session.getInstance(properties);
+            javax.mail.Session session = javax.mail.Session.getInstance(new java.util.Properties());
             store = session.getStore("pop3");
             store.connect(
                     credentials.getMailHost(),
@@ -241,36 +80,18 @@ public class HiloPOPServer {
         }
     }
 
-    private boolean isRegisteredSender(String email) {
-        String normalizedEmail = normalizeEmail(email);
-        if (normalizedEmail.isBlank()) {
-            return false;
+    private String buildEmailTexto(EmailMessage emailMessage) {
+        StringBuilder builder = new StringBuilder();
+        if (emailMessage.getSubject() != null && !emailMessage.getSubject().isBlank()) {
+            builder.append(emailMessage.getSubject().trim());
         }
-
-        EntityManager em = HibernateUtil.getEntityManager();
-        try {
-            Long count = em.createQuery(
-                    "SELECT COUNT(u) FROM User u WHERE LOWER(u.email) = LOWER(:email)",
-                    Long.class
-            ).setParameter("email", normalizedEmail).getSingleResult();
-            return count > 0;
-        } finally {
-            em.close();
+        if (emailMessage.getBody() != null && !emailMessage.getBody().isBlank()) {
+            if (builder.length() > 0) {
+                builder.append("\n");
+            }
+            builder.append(emailMessage.getBody().trim());
         }
-    }
-
-    private String normalizeEmail(String email) {
-        if (email == null) {
-            return "";
-        }
-
-        String value = email.trim();
-        int start = value.indexOf('<');
-        int end = value.indexOf('>');
-        if (start >= 0 && end > start) {
-            value = value.substring(start + 1, end).trim();
-        }
-        return value.toLowerCase();
+        return builder.toString();
     }
 
     private String getTextFromMessage(Message message) throws MessagingException, IOException {
@@ -289,17 +110,5 @@ public class HiloPOPServer {
             return result.toString();
         }
         return "";
-    }
-
-    private String firstNotBlank(String first, String second) {
-        if (first != null && !first.isBlank()) {
-            return first;
-        }
-        return second == null ? "" : second;
-    }
-
-    private String normalizeCommand(String commandText) {
-        String normalized = commandText == null ? "" : commandText.trim();
-        return normalized.endsWith(";") ? normalized : normalized + ";";
     }
 }
