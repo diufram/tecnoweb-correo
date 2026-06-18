@@ -20,6 +20,7 @@ public class HibernateUtil {
         Logger.getLogger("org.hibernate.validator").setLevel(Level.WARNING);
         Logger.getLogger("org.hibernate.cache").setLevel(Level.SEVERE);
         Logger.getLogger("org.hibernate.engine.jdbc.connections.internal").setLevel(Level.SEVERE);
+        Logger.getLogger("org.hibernate.engine.jdbc.connections.internal.DriverManagerConnectionProviderImpl").setLevel(Level.SEVERE);
         Logger.getLogger("com.zaxxer.hikari").setLevel(Level.SEVERE);
     }
 
@@ -44,6 +45,9 @@ public class HibernateUtil {
             props.put("jakarta.persistence.jdbc.password", pass);
             props.put("hibernate.show_sql", showSql);
             props.put("hibernate.format_sql", formatSql);
+            props.put("hibernate.connection.provider_class", "org.hibernate.hikaricp.internal.HikariCPConnectionProvider");
+            props.put("hibernate.hikari.minimumIdle", "1");
+            props.put("hibernate.hikari.maximumPoolSize", "5");
 
             emf = Persistence.createEntityManagerFactory("sanamedPU", props);
         } catch (Exception e) {

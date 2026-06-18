@@ -113,63 +113,20 @@ public final class AppLogger {
     }
 
     public static void boxStart(String title) {
-        String timestamp = LocalDateTime.now().format(TIME_FORMAT);
-
-        if (useColors) {
-            String border = getBorderColor(title);
-            System.out.println();
-            System.out.println(border + "┌" + "─".repeat(BOX_WIDTH) + "┐" + RESET);
-            System.out.println(border + "│" + RESET + " " + BOLD + WHITE + timestamp + RESET +
-                "  " + WHITE + BOLD + title + RESET +
-                " ".repeat(Math.max(0, BOX_WIDTH - 2 - timestamp.length() - title.length() - 3)) +
-                border + "│" + RESET);
-            System.out.println(border + "├" + "─".repeat(BOX_WIDTH) + "┤" + RESET);
-        } else {
-            System.out.println();
-            System.out.println("┌" + "─".repeat(BOX_WIDTH) + "┐");
-            System.out.println("│ " + timestamp + "  " + title + " ".repeat(Math.max(0, BOX_WIDTH - 2 - timestamp.length() - title.length() - 3)) + "│");
-            System.out.println("├" + "─".repeat(BOX_WIDTH) + "┤");
-        }
+        info("LOG", title);
     }
 
     public static void boxLine(String key, String value) {
-        if (useColors) {
-            String border = CYAN;
-            int keyWidth = 14;
-            int maxValueWidth = BOX_WIDTH - 2 - keyWidth - 4;
-
-            String k = key.length() > keyWidth ? key.substring(0, keyWidth) : key;
-            String v = value.length() > maxValueWidth ? value.substring(0, maxValueWidth - 3) + "..." : value;
-
-            System.out.println(border + "│" + RESET + "  " + CYAN + k + ":" + RESET +
-                " ".repeat(Math.max(0, keyWidth - k.length())) +
-                GRAY + v + RESET +
-                " ".repeat(Math.max(0, maxValueWidth - v.length())) +
-                " " + border + "│" + RESET);
-        } else {
-            int keyWidth = 14;
-            int maxValueWidth = BOX_WIDTH - 2 - keyWidth - 4;
-            String k = key.length() > keyWidth ? key.substring(0, keyWidth) : key;
-            String v = value.length() > maxValueWidth ? value.substring(0, maxValueWidth - 3) + "..." : value;
-            System.out.println("│  " + k + ":" + " ".repeat(keyWidth - k.length()) + v + " ".repeat(Math.max(0, maxValueWidth - v.length())) + "│");
-        }
+        info("LOG", key + ": " + value);
     }
 
     public static void boxEnd(String status, String message) {
-        if (useColors) {
-            String statusColor = getStatusColor(status);
-            String border = getBorderColor(status);
-
-            System.out.println(border + "├" + "─".repeat(BOX_WIDTH) + "┤" + RESET);
-            System.out.println(border + "│" + RESET + "  " + statusColor + "[ " + BOLD + status + " ] " + RESET +
-                GRAY + message + RESET +
-                " ".repeat(Math.max(0, BOX_WIDTH - 2 - 7 - status.length() - message.length())) +
-                border + "│" + RESET);
-            System.out.println(border + "└" + "─".repeat(BOX_WIDTH) + "┘" + RESET);
-        } else {
-            System.out.println("├" + "─".repeat(BOX_WIDTH) + "┤");
-            System.out.println("│  [ " + status + " ] " + message + " ".repeat(Math.max(0, BOX_WIDTH - 2 - 7 - status.length() - message.length())) + "│");
-            System.out.println("└" + "─".repeat(BOX_WIDTH) + "┘");
+        String normalizedStatus = status == null ? "INFO" : status.toUpperCase();
+        switch (normalizedStatus) {
+            case "SUCCESS" -> success("LOG", message);
+            case "WARNING" -> warning("LOG", message);
+            case "ERROR" -> error("LOG", message);
+            default -> info("LOG", message);
         }
     }
 

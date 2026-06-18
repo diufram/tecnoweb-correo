@@ -130,6 +130,17 @@ java -cp target/tecnoweb-correo-1.0-SNAPSHOT.jar com.tecnoweb.correo.shared.infr
 java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar --test-email tu-correo@ejemplo.com
 ```
 
+## Seguridad
+
+Antes de procesar cualquier comando por correo, el sistema valida que el remitente exista en la tabla `usuario`.
+
+Si el correo no esta registrado, el sistema responde con un error de autorizacion y no ejecuta la accion solicitada.
+
+Luego de esa validacion global, cada modulo puede aplicar reglas adicionales por rol. Por ejemplo:
+
+- Ventas requieren que el remitente sea `cliente`.
+- Compras, inventario y auditoria requieren los roles correspondientes (`propietario` o `proveedor`).
+
 ## Comandos por email
 
 Formatos soportados (el `;` final es opcional):

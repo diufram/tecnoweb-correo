@@ -32,8 +32,7 @@ public class Pop3Handler implements Runnable {
         try {
             processInbox();
         } catch (Exception e) {
-            AppLogger.boxStart("POP3 - Error de conexion");
-            AppLogger.boxEnd("ERROR", e.getMessage());
+            AppLogger.error("POP3", "Error de conexion: " + e.getMessage());
         }
     }
 
@@ -68,19 +67,21 @@ public class Pop3Handler implements Runnable {
                     String subject = message.getSubject();
                     String body = getTextFromMessage(message);
 
-                    AppLogger.boxStart("POP3 - Mensaje recibido");
-                    AppLogger.boxLine("De", from);
-                    AppLogger.boxLine("Asunto", subject);
-                    AppLogger.boxLine("Estado", "Procesando...");
+                    AppLogger.info("POP3", "Mensaje recibido de " + from + " | Asunto: " + subject);
 
                     EmailMessage emailMessage = new EmailMessage(from, subject, body);
-                    applicationService.process(credentials, emailMessage);
+                    boolean accepted = applicationService.process(credentials, emailMessage);
 
                     message.setFlag(Flags.Flag.DELETED, true);
-                    AppLogger.boxEnd("SUCCESS", "Mensaje procesado");
-                    AppLogger.incrementCounter("pop3_processed");
+                    if (accepted) {
+                        AppLogger.success("POP3", "Mensaje procesado: " + from);
+                        AppLogger.incrementCounter("pop3_processed");
+                    } else {
+                        AppLogger.warning("POP3", "Mensaje rechazado por remitente no autorizado: " + from);
+                        AppLogger.incrementCounter("pop3_rejected");
+                    }
                 } catch (Exception e) {
-                    AppLogger.boxEnd("ERROR", e.getMessage());
+                    AppLogger.error("POP3", "Error al procesar mensaje: " + e.getMessage());
                 }
             }
         } finally {
