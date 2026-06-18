@@ -1,7 +1,6 @@
 package com.tecnoweb.correo.shared.infra.email;
 
 import com.tecnoweb.correo.shared.core.command.AnalizadorLexico;
-import com.tecnoweb.correo.shared.core.email.EmailMessage;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import java.io.IOException;
 import javax.mail.BodyPart;
@@ -20,30 +19,29 @@ public class HiloPOPServer {
         this.analizadorLexico = new AnalizadorLexico();
     }
 
-    public void procesar(MailCredentials credentials, EmailMessage emailMessage) {
-        String emailTexto = buildEmailTexto(emailMessage);
-        analizadorLexico.procesar(emailTexto, emailMessage.getFrom(), credentials);
+    public void textoCuerpo(String emailTexto) {
+        analizadorLexico.procesar(emailTexto);
     }
 
-    public void run(MailCredentials credentials) {
+    public void run() {
         try {
-            processInbox(credentials);
+            processInbox();
         } catch (Exception e) {
             AppLogger.error("POP3", "Error de conexion: " + e.getMessage());
         }
     }
 
-    private void processInbox(MailCredentials credentials) throws Exception {
+    private void processInbox() throws Exception {
         Folder folder = null;
         javax.mail.Store store = null;
         try {
             javax.mail.Session session = javax.mail.Session.getInstance(new java.util.Properties());
             store = session.getStore("pop3");
             store.connect(
-                    credentials.getMailHost(),
-                    credentials.getPortPop3(),
-                    credentials.getMailUser(),
-                    credentials.getMailPass());
+                    new MailCredentials().getMailHost(),
+                    new MailCredentials().getPortPop3(),
+                    new MailCredentials().getMailUser(),
+                    new MailCredentials().getMailPass());
             folder = store.getFolder("INBOX");
             folder.open(Folder.READ_WRITE);
 
@@ -60,8 +58,8 @@ public class HiloPOPServer {
 
                     AppLogger.info("POP3", "Mensaje recibido de " + from + " | Asunto: " + subject);
 
-                    EmailMessage emailMessage = new EmailMessage(from, subject, body);
-                    procesar(credentials, emailMessage);
+                    String emailTexto = buildEmailTexto(subject, body, from);
+                    analizadorLexico.procesar(emailTexto);
 
                     message.setFlag(Flags.Flag.DELETED, true);
                     AppLogger.success("POP3", "Mensaje procesado: " + from);
@@ -80,16 +78,19 @@ public class HiloPOPServer {
         }
     }
 
-    private String buildEmailTexto(EmailMessage emailMessage) {
+    private String buildEmailTexto(String subject, String body, String from) {
         StringBuilder builder = new StringBuilder();
-        if (emailMessage.getSubject() != null && !emailMessage.getSubject().isBlank()) {
-            builder.append(emailMessage.getSubject().trim());
+        if (from != null && !from.isBlank()) {
+            builder.append(from.trim()).append("\n");
         }
-        if (emailMessage.getBody() != null && !emailMessage.getBody().isBlank()) {
+        if (subject != null && !subject.isBlank()) {
+            builder.append(subject.trim());
+        }
+        if (body != null && !body.isBlank()) {
             if (builder.length() > 0) {
                 builder.append("\n");
             }
-            builder.append(emailMessage.getBody().trim());
+            builder.append(body.trim());
         }
         return builder.toString();
     }

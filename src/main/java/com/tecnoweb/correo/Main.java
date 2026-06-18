@@ -7,7 +7,6 @@ package com.tecnoweb.correo;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.EmailTestService;
 import com.tecnoweb.correo.shared.infra.email.HiloPOPServer;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
 import java.util.concurrent.Executors;
@@ -40,12 +39,11 @@ public class Main {
             return;
         }
 
-        MailCredentials credentials = new MailCredentials();
         HiloPOPServer hiloPOPServer = new HiloPOPServer();
 
         scheduler = Executors.newScheduledThreadPool(1);
         scheduler.scheduleAtFixedRate(
-                () -> hiloPOPServer.run(credentials),
+                hiloPOPServer::run,
                 0,
                 30,
                 TimeUnit.SECONDS);

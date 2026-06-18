@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.ventas;
 
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 public class VentaController {
 
@@ -10,7 +10,7 @@ public class VentaController {
         this.ventaService = new VentaService();
     }
 
-    public void pedidoCompra(String[][] data, String email, MailCredentials credentials) {
-        ventaService.pedidoCompra(data, email, credentials);
+    public ResponseDTO pedidoCompra(String[][] data, String email) {
+        return ventaService.pedidoCompra(data, email);
     }
 }

@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.inventarios;
 
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 public class InventarioController {
 
@@ -10,7 +10,7 @@ public class InventarioController {
         this.inventarioService = new InventarioService();
     }
 
-    public void getComprasPendientes(String email, MailCredentials credentials) {
-        inventarioService.getComprasPendientes(email, credentials);
+    public ResponseDTO getComprasPendientes(String email) {
+        return inventarioService.getComprasPendientes(email);
     }
 }

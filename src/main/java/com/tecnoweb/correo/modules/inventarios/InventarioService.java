@@ -6,8 +6,6 @@ import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
 import com.tecnoweb.correo.shared.infra.db.models.Inventario;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,26 +17,23 @@ public class InventarioService {
         this.inventarioRepository = new InventarioRepository();
     }
 
-    public void getComprasPendientes(String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO getComprasPendientes(String email) {
         try {
             Propietario propietario = inventarioRepository.findPropietarioByEmail(email);
             if (propietario == null) {
-                smtpService.mensaje(email, new ResponseDTO("Compras pendientes", null, "El remitente no esta registrado como propietario"));
-                return;
+                return new ResponseDTO("Compras pendientes", null, "El remitente no esta registrado como propietario");
             }
 
             List<String> estadosPendientes = List.of("SOLICITUD", "CONTRA_OFERTA");
             List<Compra> compras = inventarioRepository.buscarPorEstados(estadosPendientes);
 
             if (compras.isEmpty()) {
-                smtpService.mensaje(email, new ResponseDTO("Compras pendientes", new String[][]{{"MENSAJE"}, {"No hay compras pendientes"}}, null));
-                return;
+                return new ResponseDTO("Compras pendientes", new String[][]{{"MENSAJE"}, {"No hay compras pendientes"}}, null);
             }
 
-            smtpService.mensaje(email, new ResponseDTO("Compras pendientes", comprasToResponse(compras), null));
+            return new ResponseDTO("Compras pendientes", comprasToResponse(compras), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Compras pendientes", null, "Error al listar compras pendientes: " + e.getMessage()));
+            return new ResponseDTO("Compras pendientes", null, "Error al listar compras pendientes: " + e.getMessage());
         }
     }
 

@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.usuarios;
 
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 public class UsuarioController {
 
@@ -10,19 +10,19 @@ public class UsuarioController {
         this.usuarioService = new UsuarioService();
     }
 
-    public void crear(String[][] data, String email, MailCredentials credentials) {
-        usuarioService.crear(data, email, credentials);
+    public ResponseDTO crear(String[][] data, String email) {
+        return usuarioService.crear(data, email);
     }
 
-    public void modificar(Long id, String[][] data, String email, MailCredentials credentials) {
-        usuarioService.modificar(id, data, email, credentials);
+    public ResponseDTO modificar(Long id, String[][] data, String email) {
+        return usuarioService.modificar(id, data, email);
     }
 
-    public void desactivar(Long id, String email, MailCredentials credentials) {
-        usuarioService.desactivar(id, email, credentials);
+    public ResponseDTO desactivar(Long id, String email) {
+        return usuarioService.desactivar(id, email);
     }
 
-    public void listarUsuarios(String email, MailCredentials credentials) {
-        usuarioService.listarUsuarios(email, credentials);
+    public ResponseDTO listarUsuarios(String email) {
+        return usuarioService.listarUsuarios(email);
     }
 }

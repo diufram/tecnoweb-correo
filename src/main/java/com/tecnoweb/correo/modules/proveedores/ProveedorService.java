@@ -2,8 +2,6 @@ package com.tecnoweb.correo.modules.proveedores;
 
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.util.List;
 
 public class ProveedorService {
@@ -14,13 +12,12 @@ public class ProveedorService {
         this.proveedorRepository = new ProveedorRepository();
     }
 
-    public void listarProveedores(String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO listarProveedores(String email) {
         try {
             List<Proveedor> proveedores = proveedorRepository.listarProveedores();
-            smtpService.mensaje(email, new ResponseDTO("Lista de proveedores", proveedoresToResponse(proveedores), null));
+            return new ResponseDTO("Lista de proveedores", proveedoresToResponse(proveedores), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Lista de proveedores", null, "Error al listar proveedores: " + e.getMessage()));
+            return new ResponseDTO("Lista de proveedores", null, "Error al listar proveedores: " + e.getMessage());
         }
     }
 

@@ -10,8 +10,6 @@ import com.tecnoweb.correo.shared.infra.db.models.PlanPago;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Venta;
 import com.tecnoweb.correo.shared.infra.db.models.VentaDetalle;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -31,8 +29,7 @@ public class VentaService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public void pedidoCompra(String[][] data, String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO pedidoCompra(String[][] data, String email) {
         try {
             Long productoId = parseLong(getValue(data, "producto_id"));
             Integer cantidad = parseInt(getValue(data, "cantidad"));
@@ -40,38 +37,31 @@ public class VentaService {
             Integer cuotas = parseInt(getValue(data, "cuotas"));
 
             if (productoId == null || cantidad == null || tipoPago == null) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "producto_id, cantidad y tipo_pago son obligatorios"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "producto_id, cantidad y tipo_pago son obligatorios");
             }
             if (cantidad <= 0) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "cantidad debe ser mayor a cero"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "cantidad debe ser mayor a cero");
             }
             if (!"CONTADO".equalsIgnoreCase(tipoPago) && !"CREDITO".equalsIgnoreCase(tipoPago)) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "tipo_pago debe ser CONTADO o CREDITO"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "tipo_pago debe ser CONTADO o CREDITO");
             }
             if ("CREDITO".equalsIgnoreCase(tipoPago) && (cuotas == null || cuotas <= 0)) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "cuotas es obligatorio para CREDITO"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "cuotas es obligatorio para CREDITO");
             }
 
             Cliente cliente = ventaRepository.findClienteByEmail(email);
             if (cliente == null) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "El remitente no esta registrado como cliente"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "El remitente no esta registrado como cliente");
             }
 
             Inventario inventario = inventarioService.consultarStock(productoId, cantidad);
             if (inventario == null) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "Stock insuficiente para el producto solicitado"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "Stock insuficiente para el producto solicitado");
             }
 
             Propietario propietario = ventaRepository.findPropietario();
             if (propietario == null) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "No hay propietario configurado en el sistema"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "No hay propietario configurado en el sistema");
             }
 
             Double precioUnitario = inventario.getCostoUnitarioLote();
@@ -101,8 +91,7 @@ public class VentaService {
 
             boolean reservado = inventarioService.reservarStock(productoId, cantidad);
             if (!reservado) {
-                smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "No se pudo reservar stock"));
-                return;
+                return new ResponseDTO("Pedido de compra", null, "No se pudo reservar stock");
             }
 
             PlanPago planPago;
@@ -122,12 +111,12 @@ public class VentaService {
             );
             response.setInlineImageBase64(pagoData.getQrBase64());
             response.setInlineImageContentId("qrPagoFacil");
-            smtpService.mensaje(email, response);
+            return response;
         } catch (IllegalStateException e) {
-            smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, e.getMessage()));
+            return new ResponseDTO("Pedido de compra", null, e.getMessage());
         } catch (Exception e) {
             AppLogger.error("VENTA", "Error al procesar pedido: " + e.getMessage());
-            smtpService.mensaje(email, new ResponseDTO("Pedido de compra", null, "Error al procesar pedido: " + e.getMessage()));
+            return new ResponseDTO("Pedido de compra", null, "Error al procesar pedido: " + e.getMessage());
         }
     }
 

@@ -6,6 +6,10 @@ public class SMTPService {
 
     private final SmtpSocketClient smtpSocketClient;
 
+    public SMTPService() {
+        this(new MailCredentials());
+    }
+
     public SMTPService(MailCredentials credentials) {
         this.smtpSocketClient = new SmtpSocketClient(credentials);
     }

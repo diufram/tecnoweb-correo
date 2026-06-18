@@ -8,14 +8,15 @@ import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
 import com.tecnoweb.correo.modules.ventas.VentaController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import jakarta.persistence.EntityManager;
 
 public class AnalizadorLexico {
 
     private final Lexer lexer;
+    private final SMTPService smtpService;
     private final UsuarioController usuarioController;
     private final ProductoController productoController;
     private final ProveedorController proveedorController;
@@ -26,6 +27,7 @@ public class AnalizadorLexico {
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
+        this.smtpService = new SMTPService();
         this.usuarioController = new UsuarioController();
         this.productoController = new ProductoController();
         this.proveedorController = new ProveedorController();
@@ -35,108 +37,82 @@ public class AnalizadorLexico {
         this.ventaController = new VentaController();
     }
 
-    public void procesar(String emailTexto, String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public void procesar(String emailTexto) {
+        String from = extractEmail(emailTexto);
+        String comandoTexto = stripEmail(emailTexto);
 
-        if (!isRegisteredSender(email)) {
+        if (!isRegisteredSender(from)) {
             smtpService.mensajeErrorTexto(
-                    email,
+                    from,
                     "Correo no autorizado. El remitente no esta registrado en el sistema."
             );
             return;
         }
 
-        String texto = textoCuerpo(emailTexto);
+        String texto = textoCuerpo(comandoTexto);
         CommandDTO command = sintaxisComando(texto);
 
         if (command == null || command.getParameters() == null || command.getParameters().length == 0) {
             String normalized = normalizeCommand(texto);
             if ("START[];".equalsIgnoreCase(normalized)) {
-                smtpService.mensajeStart(email);
+                smtpService.mensajeStart(from);
                 return;
             }
             if ("HELP[];".equalsIgnoreCase(normalized)) {
-                smtpService.mensajeHelp(email);
+                smtpService.mensajeHelp(from);
                 return;
             }
-            smtpService.mensajeComandoInvalido(email, emailTexto);
+            smtpService.mensajeComandoInvalido(from, comandoTexto);
             return;
         }
 
         String entity = command.getParameters()[0];
         String accion = command.getCommand();
+        ResponseDTO response = null;
 
         if ("LIST".equalsIgnoreCase(accion) && "proveedor".equalsIgnoreCase(entity)) {
-            proveedorController.listarProveedores(email, credentials);
-            return;
-        }
-        if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
-            inventarioController.getComprasPendientes(email, credentials);
-            return;
-        }
-        if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
-            auditoriaController.filtrarAuditoria(command.getAttributesValue(), email, credentials);
-            return;
-        }
-        if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            usuarioController.listarUsuarios(email, credentials);
-            return;
-        }
-        if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
-            productoController.listarProductos(email, credentials);
-            return;
-        }
-
-        if ("INSERT".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            usuarioController.crear(command.getAttributesValue(), email, credentials);
-            return;
-        }
-        if ("UPDATE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
-            return;
-        }
-        if ("DELETE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            usuarioController.desactivar(getId(command.getAttributesValue()), email, credentials);
-            return;
-        }
-
-        if ("INSERT".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
-            productoController.crear(command.getAttributesValue(), email, credentials);
-            return;
-        }
-        if ("UPDATE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
-            productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), email, credentials);
-            return;
-        }
-        if ("DELETE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
-            productoController.desactivar(getId(command.getAttributesValue()), email, credentials);
-            return;
-        }
-
-        if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
-            compraController.enviarSolicitud(command.getAttributesValue(), email, credentials);
-            return;
-        }
-        if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+            response = proveedorController.listarProveedores(from);
+        } else if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
+            response = inventarioController.getComprasPendientes(from);
+        } else if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
+            response = auditoriaController.filtrarAuditoria(command.getAttributesValue(), from);
+        } else if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            response = usuarioController.listarUsuarios(from);
+        } else if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            response = productoController.listarProductos(from);
+        } else if ("INSERT".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            response = usuarioController.crear(command.getAttributesValue(), from);
+        } else if ("UPDATE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            response = usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), from);
+        } else if ("DELETE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            response = usuarioController.desactivar(getId(command.getAttributesValue()), from);
+        } else if ("INSERT".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            response = productoController.crear(command.getAttributesValue(), from);
+        } else if ("UPDATE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            response = productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), from);
+        } else if ("DELETE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            response = productoController.desactivar(getId(command.getAttributesValue()), from);
+        } else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+            response = compraController.enviarSolicitud(command.getAttributesValue(), from);
+        } else if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             String estado = getValue(command.getAttributesValue(), "estado");
             if ("CONTRA_OFERTA".equalsIgnoreCase(estado)) {
-                compraController.enviarContraOferta(command.getAttributesValue(), email, credentials);
+                response = compraController.enviarContraOferta(command.getAttributesValue(), from);
             } else if ("APROBADO".equalsIgnoreCase(estado)) {
-                compraController.aprobarSolicitud(command.getAttributesValue(), email, credentials);
+                response = compraController.aprobarSolicitud(command.getAttributesValue(), from);
             } else if ("RECHAZADO".equalsIgnoreCase(estado)) {
-                compraController.rechazarSolicitud(command.getAttributesValue(), email, credentials);
-            } else {
-                smtpService.mensajeComandoInvalido(email, emailTexto);
+                response = compraController.rechazarSolicitud(command.getAttributesValue(), from);
             }
+        } else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
+            response = ventaController.pedidoCompra(command.getAttributesValue(), from);
+        }
+
+        if (response == null) {
+            smtpService.mensajeComandoInvalido(from, comandoTexto);
             return;
         }
 
-        if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
-            ventaController.pedidoCompra(command.getAttributesValue(), email, credentials);
-            return;
-        }
-
-        smtpService.mensajeComandoInvalido(email, emailTexto);
+        smtpService.mensaje(from, response);
     }
 
     public CommandDTO sintaxisComando(String texto) {
@@ -145,6 +121,28 @@ public class AnalizadorLexico {
 
     public String textoCuerpo(String emailTexto) {
         return emailTexto == null ? "" : emailTexto.trim();
+    }
+
+    private String extractEmail(String emailTexto) {
+        if (emailTexto == null) {
+            return "";
+        }
+        int newline = emailTexto.indexOf('\n');
+        if (newline < 0) {
+            return "";
+        }
+        return emailTexto.substring(0, newline).trim();
+    }
+
+    private String stripEmail(String emailTexto) {
+        if (emailTexto == null) {
+            return "";
+        }
+        int newline = emailTexto.indexOf('\n');
+        if (newline < 0) {
+            return "";
+        }
+        return emailTexto.substring(newline + 1).trim();
     }
 
     private String normalizeCommand(String commandText) {

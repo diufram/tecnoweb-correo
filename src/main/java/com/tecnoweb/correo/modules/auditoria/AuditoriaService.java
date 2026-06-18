@@ -3,8 +3,6 @@ package com.tecnoweb.correo.modules.auditoria;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Auditoria;
 import com.tecnoweb.correo.shared.infra.db.models.User;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -39,18 +37,15 @@ public class AuditoriaService {
         registrarAccion(accion, datosNuevos, auditoriaRepository.findUserByEmail(emailUsuario));
     }
 
-    public void filtrarAuditoria(String[][] data, String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO filtrarAuditoria(String[][] data, String email) {
         try {
             User usuario = auditoriaRepository.findUserByEmail(email);
             if (usuario == null) {
-                smtpService.mensaje(email, new ResponseDTO("Historial de auditoria", null, "El remitente no esta registrado"));
-                return;
+                return new ResponseDTO("Historial de auditoria", null, "El remitente no esta registrado");
             }
 
             if (!esPropietario(email)) {
-                smtpService.mensaje(email, new ResponseDTO("Historial de auditoria", null, "Solo los propietarios pueden consultar auditoria"));
-                return;
+                return new ResponseDTO("Historial de auditoria", null, "Solo los propietarios pueden consultar auditoria");
             }
 
             String accion = getValue(data, "accion");
@@ -60,13 +55,12 @@ public class AuditoriaService {
 
             List<Auditoria> auditorias = auditoriaRepository.filtrarAuditoria(accion, desde, hasta, emailUsuario);
             if (auditorias.isEmpty()) {
-                smtpService.mensaje(email, new ResponseDTO("Historial de auditoria", new String[][]{{"MENSAJE"}, {"No se encontraron registros de auditoria"}}, null));
-                return;
+                return new ResponseDTO("Historial de auditoria", new String[][]{{"MENSAJE"}, {"No se encontraron registros de auditoria"}}, null);
             }
 
-            smtpService.mensaje(email, new ResponseDTO("Historial de auditoria", auditoriasToResponse(auditorias), null));
+            return new ResponseDTO("Historial de auditoria", auditoriasToResponse(auditorias), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Historial de auditoria", null, "Error al consultar auditoria: " + e.getMessage()));
+            return new ResponseDTO("Historial de auditoria", null, "Error al consultar auditoria: " + e.getMessage());
         }
     }
 

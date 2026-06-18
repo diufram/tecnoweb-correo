@@ -6,11 +6,9 @@ import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 
 public class EmailTestService {
 
-    private final MailCredentials credentials;
     private final PagoFacilService pagoFacilService;
 
     public EmailTestService() {
-        this.credentials = new MailCredentials();
         this.pagoFacilService = new PagoFacilService();
     }
 
@@ -31,7 +29,7 @@ public class EmailTestService {
                 "CLI-001",
                 "TX-TEST-001");
 
-        SMTPService smtpService = new SMTPService(credentials);
+        SMTPService smtpService = new SMTPService();
 
         boolean tieneQr = pagoData.getQrBase64() != null && !pagoData.getQrBase64().isBlank();
         if (tieneQr) {

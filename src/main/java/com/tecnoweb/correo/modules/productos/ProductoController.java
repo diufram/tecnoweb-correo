@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.productos;
 
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 public class ProductoController {
 
@@ -10,19 +10,19 @@ public class ProductoController {
         this.productoService = new ProductoService();
     }
 
-    public void crear(String[][] data, String email, MailCredentials credentials) {
-        productoService.crear(data, email, credentials);
+    public ResponseDTO crear(String[][] data, String email) {
+        return productoService.crear(data, email);
     }
 
-    public void modificar(Long id, String[][] data, String email, MailCredentials credentials) {
-        productoService.modificar(id, data, email, credentials);
+    public ResponseDTO modificar(Long id, String[][] data, String email) {
+        return productoService.modificar(id, data, email);
     }
 
-    public void desactivar(Long id, String email, MailCredentials credentials) {
-        productoService.desactivar(id, email, credentials);
+    public ResponseDTO desactivar(Long id, String email) {
+        return productoService.desactivar(id, email);
     }
 
-    public void listarProductos(String email, MailCredentials credentials) {
-        productoService.listarProductos(email, credentials);
+    public ResponseDTO listarProductos(String email) {
+        return productoService.listarProductos(email);
     }
 }

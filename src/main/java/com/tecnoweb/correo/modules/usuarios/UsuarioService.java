@@ -3,8 +3,6 @@ package com.tecnoweb.correo.modules.usuarios;
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
-import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.util.List;
 
 public class UsuarioService {
@@ -17,8 +15,7 @@ public class UsuarioService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public void crear(String[][] data, String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO crear(String[][] data, String email) {
         try {
             Cliente cliente = new Cliente();
             String nombres = safe(getValue(data, "nombres"));
@@ -31,8 +28,7 @@ public class UsuarioService {
                 nombre = (nombres + " " + apellidos).trim();
             }
             if (nombre.isBlank() || emailCliente.isBlank()) {
-                smtpService.mensaje(email, new ResponseDTO("Crear usuario", null, "Datos invalidos para crear usuario"));
-                return;
+                return new ResponseDTO("Crear usuario", null, "Datos invalidos para crear usuario");
             }
 
             cliente.setName(nombre);
@@ -46,24 +42,21 @@ public class UsuarioService {
 
             Cliente created = usuarioRepository.create(cliente);
             auditoriaService.registrarAccion("CREAR_USUARIO", resumenUsuario(created), created);
-            smtpService.mensaje(email, new ResponseDTO("Crear usuario", usuarioToResponse(created), null));
+            return new ResponseDTO("Crear usuario", usuarioToResponse(created), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Crear usuario", null, "Error al crear usuario: " + e.getMessage()));
+            return new ResponseDTO("Crear usuario", null, "Error al crear usuario: " + e.getMessage());
         }
     }
 
-    public void modificar(Long id, String[][] data, String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO modificar(Long id, String[][] data, String email) {
         if (id == null) {
-            smtpService.mensaje(email, new ResponseDTO("Modificar usuario", null, "ID invalido para modificar usuario"));
-            return;
+            return new ResponseDTO("Modificar usuario", null, "ID invalido para modificar usuario");
         }
 
         try {
             Cliente cliente = usuarioRepository.findById(id);
             if (cliente == null) {
-                smtpService.mensaje(email, new ResponseDTO("Modificar usuario", null, "Usuario no encontrado"));
-                return;
+                return new ResponseDTO("Modificar usuario", null, "Usuario no encontrado");
             }
 
             String nombres = getValue(data, "nombres");
@@ -111,46 +104,41 @@ public class UsuarioService {
 
             Cliente updated = usuarioRepository.modificar(id, cliente);
             auditoriaService.registrarAccion("MODIFICAR_USUARIO", resumenUsuario(updated), updated);
-            smtpService.mensaje(email, new ResponseDTO("Modificar usuario", usuarioToResponse(updated), null));
+            return new ResponseDTO("Modificar usuario", usuarioToResponse(updated), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Modificar usuario", null, "Error al modificar usuario: " + e.getMessage()));
+            return new ResponseDTO("Modificar usuario", null, "Error al modificar usuario: " + e.getMessage());
         }
     }
 
-    public void desactivar(Long id, String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO desactivar(Long id, String email) {
         if (id == null) {
-            smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "ID invalido para desactivar usuario"));
-            return;
+            return new ResponseDTO("Desactivar usuario", null, "ID invalido para desactivar usuario");
         }
 
         try {
             Cliente cliente = usuarioRepository.findById(id);
             if (cliente == null) {
-                smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado"));
-                return;
+                return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
             }
 
             auditoriaService.registrarAccion("DESACTIVAR_USUARIO", resumenUsuario(cliente), cliente);
             boolean deactivated = usuarioRepository.desactivar(id);
             if (!deactivated) {
-                smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado"));
-                return;
+                return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
             }
 
-            smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", usuarioToResponse(cliente), null));
+            return new ResponseDTO("Desactivar usuario", usuarioToResponse(cliente), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Desactivar usuario", null, "Error al desactivar usuario: " + e.getMessage()));
+            return new ResponseDTO("Desactivar usuario", null, "Error al desactivar usuario: " + e.getMessage());
         }
     }
 
-    public void listarUsuarios(String email, MailCredentials credentials) {
-        SMTPService smtpService = new SMTPService(credentials);
+    public ResponseDTO listarUsuarios(String email) {
         try {
             List<Cliente> usuarios = usuarioRepository.listarUsuarios();
-            smtpService.mensaje(email, new ResponseDTO("Lista de usuarios", usuariosToResponse(usuarios), null));
+            return new ResponseDTO("Lista de usuarios", usuariosToResponse(usuarios), null);
         } catch (Exception e) {
-            smtpService.mensaje(email, new ResponseDTO("Lista de usuarios", null, "Error al listar usuarios: " + e.getMessage()));
+            return new ResponseDTO("Lista de usuarios", null, "Error al listar usuarios: " + e.getMessage());
         }
     }
 

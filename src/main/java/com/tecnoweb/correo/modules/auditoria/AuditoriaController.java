@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.auditoria;
 
-import com.tecnoweb.correo.shared.infra.email.MailCredentials;
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 public class AuditoriaController {
 
@@ -10,7 +10,7 @@ public class AuditoriaController {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public void filtrarAuditoria(String[][] data, String email, MailCredentials credentials) {
-        auditoriaService.filtrarAuditoria(data, email, credentials);
+    public ResponseDTO filtrarAuditoria(String[][] data, String email) {
+        return auditoriaService.filtrarAuditoria(data, email);
     }
 }
