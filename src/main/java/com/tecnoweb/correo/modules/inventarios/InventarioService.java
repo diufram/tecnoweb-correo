@@ -1,0 +1,69 @@
+package com.tecnoweb.correo.modules.inventarios;
+
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
+import com.tecnoweb.correo.shared.infra.db.models.Compra;
+import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
+import com.tecnoweb.correo.shared.infra.db.models.Propietario;
+import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
+import java.util.ArrayList;
+import java.util.List;
+
+public class InventarioService {
+
+    private final InventarioRepository inventarioRepository;
+
+    public InventarioService() {
+        this.inventarioRepository = new InventarioRepository();
+    }
+
+    public ResponseDTO getComprasPendientes(String emailPropietario) {
+        try {
+            Propietario propietario = inventarioRepository.findPropietarioByEmail(emailPropietario);
+            if (propietario == null) {
+                return new ResponseDTO("Compras pendientes", null, "El remitente no esta registrado como propietario");
+            }
+
+            List<String> estadosPendientes = List.of("SOLICITUD", "CONTRA_OFERTA");
+            List<Compra> compras = inventarioRepository.buscarPorEstados(estadosPendientes);
+
+            if (compras.isEmpty()) {
+                return new ResponseDTO("Compras pendientes", new String[][]{{"MENSAJE"}, {"No hay compras pendientes"}}, null);
+            }
+
+            return new ResponseDTO("Compras pendientes", comprasToResponse(compras), null);
+        } catch (Exception e) {
+            return new ResponseDTO("Compras pendientes", null, "Error al listar compras pendientes: " + e.getMessage());
+        }
+    }
+
+    private static String[][] comprasToResponse(List<Compra> compras) {
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[]{"ID", "ESTADO", "FECHA", "PROPIETARIO", "PROVEEDOR", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "SUBTOTAL", "TOTAL", "OBSERVACIONES"});
+
+        for (Compra compra : compras) {
+            DetalleCompra detalle = compra.getDetalles().isEmpty() ? null : compra.getDetalles().get(0);
+            Propietario propietario = compra.getPropietarioCompra();
+            Proveedor proveedor = compra.getProveedor();
+
+            rows.add(new String[]{
+                String.valueOf(compra.getId()),
+                safe(compra.getEstado()),
+                String.valueOf(compra.getFechaEmision()),
+                propietario == null ? "" : safe(propietario.getName()),
+                proveedor == null ? "" : safe(proveedor.getEmpresa()),
+                detalle == null || detalle.getProducto() == null ? "" : safe(detalle.getProducto().getNombreComercial()),
+                detalle == null ? "" : String.valueOf(detalle.getCantidad()),
+                detalle == null ? "" : String.valueOf(detalle.getPrecioUnitario()),
+                detalle == null ? "" : String.valueOf(detalle.getSubtotal()),
+                String.valueOf(compra.getMontoTotal()),
+                safe(compra.getObservaciones())
+            });
+        }
+
+        return rows.toArray(new String[0][]);
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value;
+    }
+}

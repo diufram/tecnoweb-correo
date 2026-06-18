@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.shared.core.command;
 
 import com.tecnoweb.correo.modules.compras.CompraController;
+import com.tecnoweb.correo.modules.inventarios.InventarioController;
 import com.tecnoweb.correo.modules.productos.ProductoController;
 import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
@@ -15,6 +16,7 @@ public class AnalizadorLexico {
     private final ProductoController productoController;
     private final ProveedorController proveedorController;
     private final CompraController compraController;
+    private final InventarioController inventarioController;
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
@@ -22,6 +24,7 @@ public class AnalizadorLexico {
         this.productoController = new ProductoController();
         this.proveedorController = new ProveedorController();
         this.compraController = new CompraController();
+        this.inventarioController = new InventarioController();
     }
 
     public CommandDTO sintaxisComando(String texto) {
@@ -91,6 +94,20 @@ public class AnalizadorLexico {
     public ResponseDTO procesarRechazarSolicitudCompra(String subject, String body, String emailProveedor) {
         CommandDTO command = encontrarComando(subject, body, this::isRechazarSolicitudCompra);
         return command == null ? null : compraController.rechazarSolicitud(command.getAttributesValue(), emailProveedor);
+    }
+
+    public ResponseDTO procesarComprasPendientes(String subject, String body, String emailPropietario) {
+        CommandDTO command = encontrarComando(subject, body, this::isComprasPendientes);
+        return command == null ? null : inventarioController.getComprasPendientes(emailPropietario);
+    }
+
+    private boolean isComprasPendientes(CommandDTO command) {
+        return command != null && "LIST".equalsIgnoreCase(command.getCommand()) && isComprasPendientesEntity(command);
+    }
+
+    private boolean isComprasPendientesEntity(CommandDTO command) {
+        String[] parameters = command == null ? null : command.getParameters();
+        return parameters != null && parameters.length > 0 && "compras_pendientes".equalsIgnoreCase(parameters[0]);
     }
 
     private CommandDTO encontrarComando(String subject, String body, Predicate<CommandDTO> matcher) {

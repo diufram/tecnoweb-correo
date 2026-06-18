@@ -69,6 +69,10 @@ public class EmailCommandApplicationService {
             return;
         }
 
+        if (hiloPOPServer.procesarComprasPendientes(credentials, emailMessage)) {
+            return;
+        }
+
         SMTPService smtpService = new SMTPService(credentials);
         String commandText = firstNotBlank(emailMessage.getSubject(), emailMessage.getBody());
         String normalized = normalizeCommand(commandText);
