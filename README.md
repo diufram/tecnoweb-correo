@@ -62,16 +62,50 @@ APP_LOG_COLORS=true
 ./mvnw compile
 ```
 
-### Ejecutar (recomendado)
+### Ejecutar en desarrollo (recomendado)
 
 ```bash
 ./mvnw exec:java
 ```
 
+Este comando usa Maven para compilar y ejecutar el proyecto. No necesitas construir el JAR cada vez que haces cambios.
+
 ### Ejecutar (alternativo explicito)
 
 ```bash
 ./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.Main"
+```
+
+### Resetear base de datos de pruebas
+
+```bash
+./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
+```
+
+Este comando borra el esquema `public` completo y lo vuelve a crear. Es destructivo y solo debe usarse en pruebas.
+
+Despues de resetear, al iniciar el proyecto Hibernate crea/actualiza las tablas porque el proyecto usa `hibernate.hbm2ddl.auto=update`.
+
+### Correr seeders manualmente
+
+```bash
+./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
+```
+
+Este comando ejecuta los seeders y termina el proceso. Los seeders insertan datos solo si la tabla correspondiente esta vacia.
+
+Flujo recomendado para pruebas desde cero:
+
+```bash
+./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
+./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
+./mvnw exec:java
+```
+
+### Enviar correo de prueba
+
+```bash
+./mvnw exec:java -Dexec.args="--test-email tu-correo@ejemplo.com"
 ```
 
 ### Construir JAR
@@ -80,10 +114,20 @@ APP_LOG_COLORS=true
 ./mvnw package
 ```
 
+Si cambias codigo Java y quieres ejecutar usando el JAR, debes volver a construirlo.
+
 ### Ejecutar JAR
 
 ```bash
 java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar
+```
+
+Para usar los comandos de base de datos desde el JAR, indica la clase CLI en el classpath:
+
+```bash
+java -cp target/tecnoweb-correo-1.0-SNAPSHOT.jar com.tecnoweb.correo.shared.infra.db.DatabaseCli seed
+java -cp target/tecnoweb-correo-1.0-SNAPSHOT.jar com.tecnoweb.correo.shared.infra.db.DatabaseCli reset --confirm
+java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar --test-email tu-correo@ejemplo.com
 ```
 
 ## Comandos por email

@@ -3,7 +3,6 @@ package com.tecnoweb.correo.shared.infra.db.seeders;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
 import jakarta.persistence.EntityManager;
-import java.util.function.Consumer;
 
 public class ClienteSeeder {
 
@@ -30,7 +29,7 @@ public class ClienteSeeder {
     private static void seed(EntityManager em) {
         em.getTransaction().begin();
 
-       Cliente c1 = new Cliente();
+        Cliente c1 = new Cliente();
         c1.setName("Juan Perez");
         c1.setEmail("juan.perez@email.com");
         c1.setCiNit("123456789");

@@ -5,7 +5,6 @@
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
-import com.tecnoweb.correo.shared.infra.db.seeders.DataSeeder;
 import com.tecnoweb.correo.shared.infra.email.ConnectionMonitor;
 import com.tecnoweb.correo.shared.infra.email.EmailTestService;
 import com.tecnoweb.correo.shared.infra.email.MailCredentials;
@@ -38,12 +37,14 @@ public class Main {
         HibernateUtil.getEntityManager().close();
         AppLogger.success("DATABASE", "Conexion verificada");
 
-        DataSeeder.seedIfEmpty();
-
-        // Enviar correo de prueba si se pasa argumento
-        if (args.length > 0 && !args[0].isBlank()) {
+        if (hasArg(args, "--test-email")) {
+            String email = valueAfter(args, "--test-email");
+            if (email == null || email.isBlank()) {
+                AppLogger.error("EMAIL", "Uso: --test-email correo@ejemplo.com");
+                return;
+            }
             EmailTestService emailTestService = new EmailTestService();
-            emailTestService.enviarPrueba(args[0]);
+            emailTestService.enviarPrueba(email);
             return;
         }
 
@@ -75,6 +76,24 @@ public class Main {
         AppLogger.boxLine("SMTP", "Hilo activo (cada 5s)");
         AppLogger.boxLine("MONITOR", "Hilo activo (cada 60s)");
         AppLogger.boxEnd("SUCCESS", "Todos los servicios iniciados");
+    }
+
+    private static boolean hasArg(String[] args, String expected) {
+        for (String arg : args) {
+            if (expected.equals(arg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String valueAfter(String[] args, String expected) {
+        for (int i = 0; i < args.length - 1; i++) {
+            if (expected.equals(args[i])) {
+                return args[i + 1];
+            }
+        }
+        return null;
     }
 
     public static void shutdown() {

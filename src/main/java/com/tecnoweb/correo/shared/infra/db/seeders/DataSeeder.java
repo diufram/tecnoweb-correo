@@ -25,6 +25,20 @@ public class DataSeeder {
             }
 
             try {
+                PropietarioSeeder.seedIfEmpty();
+                AppLogger.boxLine("Propietario", "Completado");
+            } catch (Exception e) {
+                AppLogger.boxLine("Propietario", "Error: " + e.getMessage());
+            }
+
+            try {
+                ProveedorSeeder.seedIfEmpty();
+                AppLogger.boxLine("Proveedores", "Completado");
+            } catch (Exception e) {
+                AppLogger.boxLine("Proveedores", "Error: " + e.getMessage());
+            }
+
+            try {
                 ProductoSeeder.seedIfEmpty();
                 AppLogger.boxLine("Productos", "Completado");
             } catch (Exception e) {
