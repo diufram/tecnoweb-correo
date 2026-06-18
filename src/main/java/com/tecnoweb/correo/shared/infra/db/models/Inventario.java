@@ -19,7 +19,7 @@ public class Inventario extends BaseEntity {
     private Double costoUnitarioLote;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "producto_id", nullable = false)
+    @JoinColumn(name = "id_producto", nullable = false)
     private Producto producto;
 
     @ManyToOne(fetch = FetchType.LAZY)

@@ -19,7 +19,7 @@ public class PlanPago extends BaseEntity {
     private String tipoPago;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "venta_id", nullable = false, unique = true)
+    @JoinColumn(name = "id_venta", nullable = false, unique = true)
     private Venta venta;
 
     @OneToMany(mappedBy = "planPago", cascade = CascadeType.ALL, orphanRemoval = true)

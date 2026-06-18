@@ -20,11 +20,11 @@ public class VentaDetalle extends BaseEntity {
     private Double subtotal;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "venta_id", nullable = false)
+    @JoinColumn(name = "id_venta", nullable = false)
     private Venta venta;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "inventario_id", nullable = false)
+    @JoinColumn(name = "id_inventario", nullable = false)
     private Inventario inventario;
     public VentaDetalle() {
     }

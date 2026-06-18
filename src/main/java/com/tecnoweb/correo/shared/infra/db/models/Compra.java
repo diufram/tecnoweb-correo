@@ -13,7 +13,7 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLRestriction("deleted_at IS NULL")
 public class Compra extends BaseEntity {
 
-    @Column(nullable = false)
+    @Column(name= "estado",nullable = false)
     private String estado;
 
     @Column(name = "fecha_emision", nullable = false)
@@ -22,15 +22,15 @@ public class Compra extends BaseEntity {
     @Column(name = "monto_total", nullable = false)
     private Double montoTotal;
 
-    @Column(nullable = false)
+    @Column(name= "observaciones", nullable = false)
     private String observaciones;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "propietario_id", nullable = false)
+    @JoinColumn(name = "id_propietario", nullable = false)
     private Propietario propietarioCompra;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "proveedor_id", nullable = false)
+    @JoinColumn(name = "id_proveedor", nullable = false)
     private Proveedor proveedor;
 
     @OneToMany(mappedBy = "compra", cascade = CascadeType.ALL, orphanRemoval = true)
