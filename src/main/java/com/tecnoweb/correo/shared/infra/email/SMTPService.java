@@ -106,7 +106,24 @@ public class SMTPService {
                                 + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];</code></li>")
                 + helpSection("Venta",
                         "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</code></li>");
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</code></li>")
+                + helpSection("Reporte",
+                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=general];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=ventas];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=compras];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=inventario];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=usuarios];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=productos];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=mas_vendidos];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=stock_minimo];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=stock_minimo,umbral=5];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=por_vencer];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=por_vencer,dias=60];</code></li>"
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=valor_inventario];</code></li>")
+                + helpSection("Generales",
+                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>HELP[];</code></li>");
+
         return wrap("SanaMed - Ayuda de Comandos", "Formatos validos para enviar comandos por correo", body);
     }
 

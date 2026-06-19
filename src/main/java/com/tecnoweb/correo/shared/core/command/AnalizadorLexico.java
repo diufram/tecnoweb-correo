@@ -5,6 +5,7 @@ import com.tecnoweb.correo.modules.compras.CompraController;
 import com.tecnoweb.correo.modules.inventarios.InventarioController;
 import com.tecnoweb.correo.modules.productos.ProductoController;
 import com.tecnoweb.correo.modules.proveedores.ProveedorController;
+import com.tecnoweb.correo.modules.reportes.ReporteController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
 import com.tecnoweb.correo.modules.ventas.VentaController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
@@ -25,6 +26,7 @@ public class AnalizadorLexico {
     private final InventarioController inventarioController;
     private final AuditoriaController auditoriaController;
     private final VentaController ventaController;
+    private final ReporteController reporteController;
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
@@ -36,6 +38,7 @@ public class AnalizadorLexico {
         this.inventarioController = new InventarioController();
         this.auditoriaController = new AuditoriaController();
         this.ventaController = new VentaController();
+        this.reporteController = new ReporteController();
     }
 
     public boolean procesar(String emailTexto) {
@@ -110,6 +113,10 @@ public class AnalizadorLexico {
         //VENTA
         else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
             response = ventaController.pedidoCompra(command.getAttributesValue());
+        }
+        //REPORTE
+        else if ("LIST".equalsIgnoreCase(accion) && "reporte".equalsIgnoreCase(entity)) {
+            response = reporteController.reporte(command.getAttributesValue());
         }
 
         if (response == null) {

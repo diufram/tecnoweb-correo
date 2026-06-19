@@ -220,6 +220,19 @@ Ejemplos:
 - `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
 - `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];`
 - `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];`
+- `LIST[reporte];`
+- `LIST[reporte:tipo=general];`
+- `LIST[reporte:tipo=ventas];`
+- `LIST[reporte:tipo=compras];`
+- `LIST[reporte:tipo=inventario];`
+- `LIST[reporte:tipo=usuarios];`
+- `LIST[reporte:tipo=productos];`
+- `LIST[reporte:tipo=mas_vendidos];`
+- `LIST[reporte:tipo=stock_minimo];`
+- `LIST[reporte:tipo=stock_minimo,umbral=5];`
+- `LIST[reporte:tipo=por_vencer];`
+- `LIST[reporte:tipo=por_vencer,dias=60];`
+- `LIST[reporte:tipo=valor_inventario];`
 
 ## Tablas
 
