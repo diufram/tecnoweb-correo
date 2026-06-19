@@ -59,6 +59,13 @@ public class DataSeeder {
                 AppLogger.boxLine("Inventarios", "Error: " + e.getMessage());
             }
 
+            try {
+                CompraSeeder.seedIfEmpty();
+                AppLogger.boxLine("Compras", "Completado");
+            } catch (Exception e) {
+                AppLogger.boxLine("Compras", "Error: " + e.getMessage());
+            }
+
             seeded = true;
             AppLogger.boxEnd("SUCCESS", "Seeders completados");
         }

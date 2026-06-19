@@ -60,6 +60,18 @@ public class LoteSeeder {
         l5.setFechaVencimiento(LocalDate.now().plusYears(3));
         em.persist(l5);
 
+        Lote l6 = new Lote();
+        l6.setCodigoLote("LOTE-006");
+        l6.setFechaIngreso(LocalDate.now());
+        l6.setFechaVencimiento(LocalDate.now().plusDays(20));
+        em.persist(l6);
+
+        Lote l7 = new Lote();
+        l7.setCodigoLote("LOTE-007");
+        l7.setFechaIngreso(LocalDate.now());
+        l7.setFechaVencimiento(LocalDate.now().plusDays(45));
+        em.persist(l7);
+
         em.getTransaction().commit();
     }
 }

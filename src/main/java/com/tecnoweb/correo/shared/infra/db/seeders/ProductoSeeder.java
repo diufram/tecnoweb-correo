@@ -54,6 +54,16 @@ public class ProductoSeeder {
         p5.setStockActual(600);
         em.persist(p5);
 
+        Producto p6 = new Producto();
+        p6.setNombreComercial("Suero Oral 500ml");
+        p6.setStockActual(4);
+        em.persist(p6);
+
+        Producto p7 = new Producto();
+        p7.setNombreComercial("Omeprazol 20mg");
+        p7.setStockActual(8);
+        em.persist(p7);
+
         em.getTransaction().commit();
     }
 }

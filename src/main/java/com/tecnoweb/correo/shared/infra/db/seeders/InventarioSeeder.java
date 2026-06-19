@@ -76,6 +76,24 @@ public class InventarioSeeder {
         i5.setCostoUnitarioLote(9.99);
         em.persist(i5);
 
+        if (productos.size() > 5 && lotes.size() > 5) {
+            Inventario i6 = new Inventario();
+            i6.setProducto(productos.get(5));
+            i6.setLote(lotes.get(5));
+            i6.setCantidadDisponible(4);
+            i6.setCostoUnitarioLote(3.25);
+            em.persist(i6);
+        }
+
+        if (productos.size() > 6 && lotes.size() > 6) {
+            Inventario i7 = new Inventario();
+            i7.setProducto(productos.get(6));
+            i7.setLote(lotes.get(6));
+            i7.setCantidadDisponible(8);
+            i7.setCostoUnitarioLote(4.80);
+            em.persist(i7);
+        }
+
         em.getTransaction().commit();
     }
 }
