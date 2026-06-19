@@ -64,8 +64,10 @@ public class SMTPService {
                 + "<td align='center' valign='top' width='100%' style='padding:24px 18px;'>"
                 + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='width:100%;max-width:1200px;margin:0 auto;background:#ffffff;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,0.08);overflow:hidden;border:1px solid #e5e7eb;'>"
                 + "<tr><td style='background:#0f766e;color:#ffffff;padding:22px 28px;'>"
-                + "<h1 style='margin:0;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:600;line-height:1.2;'>" + escape(title) + "</h1>"
-                + "<p style='margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.4;opacity:0.9;'>" + escape(subtitle) + "</p>"
+                + "<h1 style='margin:0;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:600;line-height:1.2;'>"
+                + escape(title) + "</h1>"
+                + "<p style='margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.4;opacity:0.9;'>"
+                + escape(subtitle) + "</p>"
                 + "</td></tr>"
                 + "<tr><td style='padding:24px 28px;font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:14px;line-height:1.55;'>"
                 + body
@@ -88,23 +90,32 @@ public class SMTPService {
                         commandItem("HELP[];", "Muestra esta ayuda."))
                 + helpSection("Usuario",
                         commandItem("LIST[usuario];", "Lista clientes y proveedores. No muestra propietarios.")
-                                + commandItem("INSERT[usuario:nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,linea_credito=1000,saldo_actual=0];",
-                                        "Crea cliente. Obligatorios: nombre o nombres/apellidos, email. Opcionales: ci_nit, nit, nit_facturacion, direccion, telefono, linea_credito, saldo_actual.")
-                                + commandItem("UPDATE[usuario:id=1,nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,linea_credito=1000,saldo_actual=0];",
-                                        "Actualiza cliente. Obligatorio: id. Actualizables: nombre o nombres/apellidos, email, ci_nit/nit/nit_facturacion, direccion, telefono, linea_credito, saldo_actual.")
-                                + commandItem("DELETE[usuario:id=1];", "Desactiva cliente. Obligatorio: id."))
+                                + commandItem(
+                                        "INSERT[usuario:tipo=cliente,nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,nit_facturacion=123,linea_credito=1000,saldo_actual=0];",
+                                        "Crea cliente. Obligatorios: tipo=cliente, nombre, email, ci_nit, direccion, telefono, nit_facturacion. Opcionales: linea_credito, saldo_actual.")
+                                + commandItem(
+                                        "INSERT[usuario:tipo=proveedor,nombre=Proveedor Uno,email=proveedor@test.com,ci_nit=987,direccion=Av Industrial,telefono=71111111,empresa=FarmaBol SRL];",
+                                        "Crea proveedor. Obligatorios: tipo=proveedor, nombre, email, ci_nit, direccion, telefono, empresa.")
+                                + commandItem(
+                                        "UPDATE[usuario:id=1,nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,nit_facturacion=123,linea_credito=1000,saldo_actual=0];",
+                                        "Actualiza cliente o proveedor segun el id. Obligatorio: id. Campos comunes: nombre, email, ci_nit, direccion, telefono. Cliente: nit_facturacion, linea_credito, saldo_actual. Proveedor: empresa.")
+                                + commandItem("DELETE[usuario:id=1];", "Desactiva cliente o proveedor. Obligatorio: id. No permite desactivar propietarios."))
                 + helpSection("Producto",
                         commandItem("LIST[producto];", "Lista productos.")
                                 + commandItem("INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];",
                                         "Obligatorio: nombre_comercial. Opcional: stock_actual.")
-                                + commandItem("UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];",
+                                + commandItem(
+                                        "UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];",
                                         "Obligatorio: id. Actualizables: nombre_comercial, stock_actual."))
                 + helpSection("Proveedor",
-                        commandItem("LIST[proveedor];", "Lista proveedores. No hay INSERT, UPDATE ni DELETE de proveedor implementados en este modulo."))
+                        commandItem("LIST[proveedor];",
+                                "Lista proveedores. Para crear, actualizar o desactivar proveedores usa INSERT/UPDATE/DELETE[usuario] con tipo=proveedor."))
                 + helpSection("Compra",
-                        commandItem("INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];",
+                        commandItem(
+                                "INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];",
                                 "Obligatorios: proveedor_id, producto_id, cantidad, precio_unitario. Opcional: observaciones.")
-                                + commandItem("UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta,proveedor_id=1];",
+                                + commandItem(
+                                        "UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta,proveedor_id=1];",
                                         "Contra oferta. Obligatorios: id, estado=CONTRA_OFERTA. Actualizables: cantidad, precio_unitario, observaciones. Opcional: proveedor_id.")
                                 + commandItem("UPDATE[compra:id=1,estado=APROBADO,proveedor_id=1];",
                                         "Aprueba solicitud. Obligatorios: id, estado=APROBADO. Opcional: proveedor_id.")
@@ -113,7 +124,8 @@ public class SMTPService {
                                 + commandItem("LIST[compra_pendiente];", "Lista compras pendientes de inventario."))
                 + helpSection("Auditoria",
                         commandItem("LIST[auditoria];", "Lista auditoria sin filtros.")
-                                + commandItem("LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];",
+                                + commandItem(
+                                        "LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];",
                                         "Filtros opcionales: accion, desde, hasta, email_usuario. Fechas: yyyy-MM-dd o yyyy-MM-ddTHH:mm:ss."))
                 + helpSection("Venta",
                         commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];",
@@ -122,14 +134,16 @@ public class SMTPService {
                                         "Para CREDITO tambien es obligatorio: cuotas."))
                 + helpSection("Reporte",
                         commandItem("LIST[reporte];", "Genera reporte general si no se envia tipo.")
-                                + commandItem("LIST[reporte:tipo=general];", "Tipos disponibles: general, ventas, compras, inventario, usuarios, productos, mas_vendidos, stock_minimo, por_vencer, valor_inventario.")
+                                + commandItem("LIST[reporte:tipo=general];",
+                                        "Tipos disponibles: general, ventas, compras, inventario, usuarios, productos, mas_vendidos, stock_minimo, por_vencer, valor_inventario.")
                                 + commandItem("LIST[reporte:tipo=ventas,desde=2026-01-01,hasta=2026-12-31];",
                                         "Filtros opcionales para ventas: desde, hasta.")
                                 + commandItem("LIST[reporte:tipo=stock_minimo,umbral=5];",
                                         "Filtro opcional para stock_minimo: umbral. Valor por defecto: 10.")
                                 + commandItem("LIST[reporte:tipo=por_vencer,dias=60];",
                                         "Filtro opcional para por_vencer: dias. Valor por defecto: 30.")
-                                + commandItem("LIST[reporte:tipo=valor_inventario];", "Reporte de valor total de inventario."));
+                                + commandItem("LIST[reporte:tipo=valor_inventario];",
+                                        "Reporte de valor total de inventario."));
 
         return wrap("SanaMed - Ayuda de Comandos", "Formatos validos para enviar comandos por correo", body);
     }
@@ -183,7 +197,8 @@ public class SMTPService {
                 String[] row = data[i];
                 body.append("<tr>");
                 for (int j = 0; j < headers.length && j < row.length; j++) {
-                    body.append("<td style='padding:10px 12px;border:1px solid #e2e8f0;color:#1f2937;white-space:nowrap;'>")
+                    body.append(
+                            "<td style='padding:10px 12px;border:1px solid #e2e8f0;color:#1f2937;white-space:nowrap;'>")
                             .append(escape(row[j])).append("</td>");
                 }
                 body.append("</tr>");

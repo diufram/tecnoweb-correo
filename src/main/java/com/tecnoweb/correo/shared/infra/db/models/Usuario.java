@@ -16,7 +16,7 @@ public abstract class Usuario extends BaseEntity {
     @Column(name = "ci_nit", nullable = false, unique = true)
     private String ciNit;
 
-    @Column(name= "nombre", nullable = false)
+    @Column(name = "nombre", nullable = false)
     private String name;
 
     @Column(nullable = false)
@@ -30,9 +30,9 @@ public abstract class Usuario extends BaseEntity {
 
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Auditoria> auditorias = new ArrayList<>();
+
     public Usuario() {
     }
-
 
     public String getCiNit() {
         return ciNit;

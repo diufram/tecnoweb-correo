@@ -1,7 +1,7 @@
 package com.tecnoweb.correo.modules.usuarios;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
-import com.tecnoweb.correo.shared.infra.db.models.Cliente;
+import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -54,13 +54,13 @@ public class UsuarioRepository {
         }
     }
 
-    public Cliente create(Cliente cliente) {
+    public Usuario create(Usuario usuario) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
             em.getTransaction().begin();
-            em.persist(cliente);
+            em.persist(usuario);
             em.getTransaction().commit();
-            return cliente;
+            return usuario;
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
@@ -71,16 +71,7 @@ public class UsuarioRepository {
         }
     }
 
-    public Cliente findById(Long id) {
-        EntityManager em = HibernateUtil.getEntityManager();
-        try {
-            return em.find(Cliente.class, id);
-        } finally {
-            em.close();
-        }
-    }
-
-    public Usuario findByIdAsUsuario(Long id) {
+    public Usuario findById(Long id) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
             return em.find(Usuario.class, id);
@@ -89,11 +80,11 @@ public class UsuarioRepository {
         }
     }
 
-    public Cliente modificar(Long id, Cliente cliente) {
+    public Usuario modificar(Usuario usuario) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
             em.getTransaction().begin();
-            Cliente updated = em.merge(cliente);
+            Usuario updated = em.merge(usuario);
             em.getTransaction().commit();
             return updated;
         } catch (Exception e) {
@@ -110,13 +101,13 @@ public class UsuarioRepository {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
             em.getTransaction().begin();
-            Cliente cliente = em.find(Cliente.class, id);
-            if (cliente == null) {
+            Usuario usuario = em.find(Usuario.class, id);
+            if (usuario == null || usuario instanceof Propietario) {
                 em.getTransaction().rollback();
                 return false;
             }
-            cliente.setDeletedAt(LocalDateTime.now());
-            em.merge(cliente);
+            usuario.setDeletedAt(LocalDateTime.now());
+            em.merge(usuario);
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {

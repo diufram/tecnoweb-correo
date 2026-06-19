@@ -24,9 +24,9 @@ public class Cliente extends Usuario {
 
     @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Venta> ventas = new ArrayList<>();
+
     public Cliente() {
     }
-
 
     public Double getLineaCredito() {
         return lineaCredito;
