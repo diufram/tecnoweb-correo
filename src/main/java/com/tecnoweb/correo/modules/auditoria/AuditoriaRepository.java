@@ -58,6 +58,19 @@ public class AuditoriaRepository {
         }
     }
 
+    public Propietario findPropietario() {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Propietario> propietarios = em.createQuery(
+                    "SELECT p FROM Propietario p ORDER BY p.id ASC",
+                    Propietario.class
+            ).setMaxResults(1).getResultList();
+            return propietarios.isEmpty() ? null : propietarios.get(0);
+        } finally {
+            em.close();
+        }
+    }
+
     public List<Auditoria> filtrarAuditoria(String accion, LocalDateTime desde, LocalDateTime hasta, String emailUsuario) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {

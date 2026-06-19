@@ -2,6 +2,7 @@ package com.tecnoweb.correo.modules.auditoria;
 
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Auditoria;
+import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,15 +38,11 @@ public class AuditoriaService {
         registrarAccion(accion, datosNuevos, auditoriaRepository.findUsuarioByEmail(emailUsuario));
     }
 
-    public ResponseDTO filtrarAuditoria(String[][] data, String email) {
+    public ResponseDTO filtrarAuditoria(String[][] data) {
         try {
-            Usuario usuario = auditoriaRepository.findUsuarioByEmail(email);
-            if (usuario == null) {
-                return new ResponseDTO("Historial de auditoria", null, "El remitente no esta registrado");
-            }
-
-            if (!esPropietario(email)) {
-                return new ResponseDTO("Historial de auditoria", null, "Solo los propietarios pueden consultar auditoria");
+            Propietario propietario = auditoriaRepository.findPropietario();
+            if (propietario == null) {
+                return new ResponseDTO("Historial de auditoria", null, "No hay propietario configurado en el sistema");
             }
 
             String accion = getValue(data, "accion");
@@ -62,10 +59,6 @@ public class AuditoriaService {
         } catch (Exception e) {
             return new ResponseDTO("Historial de auditoria", null, "Error al consultar auditoria: " + e.getMessage());
         }
-    }
-
-    private boolean esPropietario(String email) {
-        return auditoriaRepository.findPropietarioByEmail(email) != null;
     }
 
     private static LocalDateTime parseDateTime(String value) {

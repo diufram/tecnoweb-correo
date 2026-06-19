@@ -105,7 +105,7 @@ public class AnalizadorLexico {
         }
         //AUDITORIA
         else if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
-            response = auditoriaController.filtrarAuditoria(command.getAttributesValue(), from);
+            response = auditoriaController.filtrarAuditoria(command.getAttributesValue());
         }
         //VENTA
         else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {

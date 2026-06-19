@@ -10,7 +10,7 @@ public class AuditoriaController {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public ResponseDTO filtrarAuditoria(String[][] data, String email) {
-        return auditoriaService.filtrarAuditoria(data, email);
+    public ResponseDTO filtrarAuditoria(String[][] data) {
+        return auditoriaService.filtrarAuditoria(data);
     }
 }
