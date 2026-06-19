@@ -44,44 +44,44 @@ public class InventarioSeeder {
         Inventario i1 = new Inventario();
         i1.setProducto(productos.get(0));
         i1.setLote(lotes.get(0));
-        i1.setCantidadDisponible(500);
-        i1.setCostoUnitarioLote(5.50);
+        i1.setCantidadDisponible(100);
+        i1.setCostoUnitarioLote(0.10);
         em.persist(i1);
 
         Inventario i2 = new Inventario();
         i2.setProducto(productos.get(1));
         i2.setLote(lotes.get(1));
-        i2.setCantidadDisponible(300);
-        i2.setCostoUnitarioLote(8.25);
+        i2.setCantidadDisponible(100);
+        i2.setCostoUnitarioLote(0.10);
         em.persist(i2);
 
         Inventario i3 = new Inventario();
         i3.setProducto(productos.get(2));
         i3.setLote(lotes.get(2));
-        i3.setCantidadDisponible(200);
-        i3.setCostoUnitarioLote(12.00);
+        i3.setCantidadDisponible(100);
+        i3.setCostoUnitarioLote(0.10);
         em.persist(i3);
 
         Inventario i4 = new Inventario();
         i4.setProducto(productos.get(3));
         i4.setLote(lotes.get(3));
-        i4.setCantidadDisponible(400);
-        i4.setCostoUnitarioLote(6.75);
+        i4.setCantidadDisponible(100);
+        i4.setCostoUnitarioLote(0.10);
         em.persist(i4);
 
         Inventario i5 = new Inventario();
         i5.setProducto(productos.get(4));
         i5.setLote(lotes.get(4));
-        i5.setCantidadDisponible(150);
-        i5.setCostoUnitarioLote(9.99);
+        i5.setCantidadDisponible(100);
+        i5.setCostoUnitarioLote(0.10);
         em.persist(i5);
 
         if (productos.size() > 5 && lotes.size() > 5) {
             Inventario i6 = new Inventario();
             i6.setProducto(productos.get(5));
             i6.setLote(lotes.get(5));
-            i6.setCantidadDisponible(4);
-            i6.setCostoUnitarioLote(3.25);
+            i6.setCantidadDisponible(100);
+            i6.setCostoUnitarioLote(0.10);
             em.persist(i6);
         }
 
@@ -89,8 +89,8 @@ public class InventarioSeeder {
             Inventario i7 = new Inventario();
             i7.setProducto(productos.get(6));
             i7.setLote(lotes.get(6));
-            i7.setCantidadDisponible(8);
-            i7.setCostoUnitarioLote(4.80);
+            i7.setCantidadDisponible(100);
+            i7.setCostoUnitarioLote(0.10);
             em.persist(i7);
         }
 
