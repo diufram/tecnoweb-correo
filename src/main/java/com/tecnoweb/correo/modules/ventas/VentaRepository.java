@@ -9,6 +9,7 @@ import com.tecnoweb.correo.shared.infra.db.models.Venta;
 import com.tecnoweb.correo.shared.infra.db.models.VentaDetalle;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import org.hibernate.Hibernate;
 
 public class VentaRepository {
 
@@ -61,6 +62,31 @@ public class VentaRepository {
                     Cliente.class
             ).setMaxResults(1).getResultList();
             return clientes.isEmpty() ? null : clientes.get(0);
+        } finally {
+            em.close();
+        }
+    }
+
+    public List<Venta> listarVentas() {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Venta> ventas = em.createQuery(
+                    "SELECT v FROM Venta v "
+                            + "JOIN FETCH v.cliente c "
+                            + "JOIN FETCH v.propietarioVenta p "
+                            + "ORDER BY v.id DESC",
+                    Venta.class
+            ).getResultList();
+
+            for (Venta venta : ventas) {
+                Hibernate.initialize(venta.getDetalles());
+                Hibernate.initialize(venta.getPlanPago());
+                if (venta.getPlanPago() != null) {
+                    Hibernate.initialize(venta.getPlanPago().getCuotas());
+                }
+            }
+
+            return ventas;
         } finally {
             em.close();
         }

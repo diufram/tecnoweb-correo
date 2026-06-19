@@ -114,7 +114,9 @@ public class AnalizadorLexico {
             response = auditoriaController.filtrarAuditoria(command.getAttributesValue());
         }
         // VENTA
-        else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
+        else if ("LIST".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
+            response = ventaController.listarVentas();
+        } else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
             response = ventaController.pedidoCompra(command.getAttributesValue());
         }
         // PAGO

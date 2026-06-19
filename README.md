@@ -264,6 +264,7 @@ Ejemplos:
 - `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
 - `INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CONTADO];`
 - `INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CREDITO,cuotas=3];`
+- `LIST[venta];`
 - `INSERT[pago:venta_id=1];`
 - `LIST[reporte];`
 - `LIST[reporte:tipo=general];`

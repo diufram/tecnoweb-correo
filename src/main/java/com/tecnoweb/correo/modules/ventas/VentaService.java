@@ -33,6 +33,19 @@ public class VentaService {
         this.auditoriaService = new AuditoriaService();
     }
 
+    public ResponseDTO listarVentas() {
+        try {
+            List<Venta> ventas = ventaRepository.listarVentas();
+            if (ventas.isEmpty()) {
+                return new ResponseDTO("Lista de ventas", new String[][]{{"MENSAJE"}, {"No se encontraron ventas registradas"}}, null);
+            }
+            return new ResponseDTO("Lista de ventas", ventasToResponse(ventas), null);
+        } catch (Exception e) {
+            AppLogger.error("VENTA", "Error al listar ventas: " + e.getMessage());
+            return new ResponseDTO("Lista de ventas", null, "Error al listar ventas: " + e.getMessage());
+        }
+    }
+
     public ResponseDTO pedidoCompra(String[][] data) {
         try {
             Long clienteId = parseLong(getValue(data, "cliente_id"));
@@ -212,6 +225,28 @@ public class VentaService {
             plan.getCuotas().add(cuota);
         }
         return plan;
+    }
+
+    private static String[][] ventasToResponse(List<Venta> ventas) {
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[]{"ID", "FECHA", "CLIENTE", "CI_NIT", "TOTAL", "ESTADO", "TIPO_PAGO", "CUOTAS"});
+        for (Venta venta : ventas) {
+            Cliente cliente = venta.getCliente();
+            PlanPago plan = venta.getPlanPago();
+            String tipoPago = plan != null ? safe(plan.getTipoPago()) : "CONTADO";
+            int cantidadCuotas = plan != null ? plan.getCuotas().size() : 1;
+            rows.add(new String[]{
+                    String.valueOf(venta.getId()),
+                    String.valueOf(venta.getFecha()),
+                    cliente == null ? "" : safe(cliente.getName()),
+                    cliente == null ? "" : safe(cliente.getCiNit()),
+                    formatMoney(venta.getTotal()),
+                    safe(venta.getEstadoVenta()),
+                    tipoPago,
+                    String.valueOf(cantidadCuotas)
+            });
+        }
+        return rows.toArray(new String[0][]);
     }
 
     private static String[][] ventaToResponse(Venta venta, Cliente cliente, List<VentaItem> items, PagoFacilService.PagoData pagoData, String tipoPago, Integer cantidadCuotas, Double montoQr) {

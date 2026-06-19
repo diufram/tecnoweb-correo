@@ -128,7 +128,8 @@ public class SMTPService {
                                         "LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];",
                                         "Filtros opcionales: accion, desde, hasta, email_usuario. Fechas: yyyy-MM-dd o yyyy-MM-ddTHH:mm:ss."))
                 + helpSection("Venta",
-                        commandItem("INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CONTADO];",
+                        commandItem("LIST[venta];", "Lista todas las ventas registradas.")
+                                + commandItem("INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CONTADO];",
                                 "Obligatorios: cliente_id, producto, cantidad, tipo_pago. producto y cantidad son arrays y deben tener el mismo tamano. Genera un QR por el total y una unica cuota.")
                                 + commandItem("INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CREDITO,cuotas=3];",
                                         "Para CREDITO tambien es obligatorio: cuotas. Genera plan de pago con N cuotas y QR solo para la primera cuota."))
