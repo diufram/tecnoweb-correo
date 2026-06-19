@@ -25,7 +25,7 @@ public class Auditoria extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_usuario", nullable = false)
-    private User user;
+    private Usuario usuario;
     public Auditoria() {
     }
 
@@ -62,11 +62,11 @@ public class Auditoria extends BaseEntity {
         this.fechaHora = fechaHora;
     }
 
-    public User getUser() {
-        return user;
+    public Usuario getUsuario() {
+        return usuario;
     }
 
-    public void setUser(User user) {
-        this.user = user;
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
     }
 }

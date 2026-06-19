@@ -11,7 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLDelete(sql = "UPDATE cliente SET deleted_at = CURRENT_TIMESTAMP WHERE user_id = ?")
 @SQLRestriction("deleted_at IS NULL")
 @PrimaryKeyJoinColumn(name = "id_usuario")
-public class Cliente extends User {
+public class Cliente extends Usuario {
 
     @Column(name = "linea_credito", nullable = false)
     private Double lineaCredito;

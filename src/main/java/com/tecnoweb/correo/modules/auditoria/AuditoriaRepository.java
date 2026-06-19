@@ -3,11 +3,10 @@ package com.tecnoweb.correo.modules.auditoria;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Auditoria;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
-import com.tecnoweb.correo.shared.infra.db.models.User;
+import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,14 +29,14 @@ public class AuditoriaRepository {
         }
     }
 
-    public User findUserByEmail(String email) {
+    public Usuario findUsuarioByEmail(String email) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
-            List<User> users = em.createQuery(
-                    "SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email)",
-                    User.class
+            List<Usuario> usuarios = em.createQuery(
+                    "SELECT u FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)",
+                    Usuario.class
             ).setParameter("email", email).setMaxResults(1).getResultList();
-            return users.isEmpty() ? null : users.get(0);
+            return usuarios.isEmpty() ? null : usuarios.get(0);
         } finally {
             em.close();
         }
@@ -63,7 +62,7 @@ public class AuditoriaRepository {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
             StringBuilder jpql = new StringBuilder(
-                    "SELECT DISTINCT a FROM Auditoria a JOIN FETCH a.user u WHERE 1=1"
+                    "SELECT DISTINCT a FROM Auditoria a JOIN FETCH a.usuario u WHERE 1=1"
             );
             Map<String, Object> params = new HashMap<>();
 

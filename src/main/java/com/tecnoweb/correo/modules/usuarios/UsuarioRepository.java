@@ -25,7 +25,7 @@ public class UsuarioRepository {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
             Long count = em.createQuery(
-                    "SELECT COUNT(u) FROM User u WHERE LOWER(u.email) = LOWER(:email)",
+                    "SELECT COUNT(u) FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)",
                     Long.class
             ).setParameter("email", email).getSingleResult();
             return count > 0;

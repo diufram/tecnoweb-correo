@@ -2,7 +2,7 @@ package com.tecnoweb.correo.modules.auditoria;
 
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Auditoria;
-import com.tecnoweb.correo.shared.infra.db.models.User;
+import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -17,7 +17,7 @@ public class AuditoriaService {
         this.auditoriaRepository = new AuditoriaRepository();
     }
 
-    public void registrarAccion(String accion, String datosNuevos, User usuario) {
+    public void registrarAccion(String accion, String datosNuevos, Usuario usuario) {
         if (usuario == null) {
             return;
         }
@@ -26,7 +26,7 @@ public class AuditoriaService {
         auditoria.setAccion(accion);
         auditoria.setDatosNuevos(datosNuevos);
         auditoria.setFechaHora(LocalDateTime.now());
-        auditoria.setUser(usuario);
+        auditoria.setUsuario(usuario);
         auditoriaRepository.registrarAccion(auditoria);
     }
 
@@ -34,12 +34,12 @@ public class AuditoriaService {
         if (emailUsuario == null || emailUsuario.isBlank()) {
             return;
         }
-        registrarAccion(accion, datosNuevos, auditoriaRepository.findUserByEmail(emailUsuario));
+        registrarAccion(accion, datosNuevos, auditoriaRepository.findUsuarioByEmail(emailUsuario));
     }
 
     public ResponseDTO filtrarAuditoria(String[][] data, String email) {
         try {
-            User usuario = auditoriaRepository.findUserByEmail(email);
+            Usuario usuario = auditoriaRepository.findUsuarioByEmail(email);
             if (usuario == null) {
                 return new ResponseDTO("Historial de auditoria", null, "El remitente no esta registrado");
             }
@@ -88,7 +88,7 @@ public class AuditoriaService {
         result[0] = new String[]{"ID", "ACCION", "FECHA_HORA", "USUARIO", "DATOS_NUEVOS"};
         for (int i = 0; i < auditorias.size(); i++) {
             Auditoria a = auditorias.get(i);
-            User u = a.getUser();
+            Usuario u = a.getUsuario();
             result[i + 1] = new String[]{
                     String.valueOf(a.getId()),
                     safe(a.getAccion()),

@@ -11,7 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLDelete(sql = "UPDATE usuario SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
 @SQLRestriction("deleted_at IS NULL")
 @Inheritance(strategy = InheritanceType.JOINED)
-public abstract class User extends BaseEntity {
+public abstract class Usuario extends BaseEntity {
 
     @Column(name = "ci_nit", nullable = false, unique = true)
     private String ciNit;
@@ -30,7 +30,7 @@ public abstract class User extends BaseEntity {
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Auditoria> auditorias = new ArrayList<>();
-    public User() {
+    public Usuario() {
     }
 
 
