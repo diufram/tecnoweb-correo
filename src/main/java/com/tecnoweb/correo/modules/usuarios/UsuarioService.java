@@ -16,7 +16,7 @@ public class UsuarioService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public ResponseDTO crear(String[][] data, String email) {
+    public ResponseDTO crear(String[][] data) {
         try {
             Cliente cliente = new Cliente();
             String nombres = safe(getValue(data, "nombres"));
@@ -42,7 +42,7 @@ public class UsuarioService {
             cliente.setSaldoActual(parseDoubleOrDefault(getValue(data, "saldo_actual"), 0.0));
 
             Cliente created = usuarioRepository.create(cliente);
-            Usuario usuario = usuarioRepository.findByEmail(email);
+            Usuario usuario = usuarioRepository.findByEmail(emailCliente);
             auditoriaService.registrarAccion("CREAR_USUARIO", resumenUsuario(created), usuario);
             return new ResponseDTO("Crear usuario", usuarioToResponse(created), null);
         } catch (Exception e) {
@@ -50,7 +50,7 @@ public class UsuarioService {
         }
     }
 
-    public ResponseDTO modificar(Long id, String[][] data, String email) {
+    public ResponseDTO modificar(Long id, String[][] data) {
         if (id == null) {
             return new ResponseDTO("Modificar usuario", null, "ID invalido para modificar usuario");
         }
@@ -105,7 +105,7 @@ public class UsuarioService {
             }
 
             Cliente updated = usuarioRepository.modificar(id, cliente);
-            Usuario usuario = usuarioRepository.findByEmail(email);
+            Usuario usuario = usuarioRepository.findByIdAsUsuario(id);
             auditoriaService.registrarAccion("MODIFICAR_USUARIO", resumenUsuario(updated), usuario);
             return new ResponseDTO("Modificar usuario", usuarioToResponse(updated), null);
         } catch (Exception e) {
@@ -113,7 +113,7 @@ public class UsuarioService {
         }
     }
 
-    public ResponseDTO desactivar(Long id, String email) {
+    public ResponseDTO desactivar(Long id) {
         if (id == null) {
             return new ResponseDTO("Desactivar usuario", null, "ID invalido para desactivar usuario");
         }
@@ -124,7 +124,7 @@ public class UsuarioService {
                 return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
             }
 
-            Usuario usuario = usuarioRepository.findByEmail(email);
+            Usuario usuario = usuarioRepository.findByIdAsUsuario(id);
             auditoriaService.registrarAccion("DESACTIVAR_USUARIO", resumenUsuario(cliente), usuario);
             boolean deactivated = usuarioRepository.desactivar(id);
             if (!deactivated) {

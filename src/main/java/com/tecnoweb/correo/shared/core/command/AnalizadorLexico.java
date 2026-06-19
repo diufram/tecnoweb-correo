@@ -72,11 +72,11 @@ public class AnalizadorLexico {
         else if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
             response = usuarioController.listarUsuarios();
         } else if ("INSERT".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            response = usuarioController.crear(command.getAttributesValue(), from);
+            response = usuarioController.crear(command.getAttributesValue());
         } else if ("UPDATE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            response = usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), from);
+            response = usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue());
         } else if ("DELETE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            response = usuarioController.desactivar(getId(command.getAttributesValue()), from);
+            response = usuarioController.desactivar(getId(command.getAttributesValue()));
         }
         //PRODUCTO
         else if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {

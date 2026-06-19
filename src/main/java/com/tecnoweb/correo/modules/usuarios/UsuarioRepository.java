@@ -77,6 +77,15 @@ public class UsuarioRepository {
         }
     }
 
+    public Usuario findByIdAsUsuario(Long id) {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            return em.find(Usuario.class, id);
+        } finally {
+            em.close();
+        }
+    }
+
     public Cliente modificar(Long id, Cliente cliente) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {

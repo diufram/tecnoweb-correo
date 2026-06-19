@@ -10,16 +10,16 @@ public class UsuarioController {
         this.usuarioService = new UsuarioService();
     }
 
-    public ResponseDTO crear(String[][] data, String email) {
-        return usuarioService.crear(data, email);
+    public ResponseDTO crear(String[][] data) {
+        return usuarioService.crear(data);
     }
 
-    public ResponseDTO modificar(Long id, String[][] data, String email) {
-        return usuarioService.modificar(id, data, email);
+    public ResponseDTO modificar(Long id, String[][] data) {
+        return usuarioService.modificar(id, data);
     }
 
-    public ResponseDTO desactivar(Long id, String email) {
-        return usuarioService.desactivar(id, email);
+    public ResponseDTO desactivar(Long id) {
+        return usuarioService.desactivar(id);
     }
 
     public ResponseDTO listarUsuarios() {
