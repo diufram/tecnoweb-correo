@@ -23,7 +23,7 @@ public class UsuarioService {
             Cliente cliente = new Cliente();
             String nombres = safe(getValue(data, "nombres"));
             String apellidos = safe(getValue(data, "apellidos"));
-            String nombre = safe(getValue(data, "name"));
+            String nombre = safe(getValue(data, "nombre"));
             String emailCliente = safe(getValue(data, "email"));
             String nit = firstNotBlank(getValue(data, "nit"), getValue(data, "nit_facturacion"), getValue(data, "ci_nit"));
 
@@ -65,7 +65,7 @@ public class UsuarioService {
 
             String nombres = getValue(data, "nombres");
             String apellidos = getValue(data, "apellidos");
-            String nombre = getValue(data, "name");
+            String nombre = getValue(data, "nombre");
             if (nombre != null && !nombre.isBlank()) {
                 cliente.setName(nombre);
             } else if ((nombres != null && !nombres.isBlank()) || (apellidos != null && !apellidos.isBlank())) {

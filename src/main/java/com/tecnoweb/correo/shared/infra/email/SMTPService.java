@@ -85,44 +85,51 @@ public class SMTPService {
     private String renderHelp() {
         String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:18px;'>Comandos por entidad</h2>"
                 + helpSection("Generales",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>HELP[];</code></li>")
+                        commandItem("HELP[];", "Muestra esta ayuda."))
                 + helpSection("Usuario",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[usuario];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[usuario:id=1,telefono=77777777];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>DELETE[usuario:id=1];</code></li>")
+                        commandItem("LIST[usuario];", "Lista clientes y proveedores. No muestra propietarios.")
+                                + commandItem("INSERT[usuario:nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,linea_credito=1000,saldo_actual=0];",
+                                        "Crea cliente. Obligatorios: nombre o nombres/apellidos, email. Opcionales: ci_nit, nit, nit_facturacion, direccion, telefono, linea_credito, saldo_actual.")
+                                + commandItem("UPDATE[usuario:id=1,nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,linea_credito=1000,saldo_actual=0];",
+                                        "Actualiza cliente. Obligatorio: id. Actualizables: nombre o nombres/apellidos, email, ci_nit/nit/nit_facturacion, direccion, telefono, linea_credito, saldo_actual.")
+                                + commandItem("DELETE[usuario:id=1];", "Desactiva cliente. Obligatorio: id."))
                 + helpSection("Producto",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[producto];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</code></li>")
+                        commandItem("LIST[producto];", "Lista productos.")
+                                + commandItem("INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];",
+                                        "Obligatorio: nombre_comercial. Opcional: stock_actual.")
+                                + commandItem("UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];",
+                                        "Obligatorio: id. Actualizables: nombre_comercial, stock_actual."))
                 + helpSection("Proveedor",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[proveedor];</code></li>")
+                        commandItem("LIST[proveedor];", "Lista proveedores. No hay INSERT, UPDATE ni DELETE de proveedor implementados en este modulo."))
                 + helpSection("Compra",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[compra:id=1,estado=APROBADO];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[compra:id=1,estado=RECHAZADO];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[compra_pendiente];</code></li>")
+                        commandItem("INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];",
+                                "Obligatorios: proveedor_id, producto_id, cantidad, precio_unitario. Opcional: observaciones.")
+                                + commandItem("UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta,proveedor_id=1];",
+                                        "Contra oferta. Obligatorios: id, estado=CONTRA_OFERTA. Actualizables: cantidad, precio_unitario, observaciones. Opcional: proveedor_id.")
+                                + commandItem("UPDATE[compra:id=1,estado=APROBADO,proveedor_id=1];",
+                                        "Aprueba solicitud. Obligatorios: id, estado=APROBADO. Opcional: proveedor_id.")
+                                + commandItem("UPDATE[compra:id=1,estado=RECHAZADO,proveedor_id=1];",
+                                        "Rechaza solicitud. Obligatorios: id, estado=RECHAZADO. Opcional: proveedor_id.")
+                                + commandItem("LIST[compra_pendiente];", "Lista compras pendientes de inventario."))
                 + helpSection("Auditoria",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[auditoria];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];</code></li>")
+                        commandItem("LIST[auditoria];", "Lista auditoria sin filtros.")
+                                + commandItem("LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];",
+                                        "Filtros opcionales: accion, desde, hasta, email_usuario. Fechas: yyyy-MM-dd o yyyy-MM-ddTHH:mm:ss."))
                 + helpSection("Venta",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];</code></li>")
+                        commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];",
+                                "Obligatorios: producto_id, cantidad, tipo_pago. tipo_pago: CONTADO o CREDITO.")
+                                + commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];",
+                                        "Para CREDITO tambien es obligatorio: cuotas."))
                 + helpSection("Reporte",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=general];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=ventas];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=compras];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=inventario];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=usuarios];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=productos];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=mas_vendidos];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=stock_minimo];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=stock_minimo,umbral=5];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=por_vencer];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=por_vencer,dias=60];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=valor_inventario];</code></li>");
+                        commandItem("LIST[reporte];", "Genera reporte general si no se envia tipo.")
+                                + commandItem("LIST[reporte:tipo=general];", "Tipos disponibles: general, ventas, compras, inventario, usuarios, productos, mas_vendidos, stock_minimo, por_vencer, valor_inventario.")
+                                + commandItem("LIST[reporte:tipo=ventas,desde=2026-01-01,hasta=2026-12-31];",
+                                        "Filtros opcionales para ventas: desde, hasta.")
+                                + commandItem("LIST[reporte:tipo=stock_minimo,umbral=5];",
+                                        "Filtro opcional para stock_minimo: umbral. Valor por defecto: 10.")
+                                + commandItem("LIST[reporte:tipo=por_vencer,dias=60];",
+                                        "Filtro opcional para por_vencer: dias. Valor por defecto: 30.")
+                                + commandItem("LIST[reporte:tipo=valor_inventario];", "Reporte de valor total de inventario."));
 
         return wrap("SanaMed - Ayuda de Comandos", "Formatos validos para enviar comandos por correo", body);
     }
@@ -132,6 +139,14 @@ public class SMTPService {
                 + escape(title) + ":</p>"
                 + "<ul style='margin:0;padding-left:18px;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:13px;line-height:1.6;'>"
                 + items + "</ul>";
+    }
+
+    private String commandItem(String command, String detail) {
+        return "<li style='margin:0 0 8px;'>"
+                + "<code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>"
+                + escape(command) + "</code>"
+                + "<div style='margin:2px 0 0;color:#475569;font-size:12px;line-height:1.45;'>"
+                + escape(detail) + "</div></li>";
     }
 
     private String renderInvalidCommand(String subject) {
