@@ -122,9 +122,7 @@ public class SMTPService {
                                 + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=stock_minimo,umbral=5];</code></li>"
                                 + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=por_vencer];</code></li>"
                                 + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=por_vencer,dias=60];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=valor_inventario];</code></li>")
-                + helpSection("Generales",
-                        "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>HELP[];</code></li>");
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[reporte:tipo=valor_inventario];</code></li>");
 
         return wrap("SanaMed - Ayuda de Comandos", "Formatos validos para enviar comandos por correo", body);
     }

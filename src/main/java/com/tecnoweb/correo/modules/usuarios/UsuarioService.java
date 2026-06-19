@@ -3,6 +3,8 @@ package com.tecnoweb.correo.modules.usuarios;
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
+import com.tecnoweb.correo.shared.infra.db.models.Propietario;
+import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
 import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.util.List;
 
@@ -139,7 +141,7 @@ public class UsuarioService {
 
     public ResponseDTO listarUsuarios() {
         try {
-            List<Cliente> usuarios = usuarioRepository.listarUsuarios();
+            List<Usuario> usuarios = usuarioRepository.listarUsuarios();
             return new ResponseDTO("Lista de usuarios", usuariosToResponse(usuarios), null);
         } catch (Exception e) {
             return new ResponseDTO("Lista de usuarios", null, "Error al listar usuarios: " + e.getMessage());
@@ -229,8 +231,8 @@ public class UsuarioService {
         };
     }
 
-    private static String[][] usuariosToResponse(List<Cliente> usuarios) {
-        String[][] response = new String[usuarios.size() + 1][10];
+    private static String[][] usuariosToResponse(List<Usuario> usuarios) {
+        String[][] response = new String[usuarios.size() + 1][11];
         response[0] = new String[]{
                 "ID",
                 "CI_NIT",
@@ -241,11 +243,15 @@ public class UsuarioService {
                 "LINEA_CREDITO",
                 "NIT_FACTURACION",
                 "SALDO_ACTUAL",
+                "EMPRESA",
                 "TIPO"
         };
 
         for (int i = 0; i < usuarios.size(); i++) {
-            Cliente usuario = usuarios.get(i);
+            Usuario usuario = usuarios.get(i);
+            Cliente cliente = usuario instanceof Cliente ? (Cliente) usuario : null;
+            Proveedor proveedor = usuario instanceof Proveedor ? (Proveedor) usuario : null;
+            Propietario propietario = usuario instanceof Propietario ? (Propietario) usuario : null;
             response[i + 1] = new String[]{
                     String.valueOf(usuario.getId()),
                     safe(usuario.getCiNit()),
@@ -253,13 +259,27 @@ public class UsuarioService {
                     safe(usuario.getEmail()),
                     safe(usuario.getDireccion()),
                     safe(usuario.getTelefono()),
-                    String.valueOf(usuario.getLineaCredito()),
-                    safe(usuario.getNitFacturacion()),
-                    String.valueOf(usuario.getSaldoActual()),
-                    "CLIENTE"
+                    cliente == null ? "" : String.valueOf(cliente.getLineaCredito()),
+                    cliente == null ? "" : safe(cliente.getNitFacturacion()),
+                    cliente == null ? "" : String.valueOf(cliente.getSaldoActual()),
+                    proveedor == null ? "" : safe(proveedor.getEmpresa()),
+                    tipoUsuario(cliente, proveedor, propietario)
             };
         }
 
         return response;
+    }
+
+    private static String tipoUsuario(Cliente cliente, Proveedor proveedor, Propietario propietario) {
+        if (cliente != null) {
+            return "CLIENTE";
+        }
+        if (proveedor != null) {
+            return "PROVEEDOR";
+        }
+        if (propietario != null) {
+            return "PROPIETARIO";
+        }
+        return "USUARIO";
     }
 }

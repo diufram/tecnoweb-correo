@@ -85,10 +85,12 @@ public class SmtpSocketClient {
         readResponse();
 
         StringBuilder message = new StringBuilder();
+        message.append("MIME-Version: 1.0\r\n");
         message.append("Content-Type: text/html; charset=utf-8\r\n");
+        message.append("Content-Transfer-Encoding: base64\r\n");
         message.append("Subject: ").append(asunto).append("\r\n");
         message.append("\r\n");
-        message.append(cuerpo);
+        message.append(encodeMimeBase64(cuerpo.getBytes(StandardCharsets.UTF_8)));
         message.append("\r\n.\r\n");
 
         writer.writeBytes(message.toString());
@@ -103,7 +105,7 @@ public class SmtpSocketClient {
         String boundary = "----=_TecnoWebCorreo_" + System.currentTimeMillis();
         String cleanBase64 = imageBase64 == null ? "" : imageBase64.replaceAll("\\s", "");
         byte[] imageBytes = Base64.getDecoder().decode(cleanBase64);
-        String encodedImage = Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(imageBytes);
+        String encodedImage = encodeMimeBase64(imageBytes);
 
         StringBuilder message = new StringBuilder();
         message.append("MIME-Version: 1.0\r\n");
@@ -113,9 +115,9 @@ public class SmtpSocketClient {
 
         message.append("--").append(boundary).append("\r\n");
         message.append("Content-Type: text/html; charset=utf-8\r\n");
-        message.append("Content-Transfer-Encoding: 8bit\r\n");
+        message.append("Content-Transfer-Encoding: base64\r\n");
         message.append("\r\n");
-        message.append(cuerpo).append("\r\n");
+        message.append(encodeMimeBase64(cuerpo.getBytes(StandardCharsets.UTF_8))).append("\r\n");
 
         message.append("--").append(boundary).append("\r\n");
         message.append("Content-Type: image/png; name=\"qr.png\"\r\n");
@@ -137,6 +139,10 @@ public class SmtpSocketClient {
             throw new IOException("Destinatario rechazado: " + response);
         }
         return response;
+    }
+
+    private String encodeMimeBase64(byte[] bytes) {
+        return Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(bytes);
     }
 
     private void disconnect() {

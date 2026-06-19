@@ -9,10 +9,13 @@ import java.util.List;
 
 public class UsuarioRepository {
 
-    public List<Cliente> listarUsuarios() {
+    public List<Usuario> listarUsuarios() {
         EntityManager em = HibernateUtil.getEntityManager();
         try {
-            return em.createQuery("SELECT c FROM Cliente c", Cliente.class).getResultList();
+            return em.createQuery(
+                    "SELECT u FROM Usuario u WHERE TYPE(u) IN (Cliente, Proveedor) ORDER BY u.id ASC",
+                    Usuario.class
+            ).getResultList();
         } finally {
             em.close();
         }

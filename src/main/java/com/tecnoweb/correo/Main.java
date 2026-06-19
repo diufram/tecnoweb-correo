@@ -47,7 +47,7 @@ public class Main {
                 0,
                 10,
                 TimeUnit.SECONDS);
-        AppLogger.success("SISTEMA", "Hilo HiloPOPServer activo (cada 30s)");
+        AppLogger.success("SISTEMA", "Hilo HiloPOPServer activo");
     }
 
     private static boolean hasArg(String[] args, String expected) {
