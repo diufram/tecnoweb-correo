@@ -47,7 +47,8 @@ APP_LOG_LEVEL=INFO
 APP_LOG_COLORS=true
 
 URL_PAGO_FASIL=https://api.example.com/
-URL_CALLBACK=https://tu-callback.example.com/pagofacil
+CALLBACK_PORT=3000
+URL_CALLBACK=https://tu-ngrok.ngrok-free.app/callbacks/pagofacil
 TC_TOKEN_SECRET=secret_example
 TC_TOKEN_SERVICE=service_example
 ```
@@ -61,6 +62,7 @@ TC_TOKEN_SERVICE=service_example
 - `APP_LOG_LEVEL`: nivel global de logs (`INFO`, `WARNING`, `SEVERE`, etc.).
 - `APP_LOG_COLORS`: `true/false` para colorear niveles cuando `APP_LOG_FORMAT=maven`.
 - `URL_PAGO_FASIL`: URL base de PagoFacil.
+- `CALLBACK_PORT`: puerto local del servidor HTTP de callbacks. Por defecto `3000`.
 - `URL_CALLBACK`: URL de callback enviada a PagoFacil.
 - `TC_TOKEN_SECRET` y `TC_TOKEN_SERVICE`: credenciales de autenticacion de PagoFacil.
 
@@ -220,6 +222,23 @@ PagoFacil:
 - En venta a credito se crea el plan con N cuotas y se genera QR solo para la primera cuota.
 - El codigo unico enviado como `paymentNumber` a PagoFacil se guarda en `cuota.id_transaccion_pago_facil`.
 - En credito, solo la primera cuota queda con `id_transaccion_pago_facil`; las demas quedan pendientes para futuros pagos.
+
+Callback PagoFacil:
+
+- El sistema expone `POST /callbacks/pagofacil` en `CALLBACK_PORT`.
+- En local, usar ngrok para exponer el puerto: `ngrok http 3000`.
+- `URL_CALLBACK` debe apuntar a la URL publica de ngrok, por ejemplo `https://tu-ngrok.ngrok-free.app/callbacks/pagofacil`.
+- PagoFacil envia `PedidoID`; el sistema lo busca en `cuota.id_transaccion_pago_facil`.
+- Si `Estado=2`, la cuota se marca como `PAGADO`.
+- Si todas las cuotas del plan estan pagadas, el plan y la venta pasan a `PAGADO`.
+
+Ejemplo de prueba local del callback:
+
+```bash
+curl -X POST http://localhost:3000/callbacks/pagofacil \
+  -H "Content-Type: application/json" \
+  -d '{"PedidoID":"PAYMENT_NUMBER_AQUI","Fecha":"2026/06/18","Hora":"23:14:25","Estado":2,"MetodoPago":34}'
+```
 
 Ejemplos:
 

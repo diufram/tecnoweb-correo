@@ -7,6 +7,7 @@ package com.tecnoweb.correo;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.EmailTestService;
 import com.tecnoweb.correo.shared.infra.email.HiloPOPServer;
+import com.tecnoweb.correo.shared.infra.http.CallbackHttpServer;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
 import java.util.concurrent.Executors;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 public class Main {
 
     private static ScheduledExecutorService scheduler;
+    private static CallbackHttpServer callbackHttpServer;
 
     public static void main(String[] args) {
         LoggingConfigurator.configure();
@@ -39,6 +41,8 @@ public class Main {
         }
 
         HiloPOPServer hiloPOPServer = new HiloPOPServer();
+        callbackHttpServer = new CallbackHttpServer();
+        callbackHttpServer.start();
 
         scheduler = Executors.newScheduledThreadPool(1);
         scheduler.scheduleAtFixedRate(
@@ -71,6 +75,9 @@ public class Main {
         if (scheduler != null) {
             scheduler.shutdown();
             AppLogger.success("SISTEMA", "Scheduler detenido");
+        }
+        if (callbackHttpServer != null) {
+            callbackHttpServer.stop();
         }
     }
 }
