@@ -10,7 +10,7 @@ public class InventarioController {
         this.inventarioService = new InventarioService();
     }
 
-    public ResponseDTO getComprasPendientes(String email) {
-        return inventarioService.getComprasPendientes(email);
+    public ResponseDTO getComprasPendientes() {
+        return inventarioService.getComprasPendientes();
     }
 }

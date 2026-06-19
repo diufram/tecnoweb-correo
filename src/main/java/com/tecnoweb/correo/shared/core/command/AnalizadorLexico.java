@@ -101,7 +101,7 @@ public class AnalizadorLexico {
         }
         //INVENTARIO
         else if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
-            response = inventarioController.getComprasPendientes(from);
+            response = inventarioController.getComprasPendientes();
         }
         //AUDITORIA
         else if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {

@@ -17,11 +17,11 @@ public class InventarioService {
         this.inventarioRepository = new InventarioRepository();
     }
 
-    public ResponseDTO getComprasPendientes(String email) {
+    public ResponseDTO getComprasPendientes() {
         try {
-            Propietario propietario = inventarioRepository.findPropietarioByEmail(email);
+            Propietario propietario = inventarioRepository.findPropietario();
             if (propietario == null) {
-                return new ResponseDTO("Compras pendientes", null, "El remitente no esta registrado como propietario");
+                return new ResponseDTO("Compras pendientes", null, "No hay propietario configurado en el sistema");
             }
 
             List<String> estadosPendientes = List.of("SOLICITUD", "CONTRA_OFERTA");
