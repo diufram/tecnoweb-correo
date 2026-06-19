@@ -45,7 +45,7 @@ public class Main {
         scheduler.scheduleAtFixedRate(
                 hiloPOPServer::run,
                 0,
-                30,
+                10,
                 TimeUnit.SECONDS);
         AppLogger.success("SISTEMA", "Hilo HiloPOPServer activo (cada 30s)");
     }

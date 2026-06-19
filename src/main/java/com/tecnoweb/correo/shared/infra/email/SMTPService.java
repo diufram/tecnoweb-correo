@@ -61,8 +61,8 @@ public class SMTPService {
                 + "<body width='100%' style='margin:0;padding:0;background:#f4f7fb;-webkit-text-size-adjust:100%;mso-padding-alt:0;'>"
                 + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='background:#f4f7fb;'>"
                 + "<tr>"
-                + "<td align='center' valign='top' width='100%' style='padding:24px 12px;'>"
-                + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='680' style='width:680px;max-width:680px;margin:0 auto;background:#ffffff;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,0.08);overflow:hidden;border:1px solid #e5e7eb;'>"
+                + "<td align='center' valign='top' width='100%' style='padding:24px 18px;'>"
+                + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='width:100%;max-width:1200px;margin:0 auto;background:#ffffff;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,0.08);overflow:hidden;border:1px solid #e5e7eb;'>"
                 + "<tr><td style='background:#0f766e;color:#ffffff;padding:22px 28px;'>"
                 + "<h1 style='margin:0;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:600;line-height:1.2;'>" + escape(title) + "</h1>"
                 + "<p style='margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.4;opacity:0.9;'>" + escape(subtitle) + "</p>"
@@ -156,12 +156,13 @@ public class SMTPService {
                     "<div style='background:#f8fafc;border:1px dashed #cbd5e1;padding:14px;border-radius:10px;color:#475569;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>Operacion completada sin resultados.</div>");
         } else {
             body.append(
-                    "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='border-collapse:collapse;margin:10px 0 18px;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>");
+                    "<div style='width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 18px;'>"
+                            + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='width:100%;min-width:760px;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>");
             body.append("<thead><tr>");
             String[] headers = data[0];
             for (String header : headers) {
                 body.append(
-                        "<th align='left' style='background:#f8fafc;padding:10px 12px;border:1px solid #e2e8f0;color:#475569;font-weight:600;'>")
+                        "<th align='left' style='background:#f8fafc;padding:10px 12px;border:1px solid #e2e8f0;color:#475569;font-weight:600;white-space:nowrap;'>")
                         .append(escape(header)).append("</th>");
             }
             body.append("</tr></thead><tbody>");
@@ -169,12 +170,12 @@ public class SMTPService {
                 String[] row = data[i];
                 body.append("<tr>");
                 for (int j = 0; j < headers.length && j < row.length; j++) {
-                    body.append("<td style='padding:10px 12px;border:1px solid #e2e8f0;color:#1f2937;'>")
+                    body.append("<td style='padding:10px 12px;border:1px solid #e2e8f0;color:#1f2937;white-space:nowrap;'>")
                             .append(escape(row[j])).append("</td>");
                 }
                 body.append("</tr>");
             }
-            body.append("</tbody></table>");
+            body.append("</tbody></table></div>");
         }
 
         return wrap("SanaMed - Resultado", "Detalle de la operacion realizada", body.toString());
