@@ -11,6 +11,8 @@ import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Venta;
 import com.tecnoweb.correo.shared.infra.db.models.VentaDetalle;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -91,7 +93,7 @@ public class VentaService {
                 return new ResponseDTO("Pedido de compra", null, "No hay propietario configurado en el sistema");
             }
 
-            Double total = items.stream().mapToDouble(VentaItem::subtotal).sum();
+            Double total = money(items.stream().mapToDouble(VentaItem::subtotal).sum());
 
             Venta venta = new Venta();
             venta.setEstadoVenta("PENDIENTE_PAGO");
@@ -155,11 +157,11 @@ public class VentaService {
     }
 
     private Double calcularTotalVenta(Double precioUnitario, Integer cantidad) {
-        return precioUnitario * cantidad;
+        return money(precioUnitario * cantidad);
     }
 
     private Double calcularMontoPrimeraCuota(Double total, int cuotas) {
-        return Math.round((total / cuotas) * 100.0) / 100.0;
+        return money(total / cuotas);
     }
 
     private VentaDetalle prepararDetalleVenta(Venta venta, Inventario inventario, Integer cantidad, Double precioUnitario) {
@@ -195,11 +197,14 @@ public class VentaService {
         plan.setTipoPago("CREDITO");
         plan.setVenta(venta);
 
-        Double montoCuota = Math.round((total / cuotas) * 100.0) / 100.0;
+        long totalCentavos = Math.round(money(total) * 100);
+        long montoBaseCentavos = totalCentavos / cuotas;
+        long centavosRestantes = totalCentavos % cuotas;
         for (int i = 1; i <= cuotas; i++) {
             Cuota cuota = new Cuota();
             cuota.setNroCuota(i);
-            cuota.setMonto(i == cuotas ? total - (montoCuota * (cuotas - 1)) : montoCuota);
+            long montoCentavos = montoBaseCentavos + (i <= centavosRestantes ? 1 : 0);
+            cuota.setMonto(money(montoCentavos / 100.0));
             cuota.setFechaVencimiento(LocalDate.now().plusMonths(i));
             cuota.setEstadoCuota("PENDIENTE");
             cuota.setIdTransaccionPagoFacil(i == 1 ? idTransaccion : null);
@@ -220,10 +225,10 @@ public class VentaService {
                     safe(cliente.getName()),
                     safe(item.productoNombre()),
                     String.valueOf(item.cantidad()),
-                    String.valueOf(item.precioUnitario()),
-                    String.valueOf(item.subtotal()),
-                    String.valueOf(venta.getTotal()),
-                    String.valueOf(montoQr),
+                    formatMoney(item.precioUnitario()),
+                    formatMoney(item.subtotal()),
+                    formatMoney(venta.getTotal()),
+                    formatMoney(montoQr),
                     safe(tipoPago),
                     cantidadCuotas == null ? "" : String.valueOf(cantidadCuotas),
                     safe(pagoData.getPaymentNumber()),
@@ -305,6 +310,14 @@ public class VentaService {
 
     private static String safe(String value) {
         return value == null ? "" : value;
+    }
+
+    private static double money(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    private static String formatMoney(Double value) {
+        return String.format("%.2f", value == null ? 0.0 : money(value));
     }
 
     private record VentaItem(Long productoId, String productoNombre, Integer cantidad, Inventario inventario, Double precioUnitario, Double subtotal) {

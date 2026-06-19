@@ -3,6 +3,8 @@ package com.tecnoweb.correo.modules.ventas;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import io.github.cdimascio.dotenv.Dotenv;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -41,6 +43,7 @@ public class PagoFacilService {
 
         String idTransaccion = paymentNumber != null && !paymentNumber.isBlank() ? paymentNumber
                 : generarIdTransaccion();
+        Double montoRedondeado = money(monto);
 
         try {
             JSONObject body = new JSONObject();
@@ -51,7 +54,7 @@ public class PagoFacilService {
             body.put("phoneNumber", phoneNumber == null ? "" : phoneNumber);
             body.put("email", email == null ? "" : email);
             body.put("paymentNumber", idTransaccion);
-            body.put("amount", monto);
+            body.put("amount", montoRedondeado);
             body.put("currency", 2);
             body.put("clientCode", clientCode == null ? "" : clientCode);
             body.put("callbackUrl", callbackUrl);
@@ -60,9 +63,9 @@ public class PagoFacilService {
             item.put("serial", 1);
             item.put("product", concepto);
             item.put("quantity", 1);
-            item.put("price", monto);
+            item.put("price", montoRedondeado);
             item.put("discount", 0);
-            item.put("total", monto);
+            item.put("total", montoRedondeado);
 
             JSONArray orderDetail = new JSONArray();
             orderDetail.put(item);
@@ -154,6 +157,10 @@ public class PagoFacilService {
 
     private static String generarIdTransaccion() {
         return generarPaymentNumber();
+    }
+
+    private static double money(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).doubleValue();
     }
 
     private static String normalizeUrl(String url) {
