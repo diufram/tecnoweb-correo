@@ -37,15 +37,18 @@ public class InventarioService {
         }
     }
 
-    public Inventario consultarStock(Long productoId, Integer cantidad) {
+    public boolean consultarStock(Long productoId, Integer cantidad) {
         if (productoId == null || cantidad == null || cantidad <= 0) {
+            return false;
+        }
+        return inventarioRepository.consultarStock(productoId, cantidad);
+    }
+
+    public Inventario obtenerInventario(Long productoId) {
+        if (productoId == null) {
             return null;
         }
         List<Inventario> inventarios = inventarioRepository.findByProductoIdOrderByFechaVencimiento(productoId);
-        int disponible = inventarios.stream().mapToInt(Inventario::getCantidadDisponible).sum();
-        if (disponible < cantidad) {
-            return null;
-        }
         return inventarios.isEmpty() ? null : inventarios.get(0);
     }
 

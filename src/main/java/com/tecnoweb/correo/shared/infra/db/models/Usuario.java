@@ -28,7 +28,7 @@ public abstract class Usuario extends BaseEntity {
     @Column(nullable = false)
     private String telefono;
 
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Auditoria> auditorias = new ArrayList<>();
     public Usuario() {
     }

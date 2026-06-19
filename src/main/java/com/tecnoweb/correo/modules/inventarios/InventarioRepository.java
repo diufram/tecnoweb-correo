@@ -72,6 +72,23 @@ public class InventarioRepository {
         }
     }
 
+    public boolean consultarStock(Long productoId, Integer cantidad) {
+        if (productoId == null || cantidad == null || cantidad <= 0) {
+            return false;
+        }
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Inventario> inventarios = em.createQuery(
+                    "SELECT i FROM Inventario i WHERE i.producto.id = :productoId AND i.cantidadDisponible > 0",
+                    Inventario.class
+            ).setParameter("productoId", productoId).getResultList();
+            int disponible = inventarios.stream().mapToInt(Inventario::getCantidadDisponible).sum();
+            return disponible >= cantidad;
+        } finally {
+            em.close();
+        }
+    }
+
     public boolean reservarStock(Long productoId, Integer cantidad) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {

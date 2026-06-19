@@ -54,9 +54,13 @@ public class VentaService {
                 return new ResponseDTO("Pedido de compra", null, "No hay cliente configurado en el sistema");
             }
 
-            Inventario inventario = inventarioService.consultarStock(productoId, cantidad);
-            if (inventario == null) {
+            if (!inventarioService.consultarStock(productoId, cantidad)) {
                 return new ResponseDTO("Pedido de compra", null, "Stock insuficiente para el producto solicitado");
+            }
+
+            Inventario inventario = inventarioService.obtenerInventario(productoId);
+            if (inventario == null) {
+                return new ResponseDTO("Pedido de compra", null, "No se encontro inventario para el producto solicitado");
             }
 
             Propietario propietario = ventaRepository.findPropietario();
