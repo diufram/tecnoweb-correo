@@ -51,6 +51,20 @@ public class SMTPService {
         smtpSocketClient.sendEmail(email, "Comando invalido", renderInvalidCommand(commandText));
     }
 
+    public void mensajePagoCuotaConfirmado(
+            String email,
+            Long cuotaId,
+            Integer nroCuota,
+            Double montoCuota,
+            Long ventaId,
+            Long planPagoId,
+            String tipoPlan,
+            boolean planCompletado) {
+        String subject = "Confirmacion de pago - Cuota N" + nroCuota;
+        String html = renderPagoCuotaConfirmado(cuotaId, nroCuota, montoCuota, ventaId, planPagoId, tipoPlan, planCompletado);
+        smtpSocketClient.sendEmail(email, subject, html);
+    }
+
     private String wrap(String title, String subtitle, String body) {
         return "<!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>"
                 + "<html xmlns='http://www.w3.org/1999/xhtml' xmlns:v='urn:schemas-microsoft-com:vml' xmlns:o='urn:schemas-microsoft-com:office:office'>"
@@ -260,6 +274,40 @@ public class SMTPService {
                 + escape(label) + "</td>"
                 + "<td align='right' style='padding:10px 0;'><span style='display:inline-block;padding:4px 10px;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:600;background:"
                 + bg + ";color:" + color + ";'>" + escape(value) + "</span></td></tr></table>";
+    }
+
+    private String renderPagoCuotaConfirmado(
+            Long cuotaId,
+            Integer nroCuota,
+            Double montoCuota,
+            Long ventaId,
+            Long planPagoId,
+            String tipoPlan,
+            boolean planCompletado) {
+
+        String estadoPlan = planCompletado ? "COMPLETADO" : "EN PROGRESO";
+        String pillBg = planCompletado ? "#dcfce7" : "#fef3c7";
+        String pillColor = planCompletado ? "#166534" : "#92400e";
+
+        String mensajePlan = planCompletado
+                ? "Todas las cuotas han sido pagadas. Tu plan de pago ha sido completado."
+                : "Tu cuota fue registrada. Recuerda que aun tienes cuotas pendientes en tu plan de credito.";
+
+        String body = "<h2 style='margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:18px;'>Pago recibido correctamente</h2>"
+                + "<p style='margin:0 0 18px;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:14px;line-height:1.6;'>"
+                + "Hemos registrado el pago de tu cuota. A continuacion el resumen:"
+                + "</p>"
+                + kv("Numero de cuota", "Cuota " + nroCuota)
+                + kv("ID Cuota", String.valueOf(cuotaId))
+                + kv("Monto pagado", montoCuota + " BOB")
+                + kv("Venta", "#" + ventaId)
+                + kv("Plan de pago", "#" + planPagoId + " (" + tipoPlan + ")")
+                + kvWithPill("Estado del plan", estadoPlan, pillBg, pillColor)
+                + "<p style='margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:14px;line-height:1.6;background:#f0fdf4;border-left:4px solid #22c55e;padding:12px 16px;border-radius:0 8px 8px 0;'>"
+                + mensajePlan
+                + "</p>";
+
+        return wrap("SanaMed - Confirmacion de Pago", "Tu cuota N" + nroCuota + " fue procesada exitosamente", body);
     }
 
     private String renderError(String error) {

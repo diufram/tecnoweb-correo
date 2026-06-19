@@ -9,10 +9,13 @@ import com.tecnoweb.correo.shared.infra.email.EmailTestService;
 import com.tecnoweb.correo.shared.infra.email.HiloPOPServer;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+@SpringBootApplication
 public class Main {
 
     private static ScheduledExecutorService scheduler;
@@ -37,6 +40,9 @@ public class Main {
             new EmailTestService().enviarPrueba(email);
             return;
         }
+
+        // Iniciar Servidor Web Spring Boot
+        SpringApplication.run(Main.class, args);
 
         HiloPOPServer hiloPOPServer = new HiloPOPServer();
 

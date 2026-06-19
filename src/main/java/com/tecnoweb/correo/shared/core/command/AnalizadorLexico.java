@@ -8,6 +8,7 @@ import com.tecnoweb.correo.modules.proveedores.ProveedorController;
 import com.tecnoweb.correo.modules.reportes.ReporteController;
 import com.tecnoweb.correo.modules.usuarios.UsuarioController;
 import com.tecnoweb.correo.modules.ventas.VentaController;
+import com.tecnoweb.correo.modules.pago.PagoController;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
@@ -27,6 +28,7 @@ public class AnalizadorLexico {
     private final AuditoriaController auditoriaController;
     private final VentaController ventaController;
     private final ReporteController reporteController;
+    private final PagoController pagoController;
 
     public AnalizadorLexico() {
         this.lexer = new Lexer();
@@ -39,6 +41,7 @@ public class AnalizadorLexico {
         this.auditoriaController = new AuditoriaController();
         this.ventaController = new VentaController();
         this.reporteController = new ReporteController();
+        this.pagoController = new PagoController();
     }
 
     public boolean textoCuerpo(String emailTexto) {
@@ -113,6 +116,10 @@ public class AnalizadorLexico {
         // VENTA
         else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
             response = ventaController.pedidoCompra(command.getAttributesValue());
+        }
+        // PAGO DE CUOTA
+        else if ("INSERT".equalsIgnoreCase(accion) && "pago".equalsIgnoreCase(entity)) {
+            response = pagoController.obtenerMontoCuota(command.getAttributesValue());
         }
         // REPORTE
         else if ("LIST".equalsIgnoreCase(accion) && "reporte".equalsIgnoreCase(entity)) {
