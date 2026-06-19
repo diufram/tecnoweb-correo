@@ -22,9 +22,8 @@ public class Main {
         AppLogger.configure(true);
 
         AppLogger.info("SISTEMA", "Iniciando SanaMed Mail System v1.0");
-        AppLogger.info("SISTEMA", "POP3 mail.tecnoweb.org.bo:110 cada 30s");
-        AppLogger.info("SISTEMA", "SMTP mail.tecnoweb.org.bo:25 cada 5s");
-        AppLogger.info("SISTEMA", "Monitor cada 60s");
+        AppLogger.info("SISTEMA", "POP3 mail.tecnoweb.org.bo:110 cada 5s");
+        AppLogger.info("SISTEMA", "SMTP mail.tecnoweb.org.bo:25 bajo demanda");
 
         HibernateUtil.getEntityManager().close();
         AppLogger.success("DATABASE", "Conexion verificada");

@@ -5,12 +5,15 @@ import java.io.BufferedReader;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 public class SmtpSocketClient {
+
+    private static final int SMTP_TIMEOUT_MS = 10_000;
 
     private final MailCredentials credentials;
     private Socket socket;
@@ -22,37 +25,45 @@ public class SmtpSocketClient {
     }
 
     public void sendEmail(String destinatario, String asunto, String cuerpo) {
+        long startedAt = System.currentTimeMillis();
         try {
             connect();
             sendHELO();
             sendMailFrom();
             sendRcptTo(destinatario);
             sendData(asunto, cuerpo);
-            disconnect();
+            AppLogger.info("SMTP", "Correo enviado a " + destinatario + " en " + elapsed(startedAt) + "ms");
         } catch (UnknownHostException e) {
             AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
         } catch (IOException e) {
             AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + e.getMessage());
+        } finally {
+            disconnect();
         }
     }
 
     public void sendEmailWithInlineImage(String destinatario, String asunto, String cuerpo, String imageBase64, String contentId) {
+        long startedAt = System.currentTimeMillis();
         try {
             connect();
             sendHELO();
             sendMailFrom();
             sendRcptTo(destinatario);
             sendDataWithInlineImage(asunto, cuerpo, imageBase64, contentId);
-            disconnect();
+            AppLogger.info("SMTP", "Correo con imagen enviado a " + destinatario + " en " + elapsed(startedAt) + "ms");
         } catch (UnknownHostException e) {
             AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
         } catch (IOException e) {
             AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + e.getMessage());
+        } finally {
+            disconnect();
         }
     }
 
     private void connect() throws UnknownHostException, IOException {
-        socket = new Socket(credentials.getMailHost(), credentials.getPortSmtp());
+        socket = new Socket();
+        socket.connect(new InetSocketAddress(credentials.getMailHost(), credentials.getPortSmtp()), SMTP_TIMEOUT_MS);
+        socket.setSoTimeout(SMTP_TIMEOUT_MS);
         reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         writer = new DataOutputStream(socket.getOutputStream());
         readResponse();
@@ -148,8 +159,12 @@ public class SmtpSocketClient {
     private void disconnect() {
         try {
             if (writer != null) {
-                writer.writeBytes("QUIT\r\n");
-                readResponse();
+                try {
+                    writer.writeBytes("QUIT\r\n");
+                    readResponse();
+                } catch (IOException e) {
+                    AppLogger.warning("SMTP", "No se pudo enviar QUIT: " + e.getMessage());
+                }
                 writer.close();
             }
             if (reader != null) {
@@ -160,6 +175,14 @@ public class SmtpSocketClient {
             }
         } catch (IOException e) {
             AppLogger.warning("SMTP", "Error al cerrar conexion: " + e.getMessage());
+        } finally {
+            writer = null;
+            reader = null;
+            socket = null;
         }
+    }
+
+    private long elapsed(long startedAt) {
+        return System.currentTimeMillis() - startedAt;
     }
 }

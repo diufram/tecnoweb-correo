@@ -3,6 +3,7 @@ package com.tecnoweb.correo.shared.infra.email;
 import com.tecnoweb.correo.shared.core.command.AnalizadorLexico;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import java.io.IOException;
+import java.util.Properties;
 import javax.mail.BodyPart;
 import javax.mail.Flags;
 import javax.mail.Folder;
@@ -13,10 +14,14 @@ import javax.mail.internet.InternetAddress;
 
 public class HiloPOPServer {
 
+    private static final int POP3_TIMEOUT_MS = 10_000;
+
     private final AnalizadorLexico analizadorLexico;
+    private final MailCredentials credentials;
 
     public HiloPOPServer() {
         this.analizadorLexico = new AnalizadorLexico();
+        this.credentials = new MailCredentials();
     }
 
     public void run() {
@@ -28,26 +33,38 @@ public class HiloPOPServer {
     }
 
     private void procesar() throws Exception {
+        long startedAt = System.currentTimeMillis();
         Folder folder = null;
         javax.mail.Store store = null;
         try {
-            javax.mail.Session session = javax.mail.Session.getInstance(new java.util.Properties());
+            Properties props = new Properties();
+            props.put("mail.pop3.connectiontimeout", String.valueOf(POP3_TIMEOUT_MS));
+            props.put("mail.pop3.timeout", String.valueOf(POP3_TIMEOUT_MS));
+            props.put("mail.pop3.writetimeout", String.valueOf(POP3_TIMEOUT_MS));
+
+            javax.mail.Session session = javax.mail.Session.getInstance(props);
             store = session.getStore("pop3");
+            long connectStartedAt = System.currentTimeMillis();
             store.connect(
-                    new MailCredentials().getMailHost(),
-                    new MailCredentials().getPortPop3(),
-                    new MailCredentials().getMailUser(),
-                    new MailCredentials().getMailPass());
+                    credentials.getMailHost(),
+                    credentials.getPortPop3(),
+                    credentials.getMailUser(),
+                    credentials.getMailPass());
+            AppLogger.info("POP3", "Conexion establecida en " + elapsed(connectStartedAt) + "ms");
+
             folder = store.getFolder("INBOX");
             folder.open(Folder.READ_WRITE);
 
+            long fetchStartedAt = System.currentTimeMillis();
             Message[] messages = folder.getMessages();
+            AppLogger.info("POP3", "Mensajes obtenidos: " + messages.length + " en " + elapsed(fetchStartedAt) + "ms");
 
             for (Message message : messages) {
                 if (message.isSet(Flags.Flag.SEEN)) {
                     continue;
                 }
                 try {
+                    long messageStartedAt = System.currentTimeMillis();
                     String from = ((InternetAddress) message.getFrom()[0]).getAddress();
                     String subject = message.getSubject();
                     String body = getTextFromMessage(message);
@@ -59,7 +76,7 @@ public class HiloPOPServer {
 
                     message.setFlag(Flags.Flag.DELETED, true);
                     if (aceptado) {
-                        AppLogger.success("POP3", "Mensaje procesado: " + from);
+                        AppLogger.success("POP3", "Mensaje procesado: " + from + " en " + elapsed(messageStartedAt) + "ms");
                         AppLogger.incrementCounter("pop3_processed");
                     } else {
                         AppLogger.incrementCounter("pop3_rejected");
@@ -75,7 +92,12 @@ public class HiloPOPServer {
             if (store != null && store.isConnected()) {
                 store.close();
             }
+            AppLogger.info("POP3", "Ciclo finalizado en " + elapsed(startedAt) + "ms");
         }
+    }
+
+    private long elapsed(long startedAt) {
+        return System.currentTimeMillis() - startedAt;
     }
 
     private String buildEmailTexto(String subject, String body, String from) {
