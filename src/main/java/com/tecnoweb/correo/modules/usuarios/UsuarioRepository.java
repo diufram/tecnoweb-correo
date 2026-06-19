@@ -2,6 +2,7 @@ package com.tecnoweb.correo.modules.usuarios;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
+import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -29,6 +30,22 @@ public class UsuarioRepository {
                     Long.class
             ).setParameter("email", email).getSingleResult();
             return count > 0;
+        } finally {
+            em.close();
+        }
+    }
+
+    public Usuario findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Usuario> usuarios = em.createQuery(
+                    "SELECT u FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)",
+                    Usuario.class
+            ).setParameter("email", email).setMaxResults(1).getResultList();
+            return usuarios.isEmpty() ? null : usuarios.get(0);
         } finally {
             em.close();
         }

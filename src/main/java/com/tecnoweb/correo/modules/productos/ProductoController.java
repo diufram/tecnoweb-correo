@@ -22,7 +22,7 @@ public class ProductoController {
         return productoService.desactivar(id, email);
     }
 
-    public ResponseDTO listarProductos(String email) {
-        return productoService.listarProductos(email);
+    public ResponseDTO listarProductos() {
+        return productoService.listarProductos();
     }
 }

@@ -10,7 +10,7 @@ public class ProveedorController {
         this.proveedorService = new ProveedorService();
     }
 
-    public ResponseDTO listarProveedores(String email) {
-        return proveedorService.listarProveedores(email);
+    public ResponseDTO listarProveedores() {
+        return proveedorService.listarProveedores();
     }
 }

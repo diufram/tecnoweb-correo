@@ -1,18 +1,22 @@
 package com.tecnoweb.correo.modules.productos;
 
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
+import com.tecnoweb.correo.modules.usuarios.UsuarioRepository;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Producto;
+import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.util.List;
 
 public class ProductoService {
 
     private final ProductoRepository productoRepository;
     private final AuditoriaService auditoriaService;
+    private final UsuarioRepository usuarioRepository;
 
     public ProductoService() {
         this.productoRepository = new ProductoRepository();
         this.auditoriaService = new AuditoriaService();
+        this.usuarioRepository = new UsuarioRepository();
     }
 
     public ResponseDTO crear(String[][] data, String email) {
@@ -33,7 +37,8 @@ public class ProductoService {
             producto.setStockActual(stockActual);
 
             Producto created = productoRepository.crear(producto);
-            auditoriaService.registrarAccion("CREAR_PRODUCTO", resumenProducto(created), email);
+            Usuario usuario = usuarioRepository.findByEmail(email);
+            auditoriaService.registrarAccion("CREAR_PRODUCTO", resumenProducto(created), usuario);
             return new ResponseDTO("Crear producto", productoToResponse(created), null);
         } catch (Exception e) {
             return new ResponseDTO("Crear producto", null, "Error al crear producto: " + e.getMessage());
@@ -65,14 +70,15 @@ public class ProductoService {
             }
 
             Producto updated = productoRepository.modificar(producto);
-            auditoriaService.registrarAccion("MODIFICAR_PRODUCTO", resumenProducto(updated), email);
+            Usuario usuario = usuarioRepository.findByEmail(email);
+            auditoriaService.registrarAccion("MODIFICAR_PRODUCTO", resumenProducto(updated), usuario);
             return new ResponseDTO("Modificar producto", productoToResponse(updated), null);
         } catch (Exception e) {
             return new ResponseDTO("Modificar producto", null, "Error al modificar producto: " + e.getMessage());
         }
     }
 
-    public ResponseDTO listarProductos(String email) {
+    public ResponseDTO listarProductos() {
         try {
             List<Producto> productos = productoRepository.listarProductos();
             return new ResponseDTO("Lista de productos", productosToResponse(productos), null);
@@ -92,7 +98,8 @@ public class ProductoService {
                 return new ResponseDTO("Desactivar producto", null, "Producto no encontrado");
             }
 
-            auditoriaService.registrarAccion("DESACTIVAR_PRODUCTO", resumenProducto(producto), email);
+            Usuario usuario = usuarioRepository.findByEmail(email);
+            auditoriaService.registrarAccion("DESACTIVAR_PRODUCTO", resumenProducto(producto), usuario);
             boolean deactivated = productoRepository.desactivar(id);
             if (!deactivated) {
                 return new ResponseDTO("Desactivar producto", null, "Producto no encontrado");

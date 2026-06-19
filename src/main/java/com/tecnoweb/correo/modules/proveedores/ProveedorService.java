@@ -12,7 +12,7 @@ public class ProveedorService {
         this.proveedorRepository = new ProveedorRepository();
     }
 
-    public ResponseDTO listarProveedores(String email) {
+    public ResponseDTO listarProveedores() {
         try {
             List<Proveedor> proveedores = proveedorRepository.listarProveedores();
             return new ResponseDTO("Lista de proveedores", proveedoresToResponse(proveedores), null);

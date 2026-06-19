@@ -1,22 +1,26 @@
 package com.tecnoweb.correo.modules.compras;
 
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
+import com.tecnoweb.correo.modules.usuarios.UsuarioRepository;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Compra;
 import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
 import com.tecnoweb.correo.shared.infra.db.models.Producto;
 import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
+import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.time.LocalDate;
 
 public class CompraService {
 
     private final CompraRepository compraRepository;
     private final AuditoriaService auditoriaService;
+    private final UsuarioRepository usuarioRepository;
 
     public CompraService() {
         this.compraRepository = new CompraRepository();
         this.auditoriaService = new AuditoriaService();
+        this.usuarioRepository = new UsuarioRepository();
     }
 
     public ResponseDTO enviarSolicitudCompra(String[][] data, String email) {

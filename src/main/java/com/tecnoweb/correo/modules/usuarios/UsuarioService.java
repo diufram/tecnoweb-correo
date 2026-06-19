@@ -3,6 +3,7 @@ package com.tecnoweb.correo.modules.usuarios;
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Cliente;
+import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.util.List;
 
 public class UsuarioService {
@@ -41,7 +42,8 @@ public class UsuarioService {
             cliente.setSaldoActual(parseDoubleOrDefault(getValue(data, "saldo_actual"), 0.0));
 
             Cliente created = usuarioRepository.create(cliente);
-            auditoriaService.registrarAccion("CREAR_USUARIO", resumenUsuario(created), created);
+            Usuario usuario = usuarioRepository.findByEmail(email);
+            auditoriaService.registrarAccion("CREAR_USUARIO", resumenUsuario(created), usuario);
             return new ResponseDTO("Crear usuario", usuarioToResponse(created), null);
         } catch (Exception e) {
             return new ResponseDTO("Crear usuario", null, "Error al crear usuario: " + e.getMessage());
@@ -103,7 +105,8 @@ public class UsuarioService {
             }
 
             Cliente updated = usuarioRepository.modificar(id, cliente);
-            auditoriaService.registrarAccion("MODIFICAR_USUARIO", resumenUsuario(updated), updated);
+            Usuario usuario = usuarioRepository.findByEmail(email);
+            auditoriaService.registrarAccion("MODIFICAR_USUARIO", resumenUsuario(updated), usuario);
             return new ResponseDTO("Modificar usuario", usuarioToResponse(updated), null);
         } catch (Exception e) {
             return new ResponseDTO("Modificar usuario", null, "Error al modificar usuario: " + e.getMessage());
@@ -121,7 +124,8 @@ public class UsuarioService {
                 return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
             }
 
-            auditoriaService.registrarAccion("DESACTIVAR_USUARIO", resumenUsuario(cliente), cliente);
+            Usuario usuario = usuarioRepository.findByEmail(email);
+            auditoriaService.registrarAccion("DESACTIVAR_USUARIO", resumenUsuario(cliente), usuario);
             boolean deactivated = usuarioRepository.desactivar(id);
             if (!deactivated) {
                 return new ResponseDTO("Desactivar usuario", null, "Usuario no encontrado");
@@ -133,7 +137,7 @@ public class UsuarioService {
         }
     }
 
-    public ResponseDTO listarUsuarios(String email) {
+    public ResponseDTO listarUsuarios() {
         try {
             List<Cliente> usuarios = usuarioRepository.listarUsuarios();
             return new ResponseDTO("Lista de usuarios", usuariosToResponse(usuarios), null);

@@ -22,7 +22,7 @@ public class UsuarioController {
         return usuarioService.desactivar(id, email);
     }
 
-    public ResponseDTO listarUsuarios(String email) {
-        return usuarioService.listarUsuarios(email);
+    public ResponseDTO listarUsuarios() {
+        return usuarioService.listarUsuarios();
     }
 }

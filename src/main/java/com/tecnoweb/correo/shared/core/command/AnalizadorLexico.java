@@ -66,28 +66,30 @@ public class AnalizadorLexico {
         ResponseDTO response = null;
 
         if ("LIST".equalsIgnoreCase(accion) && "proveedor".equalsIgnoreCase(entity)) {
-            response = proveedorController.listarProveedores(from);
-        } else if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
-            response = inventarioController.getComprasPendientes(from);
-        } else if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
-            response = auditoriaController.filtrarAuditoria(command.getAttributesValue(), from);
-        } else if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
-            response = usuarioController.listarUsuarios(from);
-        } else if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
-            response = productoController.listarProductos(from);
+            response = proveedorController.listarProveedores();
+        }
+        //USUARIO
+        else if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
+            response = usuarioController.listarUsuarios();
         } else if ("INSERT".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
             response = usuarioController.crear(command.getAttributesValue(), from);
         } else if ("UPDATE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
             response = usuarioController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), from);
         } else if ("DELETE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
             response = usuarioController.desactivar(getId(command.getAttributesValue()), from);
+        }
+        //PRODUCTO
+        else if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
+            response = productoController.listarProductos();
         } else if ("INSERT".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
             response = productoController.crear(command.getAttributesValue(), from);
         } else if ("UPDATE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
             response = productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue(), from);
         } else if ("DELETE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
             response = productoController.desactivar(getId(command.getAttributesValue()), from);
-        } else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+        }
+        //COMPRA
+        else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             response = compraController.enviarSolicitud(command.getAttributesValue(), from);
         } else if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             String estado = getValue(command.getAttributesValue(), "estado");
@@ -98,7 +100,17 @@ public class AnalizadorLexico {
             } else if ("RECHAZADO".equalsIgnoreCase(estado)) {
                 response = compraController.rechazarSolicitud(command.getAttributesValue(), from);
             }
-        } else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
+        }
+        //INVENTARIO
+        else if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
+            response = inventarioController.getComprasPendientes(from);
+        }
+        //AUDITORIA
+        else if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
+            response = auditoriaController.filtrarAuditoria(command.getAttributesValue(), from);
+        }
+        //VENTA
+        else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
             response = ventaController.pedidoCompra(command.getAttributesValue(), from);
         }
 
