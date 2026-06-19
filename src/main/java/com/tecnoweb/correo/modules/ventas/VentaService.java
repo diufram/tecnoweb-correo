@@ -29,7 +29,7 @@ public class VentaService {
         this.auditoriaService = new AuditoriaService();
     }
 
-    public ResponseDTO pedidoCompra(String[][] data, String email) {
+    public ResponseDTO pedidoCompra(String[][] data) {
         try {
             Long productoId = parseLong(getValue(data, "producto_id"));
             Integer cantidad = parseInt(getValue(data, "cantidad"));
@@ -49,9 +49,9 @@ public class VentaService {
                 return new ResponseDTO("Pedido de compra", null, "cuotas es obligatorio para CREDITO");
             }
 
-            Cliente cliente = ventaRepository.findClienteByEmail(email);
+            Cliente cliente = ventaRepository.findPrimerCliente();
             if (cliente == null) {
-                return new ResponseDTO("Pedido de compra", null, "El remitente no esta registrado como cliente");
+                return new ResponseDTO("Pedido de compra", null, "No hay cliente configurado en el sistema");
             }
 
             Inventario inventario = inventarioService.consultarStock(productoId, cantidad);

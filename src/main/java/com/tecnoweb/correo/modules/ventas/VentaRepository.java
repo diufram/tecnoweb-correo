@@ -41,6 +41,19 @@ public class VentaRepository {
         }
     }
 
+    public Cliente findPrimerCliente() {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Cliente> clientes = em.createQuery(
+                    "SELECT c FROM Cliente c ORDER BY c.id ASC",
+                    Cliente.class
+            ).setMaxResults(1).getResultList();
+            return clientes.isEmpty() ? null : clientes.get(0);
+        } finally {
+            em.close();
+        }
+    }
+
     public Venta crearTransaccion(Venta venta, PlanPago planPago) {
         EntityManager em = HibernateUtil.getEntityManager();
         try {

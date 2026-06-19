@@ -10,7 +10,7 @@ public class VentaController {
         this.ventaService = new VentaService();
     }
 
-    public ResponseDTO pedidoCompra(String[][] data, String email) {
-        return ventaService.pedidoCompra(data, email);
+    public ResponseDTO pedidoCompra(String[][] data) {
+        return ventaService.pedidoCompra(data);
     }
 }

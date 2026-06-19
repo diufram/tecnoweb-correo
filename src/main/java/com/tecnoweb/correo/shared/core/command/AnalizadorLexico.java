@@ -109,7 +109,7 @@ public class AnalizadorLexico {
         }
         //VENTA
         else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
-            response = ventaController.pedidoCompra(command.getAttributesValue(), from);
+            response = ventaController.pedidoCompra(command.getAttributesValue());
         }
 
         if (response == null) {
