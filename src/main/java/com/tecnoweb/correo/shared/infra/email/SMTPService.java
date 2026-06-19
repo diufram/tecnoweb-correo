@@ -92,8 +92,7 @@ public class SMTPService {
                 + helpSection("Producto",
                         "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[producto];</code></li>"
                                 + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</code></li>"
-                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>DELETE[producto:id=1];</code></li>")
+                                + "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];</code></li>")
                 + helpSection("Proveedor",
                         "<li><code style='background:#f1f5f9;padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0f172a;'>LIST[proveedor];</code></li>")
                 + helpSection("Compra",

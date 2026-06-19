@@ -210,7 +210,6 @@ Ejemplos:
 - `LIST[producto];`
 - `INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];`
 - `UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];`
-- `DELETE[producto:id=1];`
 - `LIST[proveedor];`
 - `INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];`
 - `UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];`
