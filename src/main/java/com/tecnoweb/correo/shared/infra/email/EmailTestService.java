@@ -27,15 +27,16 @@ public class EmailTestService {
                 "+591 70123456",
                 destinatario,
                 "CLI-001",
-                "TX-TEST-001");
+                "TX-TEST-123");
 
         SMTPService smtpService = new SMTPService();
 
         boolean tieneQr = pagoData.getQrBase64() != null && !pagoData.getQrBase64().isBlank();
         if (tieneQr) {
-            String[][] data = new String[][]{
-                    {"ID", "ESTADO", "PRODUCTO", "CANTIDAD", "TOTAL", "TIPO_PAGO", "TRANSACCION"},
-                    {"TEST", pagoData.getEstado(), "Producto de prueba", "1", "0.01", "CONTADO", pagoData.getIdTransaccion()}
+            String[][] data = new String[][] {
+                    { "ID", "ESTADO", "PRODUCTO", "CANTIDAD", "TOTAL", "TIPO_PAGO", "TRANSACCION" },
+                    { "TEST", pagoData.getEstado(), "Producto de prueba", "1", "0.01", "CONTADO",
+                            pagoData.getIdTransaccion() }
             };
             ResponseDTO response = new ResponseDTO("Pago con QR de prueba", data, null);
             response.setInlineImageBase64(pagoData.getQrBase64());

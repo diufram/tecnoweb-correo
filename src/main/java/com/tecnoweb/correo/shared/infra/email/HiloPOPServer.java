@@ -19,19 +19,15 @@ public class HiloPOPServer {
         this.analizadorLexico = new AnalizadorLexico();
     }
 
-    public void textoCuerpo(String emailTexto) {
-        analizadorLexico.procesar(emailTexto);
-    }
-
     public void run() {
         try {
-            processInbox();
+            procesar();
         } catch (Exception e) {
             AppLogger.error("POP3", "Error de conexion: " + e.getMessage());
         }
     }
 
-    private void processInbox() throws Exception {
+    private void procesar() throws Exception {
         Folder folder = null;
         javax.mail.Store store = null;
         try {
@@ -59,7 +55,7 @@ public class HiloPOPServer {
                     AppLogger.info("POP3", "Mensaje recibido de " + from + " | Asunto: " + subject);
 
                     String emailTexto = buildEmailTexto(subject, body, from);
-                    boolean aceptado = analizadorLexico.procesar(emailTexto);
+                    boolean aceptado = analizadorLexico.textoCuerpo(emailTexto);
 
                     message.setFlag(Flags.Flag.DELETED, true);
                     if (aceptado) {

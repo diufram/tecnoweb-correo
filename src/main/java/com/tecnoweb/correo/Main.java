@@ -47,7 +47,6 @@ public class Main {
                 0,
                 30,
                 TimeUnit.SECONDS);
-
         AppLogger.success("SISTEMA", "Hilo HiloPOPServer activo (cada 30s)");
     }
 

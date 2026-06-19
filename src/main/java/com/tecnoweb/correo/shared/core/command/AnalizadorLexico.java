@@ -41,17 +41,17 @@ public class AnalizadorLexico {
         this.reporteController = new ReporteController();
     }
 
-    public boolean procesar(String emailTexto) {
+    public boolean textoCuerpo(String emailTexto) {
         String from = extractEmail(emailTexto);
         String comandoTexto = stripEmail(emailTexto);
 
-        if (!isRegisteredSender(from)) {
+        if (!estaRegistrado(from)) {
             AppLogger.warning("POP3", "Mensaje rechazado por remitente no autorizado: " + from);
             smtpService.mensajeNoAutorizado(from);
             return false;
         }
 
-        String texto = textoCuerpo(comandoTexto);
+        String texto = textoC(comandoTexto);
         CommandDTO command = sintaxisComando(texto);
 
         if (command == null || command.getParameters() == null || command.getParameters().length == 0) {
@@ -71,7 +71,7 @@ public class AnalizadorLexico {
         if ("LIST".equalsIgnoreCase(accion) && "proveedor".equalsIgnoreCase(entity)) {
             response = proveedorController.listarProveedores();
         }
-        //USUARIO
+        // USUARIO
         else if ("LIST".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
             response = usuarioController.listarUsuarios();
         } else if ("INSERT".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
@@ -81,7 +81,7 @@ public class AnalizadorLexico {
         } else if ("DELETE".equalsIgnoreCase(accion) && "usuario".equalsIgnoreCase(entity)) {
             response = usuarioController.desactivar(getId(command.getAttributesValue()));
         }
-        //PRODUCTO
+        // PRODUCTO
         else if ("LIST".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
             response = productoController.listarProductos();
         } else if ("INSERT".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
@@ -89,7 +89,7 @@ public class AnalizadorLexico {
         } else if ("UPDATE".equalsIgnoreCase(accion) && "producto".equalsIgnoreCase(entity)) {
             response = productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue());
         }
-        //COMPRA
+        // COMPRA
         else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             response = compraController.enviarSolicitud(command.getAttributesValue());
         } else if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
@@ -102,19 +102,19 @@ public class AnalizadorLexico {
                 response = compraController.rechazarSolicitud(command.getAttributesValue());
             }
         }
-        //INVENTARIO
+        // INVENTARIO
         else if ("LIST".equalsIgnoreCase(accion) && "compra_pendiente".equalsIgnoreCase(entity)) {
             response = inventarioController.getComprasPendientes();
         }
-        //AUDITORIA
+        // AUDITORIA
         else if ("LIST".equalsIgnoreCase(accion) && "auditoria".equalsIgnoreCase(entity)) {
             response = auditoriaController.filtrarAuditoria(command.getAttributesValue());
         }
-        //VENTA
+        // VENTA
         else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
             response = ventaController.pedidoCompra(command.getAttributesValue());
         }
-        //REPORTE
+        // REPORTE
         else if ("LIST".equalsIgnoreCase(accion) && "reporte".equalsIgnoreCase(entity)) {
             response = reporteController.reporte(command.getAttributesValue());
         }
@@ -132,7 +132,7 @@ public class AnalizadorLexico {
         return lexer.analizarMensaje(texto);
     }
 
-    public String textoCuerpo(String emailTexto) {
+    public String textoC(String emailTexto) {
         return emailTexto == null ? "" : emailTexto.trim();
     }
 
@@ -191,7 +191,7 @@ public class AnalizadorLexico {
         return null;
     }
 
-    private boolean isRegisteredSender(String email) {
+    private boolean estaRegistrado(String email) {
         String normalizedEmail = normalizeEmail(email);
         if (normalizedEmail.isBlank()) {
             return false;
@@ -201,8 +201,7 @@ public class AnalizadorLexico {
         try {
             Long count = em.createQuery(
                     "SELECT COUNT(u) FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)",
-                    Long.class
-            ).setParameter("email", normalizedEmail).getSingleResult();
+                    Long.class).setParameter("email", normalizedEmail).getSingleResult();
             return count > 0;
         } finally {
             em.close();
