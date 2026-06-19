@@ -132,6 +132,9 @@ public class SMTPService {
                                 "Obligatorios: cliente_id, producto, cantidad, tipo_pago. producto y cantidad son arrays y deben tener el mismo tamano. Genera un QR por el total y una unica cuota.")
                                 + commandItem("INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CREDITO,cuotas=3];",
                                         "Para CREDITO tambien es obligatorio: cuotas. Genera plan de pago con N cuotas y QR solo para la primera cuota."))
+                + helpSection("Pago",
+                        commandItem("INSERT[pago:venta_id=1];",
+                                "Genera o regenera el QR de la siguiente cuota pendiente de la venta indicada. Actualiza el paymentNumber vigente en la cuota."))
                 + helpSection("Reporte",
                         commandItem("LIST[reporte];", "Genera reporte general si no se envia tipo.")
                                 + commandItem("LIST[reporte:tipo=general];",

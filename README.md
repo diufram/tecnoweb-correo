@@ -188,6 +188,7 @@ Entidades aceptadas por comando:
 - `compra_pendiente`
 - `auditoria`
 - `venta`
+- `pago`
 - `reporte`
 
 Campos principales por entidad:
@@ -199,6 +200,7 @@ Campos principales por entidad:
 - `compra_pendiente`: solo `LIST[compra_pendiente];`.
 - `auditoria`: `accion`, `desde`, `hasta`, `email_usuario`.
 - `venta`: `cliente_id`, `producto`, `cantidad`, `tipo_pago`, `cuotas`.
+- `pago`: `venta_id`.
 - `reporte`: `tipo`, `desde`, `hasta`, `umbral`, `dias`.
 
 Estados validos para `compra`:
@@ -222,6 +224,7 @@ PagoFacil:
 - En venta a credito se crea el plan con N cuotas y se genera QR solo para la primera cuota.
 - El codigo unico enviado como `paymentNumber` a PagoFacil se guarda en `cuota.id_transaccion_pago_facil`.
 - En credito, solo la primera cuota queda con `id_transaccion_pago_facil`; las demas quedan pendientes para futuros pagos.
+- Para pagar o regenerar el QR de la siguiente cuota pendiente, enviar `INSERT[pago:venta_id=ID];`. El sistema actualiza el `paymentNumber` vigente de esa cuota y devuelve el nuevo QR.
 
 Callback PagoFacil:
 
@@ -261,6 +264,7 @@ Ejemplos:
 - `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
 - `INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CONTADO];`
 - `INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CREDITO,cuotas=3];`
+- `INSERT[pago:venta_id=1];`
 - `LIST[reporte];`
 - `LIST[reporte:tipo=general];`
 - `LIST[reporte:tipo=ventas,desde=2026-01-01,hasta=2026-12-31];`
