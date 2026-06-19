@@ -6,16 +6,15 @@ package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.EmailTestService;
-import com.tecnoweb.correo.shared.infra.email.HiloPOPServer;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
+@SpringBootApplication
+@EnableScheduling
 public class Main {
-
-    private static ScheduledExecutorService scheduler;
 
     public static void main(String[] args) {
         LoggingConfigurator.configure();
@@ -39,16 +38,8 @@ public class Main {
             return;
         }
 
-        HiloPOPServer hiloPOPServer = new HiloPOPServer();
-
-        scheduler = Executors.newScheduledThreadPool(1);
-        scheduler.scheduleAtFixedRate(
-                hiloPOPServer::run,
-                0,
-                30,
-                TimeUnit.SECONDS);
-
-        AppLogger.success("SISTEMA", "Hilo HiloPOPServer activo (cada 30s)");
+        SpringApplication.run(Main.class, args);
+        AppLogger.success("SISTEMA", "Servidor Spring Boot activo en puerto 8080");
     }
 
     private static boolean hasArg(String[] args, String expected) {
@@ -68,11 +59,5 @@ public class Main {
         }
         return null;
     }
-
-    public static void shutdown() {
-        if (scheduler != null) {
-            scheduler.shutdown();
-            AppLogger.success("SISTEMA", "Scheduler detenido");
-        }
-    }
 }
+
