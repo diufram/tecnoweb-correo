@@ -36,7 +36,7 @@ public class CommandDTO {
         if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
             return new String[0];
         }
-        String[] atributos = this.parameters[1].split(",");
+        String[] atributos = splitAttributes(this.parameters[1]);
 
         for (int i = 0; i < atributos.length; i++) {
             String[] parts = atributos[i].split("=", 2);
@@ -49,7 +49,7 @@ public class CommandDTO {
         if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
             return new String[0][0];
         }
-        String[] atributos = this.parameters[1].split(",");
+        String[] atributos = splitAttributes(this.parameters[1]);
         String[][] atributosValor = new String[atributos.length][2];
 
         for (int i = 0; i < atributosValor.length; i++) {
@@ -65,7 +65,7 @@ public class CommandDTO {
             return "";
         }
         String atr = "";
-        String[] atributos = this.parameters[1].split(",");
+        String[] atributos = splitAttributes(this.parameters[1]);
 
         for (int i = 0; i < atributos.length - 1; i++) {
             atr = atr + atributos[i].split("=", 2)[0] + ", ";
@@ -78,7 +78,7 @@ public class CommandDTO {
         if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
             return "[]";
         }
-        String[] atributos = this.parameters[1].split(",");
+        String[] atributos = splitAttributes(this.parameters[1]);
         String[][] atributosValor = new String[atributos.length][2];
         String atrv = "[\n";
         for (int i = 0; i < atributosValor.length; i++) {
@@ -87,5 +87,28 @@ public class CommandDTO {
         }
         atrv = atrv + "]";
         return atrv;
+    }
+
+    private static String[] splitAttributes(String value) {
+        java.util.List<String> attributes = new java.util.ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int bracketDepth = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '[') {
+                bracketDepth++;
+            } else if (ch == ']' && bracketDepth > 0) {
+                bracketDepth--;
+            }
+
+            if (ch == ',' && bracketDepth == 0) {
+                attributes.add(current.toString());
+                current.setLength(0);
+            } else {
+                current.append(ch);
+            }
+        }
+        attributes.add(current.toString());
+        return attributes.toArray(new String[0]);
     }
 }

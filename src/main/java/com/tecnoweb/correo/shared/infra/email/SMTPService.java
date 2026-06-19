@@ -128,10 +128,10 @@ public class SMTPService {
                                         "LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];",
                                         "Filtros opcionales: accion, desde, hasta, email_usuario. Fechas: yyyy-MM-dd o yyyy-MM-ddTHH:mm:ss."))
                 + helpSection("Venta",
-                        commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];",
-                                "Obligatorios: producto_id, cantidad, tipo_pago. tipo_pago: CONTADO o CREDITO.")
-                                + commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];",
-                                        "Para CREDITO tambien es obligatorio: cuotas."))
+                        commandItem("INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CONTADO];",
+                                "Obligatorios: cliente_id, producto, cantidad, tipo_pago. producto y cantidad son arrays y deben tener el mismo tamano. Genera un QR por el total y una unica cuota.")
+                                + commandItem("INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CREDITO,cuotas=3];",
+                                        "Para CREDITO tambien es obligatorio: cuotas. Genera plan de pago con N cuotas y QR solo para la primera cuota."))
                 + helpSection("Reporte",
                         commandItem("LIST[reporte];", "Genera reporte general si no se envia tipo.")
                                 + commandItem("LIST[reporte:tipo=general];",
@@ -217,6 +217,7 @@ public class SMTPService {
         String cantidad = getValue(data, "CANTIDAD");
         String total = getValue(data, "TOTAL");
         String tipoPago = getValue(data, "TIPO_PAGO");
+        String paymentNumber = getValue(data, "PAYMENT_NUMBER");
         String transaccion = getValue(data, "TRANSACCION");
 
         String pillBg = "#fef3c7";
@@ -235,6 +236,7 @@ public class SMTPService {
                 + "' alt='QR PagoFacil' style='display:block;width:290px;max-width:100%;height:auto;border-radius:10px;'/>"
                 + "</div></div>"
                 + kv("Venta", id)
+                + kv("PaymentNumber", paymentNumber)
                 + kv("Transaccion", transaccion)
                 + kv("Producto", producto)
                 + kv("Cantidad", cantidad)

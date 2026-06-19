@@ -63,6 +63,7 @@ public class InventarioRepository {
             return em.createQuery(
                     "SELECT i FROM Inventario i "
                             + "JOIN FETCH i.lote l "
+                            + "JOIN FETCH i.producto p "
                             + "WHERE i.producto.id = :productoId AND i.cantidadDisponible > 0 "
                             + "ORDER BY l.fechaVencimiento ASC",
                     Inventario.class

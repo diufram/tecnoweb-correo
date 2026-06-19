@@ -28,6 +28,18 @@ public class VentaRepository {
         }
     }
 
+    public Cliente findClienteById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            return em.find(Cliente.class, id);
+        } finally {
+            em.close();
+        }
+    }
+
     public Propietario findPropietario() {
         EntityManager em = HibernateUtil.getEntityManager();
         try {

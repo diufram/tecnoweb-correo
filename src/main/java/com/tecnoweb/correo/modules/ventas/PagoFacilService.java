@@ -95,7 +95,7 @@ public class PagoFacilService {
                 String transactionId = values.optString("transactionId", idTransaccion);
                 String qrBase64 = values.optString("qrBase64", "");
                 String estado = values.optInt("status", 1) == 1 ? "PENDIENTE" : "ERROR";
-                return new PagoData(transactionId, qrBase64, estado);
+                return new PagoData(transactionId, idTransaccion, qrBase64, estado);
             }
         } catch (IOException e) {
             throw new IllegalStateException("Error de red al generar QR: " + e.getMessage(), e);
@@ -148,8 +148,12 @@ public class PagoFacilService {
         }
     }
 
-    private static String generarIdTransaccion() {
+    public static String generarPaymentNumber() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+    }
+
+    private static String generarIdTransaccion() {
+        return generarPaymentNumber();
     }
 
     private static String normalizeUrl(String url) {
@@ -181,17 +185,23 @@ public class PagoFacilService {
 
     public static class PagoData {
         private final String idTransaccion;
+        private final String paymentNumber;
         private final String qrBase64;
         private final String estado;
 
-        public PagoData(String idTransaccion, String qrBase64, String estado) {
+        public PagoData(String idTransaccion, String paymentNumber, String qrBase64, String estado) {
             this.idTransaccion = idTransaccion;
+            this.paymentNumber = paymentNumber;
             this.qrBase64 = qrBase64;
             this.estado = estado;
         }
 
         public String getIdTransaccion() {
             return idTransaccion;
+        }
+
+        public String getPaymentNumber() {
+            return paymentNumber;
         }
 
         public String getQrBase64() {

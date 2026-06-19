@@ -13,7 +13,9 @@ import com.tecnoweb.correo.shared.infra.db.models.VentaDetalle;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class VentaService {
 
@@ -31,16 +33,17 @@ public class VentaService {
 
     public ResponseDTO pedidoCompra(String[][] data) {
         try {
-            Long productoId = parseLong(getValue(data, "producto_id"));
-            Integer cantidad = parseInt(getValue(data, "cantidad"));
+            Long clienteId = parseLong(getValue(data, "cliente_id"));
+            List<Long> productos = parseLongArray(getValue(data, "producto"));
+            List<Integer> cantidades = parseIntArray(getValue(data, "cantidad"));
             String tipoPago = getValue(data, "tipo_pago");
             Integer cuotas = parseInt(getValue(data, "cuotas"));
 
-            if (productoId == null || cantidad == null || tipoPago == null) {
-                return new ResponseDTO("Pedido de compra", null, "producto_id, cantidad y tipo_pago son obligatorios");
+            if (clienteId == null || productos.isEmpty() || cantidades.isEmpty() || tipoPago == null) {
+                return new ResponseDTO("Pedido de compra", null, "cliente_id, producto=[...] cantidad=[...] y tipo_pago son obligatorios");
             }
-            if (cantidad <= 0) {
-                return new ResponseDTO("Pedido de compra", null, "cantidad debe ser mayor a cero");
+            if (productos.size() != cantidades.size()) {
+                return new ResponseDTO("Pedido de compra", null, "producto y cantidad deben tener la misma cantidad de elementos");
             }
             if (!"CONTADO".equalsIgnoreCase(tipoPago) && !"CREDITO".equalsIgnoreCase(tipoPago)) {
                 return new ResponseDTO("Pedido de compra", null, "tipo_pago debe ser CONTADO o CREDITO");
@@ -49,18 +52,38 @@ public class VentaService {
                 return new ResponseDTO("Pedido de compra", null, "cuotas es obligatorio para CREDITO");
             }
 
-            Cliente cliente = ventaRepository.findPrimerCliente();
+            Map<Long, Integer> totalPorProducto = new LinkedHashMap<>();
+            for (int i = 0; i < productos.size(); i++) {
+                Long productoId = productos.get(i);
+                Integer cantidad = cantidades.get(i);
+                if (productoId == null || cantidad == null || cantidad <= 0) {
+                    return new ResponseDTO("Pedido de compra", null, "Todos los productos y cantidades deben ser validos y mayores a cero");
+                }
+                totalPorProducto.merge(productoId, cantidad, Integer::sum);
+            }
+
+            for (Map.Entry<Long, Integer> entry : totalPorProducto.entrySet()) {
+                if (!inventarioService.consultarStock(entry.getKey(), entry.getValue())) {
+                    return new ResponseDTO("Pedido de compra", null, "Stock insuficiente para producto_id=" + entry.getKey());
+                }
+            }
+
+            List<VentaItem> items = new ArrayList<>();
+            for (int i = 0; i < productos.size(); i++) {
+                Long productoId = productos.get(i);
+                Integer cantidad = cantidades.get(i);
+                Inventario inventario = inventarioService.obtenerInventario(productoId);
+                if (inventario == null) {
+                    return new ResponseDTO("Pedido de compra", null, "No se encontro inventario para producto_id=" + productoId);
+                }
+                Double precioUnitario = inventario.getCostoUnitarioLote();
+                String productoNombre = inventario.getProducto() == null ? "" : inventario.getProducto().getNombreComercial();
+                items.add(new VentaItem(productoId, productoNombre, cantidad, inventario, precioUnitario, calcularTotalVenta(precioUnitario, cantidad)));
+            }
+
+            Cliente cliente = ventaRepository.findClienteById(clienteId);
             if (cliente == null) {
-                return new ResponseDTO("Pedido de compra", null, "No hay cliente configurado en el sistema");
-            }
-
-            if (!inventarioService.consultarStock(productoId, cantidad)) {
-                return new ResponseDTO("Pedido de compra", null, "Stock insuficiente para el producto solicitado");
-            }
-
-            Inventario inventario = inventarioService.obtenerInventario(productoId);
-            if (inventario == null) {
-                return new ResponseDTO("Pedido de compra", null, "No se encontro inventario para el producto solicitado");
+                return new ResponseDTO("Pedido de compra", null, "Cliente no encontrado");
             }
 
             Propietario propietario = ventaRepository.findPropietario();
@@ -68,8 +91,7 @@ public class VentaService {
                 return new ResponseDTO("Pedido de compra", null, "No hay propietario configurado en el sistema");
             }
 
-            Double precioUnitario = inventario.getCostoUnitarioLote();
-            Double total = calcularTotalVenta(precioUnitario, cantidad);
+            Double total = items.stream().mapToDouble(VentaItem::subtotal).sum();
 
             Venta venta = new Venta();
             venta.setEstadoVenta("PENDIENTE_PAGO");
@@ -78,39 +100,47 @@ public class VentaService {
             venta.setCliente(cliente);
             venta.setPropietarioVenta(propietario);
 
-            VentaDetalle detalle = prepararDetalleVenta(venta, inventario, cantidad, precioUnitario);
-            venta.getDetalles().add(detalle);
+            for (VentaItem item : items) {
+                venta.getDetalles().add(prepararDetalleVenta(venta, item.inventario(), item.cantidad(), item.precioUnitario()));
+            }
 
-            String concepto = "Venta producto " + productoId;
+            boolean credito = "CREDITO".equalsIgnoreCase(tipoPago);
+            Double montoQr = credito ? calcularMontoPrimeraCuota(total, cuotas) : total;
+            String paymentNumber = PagoFacilService.generarPaymentNumber();
+            String concepto = credito
+                    ? "Primera cuota venta SanaMed - " + items.size() + " productos"
+                    : "Venta SanaMed - " + items.size() + " productos";
             PagoFacilService.PagoData pagoData = pagoFacilService.generarQr(
-                    total,
+                    montoQr,
                     concepto,
                     cliente.getName(),
                     cliente.getCiNit(),
                     cliente.getTelefono(),
                     cliente.getEmail(),
                     String.valueOf(cliente.getId()),
-                    null
+                    paymentNumber
             );
 
-            boolean reservado = inventarioService.reservarStock(productoId, cantidad);
-            if (!reservado) {
-                return new ResponseDTO("Pedido de compra", null, "No se pudo reservar stock");
+            for (VentaItem item : items) {
+                boolean reservado = inventarioService.reservarStock(item.productoId(), item.cantidad());
+                if (!reservado) {
+                    return new ResponseDTO("Pedido de compra", null, "No se pudo reservar stock para producto_id=" + item.productoId());
+                }
             }
 
             PlanPago planPago;
-            if ("CREDITO".equalsIgnoreCase(tipoPago)) {
-                planPago = crearPlanPagoCredito(venta, total, cuotas, pagoData.getIdTransaccion());
+            if (credito) {
+                planPago = crearPlanPagoCredito(venta, total, cuotas, pagoData.getPaymentNumber());
             } else {
-                planPago = crearPlanPagoContado(venta, total, pagoData.getIdTransaccion());
+                planPago = crearPlanPagoContado(venta, total, pagoData.getPaymentNumber());
             }
 
             Venta created = ventaRepository.crearTransaccion(venta, planPago);
-            auditoriaService.registrarAccion("PEDIDO_VENTA", resumenVenta(created, pagoData.getIdTransaccion(), tipoPago), cliente);
+            auditoriaService.registrarAccion("PEDIDO_VENTA", resumenVenta(created, pagoData.getPaymentNumber(), tipoPago), cliente);
 
             ResponseDTO response = new ResponseDTO(
                     "Pedido de compra",
-                    ventaToResponse(created, detalle, pagoData, tipoPago, planPago.getCuotas().size()),
+                    ventaToResponse(created, cliente, items, pagoData, tipoPago, planPago.getCuotas().size(), montoQr),
                     null
             );
             response.setInlineImageBase64(pagoData.getQrBase64());
@@ -126,6 +156,10 @@ public class VentaService {
 
     private Double calcularTotalVenta(Double precioUnitario, Integer cantidad) {
         return precioUnitario * cantidad;
+    }
+
+    private Double calcularMontoPrimeraCuota(Double total, int cuotas) {
+        return Math.round((total / cuotas) * 100.0) / 100.0;
     }
 
     private VentaDetalle prepararDetalleVenta(Venta venta, Inventario inventario, Integer cantidad, Double precioUnitario) {
@@ -168,29 +202,34 @@ public class VentaService {
             cuota.setMonto(i == cuotas ? total - (montoCuota * (cuotas - 1)) : montoCuota);
             cuota.setFechaVencimiento(LocalDate.now().plusMonths(i));
             cuota.setEstadoCuota("PENDIENTE");
-            cuota.setIdTransaccionPagoFacil(idTransaccion + "-" + i);
+            cuota.setIdTransaccionPagoFacil(i == 1 ? idTransaccion : null);
             cuota.setPlanPago(plan);
             plan.getCuotas().add(cuota);
         }
         return plan;
     }
 
-    private static String[][] ventaToResponse(Venta venta, VentaDetalle detalle, PagoFacilService.PagoData pagoData, String tipoPago, Integer cantidadCuotas) {
+    private static String[][] ventaToResponse(Venta venta, Cliente cliente, List<VentaItem> items, PagoFacilService.PagoData pagoData, String tipoPago, Integer cantidadCuotas, Double montoQr) {
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{"ID", "ESTADO", "FECHA", "CLIENTE", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "TOTAL", "TIPO_PAGO", "CUOTAS", "TRANSACCION"});
-        rows.add(new String[]{
-                String.valueOf(venta.getId()),
-                safe(venta.getEstadoVenta()),
-                String.valueOf(venta.getFecha()),
-                safe(venta.getCliente().getName()),
-                safe(detalle.getInventario().getProducto().getNombreComercial()),
-                String.valueOf(detalle.getCantidad()),
-                String.valueOf(detalle.getPrecioUnitario()),
-                String.valueOf(venta.getTotal()),
-                safe(tipoPago),
-                cantidadCuotas == null ? "" : String.valueOf(cantidadCuotas),
-                safe(pagoData.getIdTransaccion())
-        });
+        rows.add(new String[]{"ID", "ESTADO", "FECHA", "CLIENTE", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "SUBTOTAL", "TOTAL", "MONTO_QR", "TIPO_PAGO", "CUOTAS", "PAYMENT_NUMBER", "TRANSACCION"});
+        for (VentaItem item : items) {
+            rows.add(new String[]{
+                    String.valueOf(venta.getId()),
+                    safe(venta.getEstadoVenta()),
+                    String.valueOf(venta.getFecha()),
+                    safe(cliente.getName()),
+                    safe(item.productoNombre()),
+                    String.valueOf(item.cantidad()),
+                    String.valueOf(item.precioUnitario()),
+                    String.valueOf(item.subtotal()),
+                    String.valueOf(venta.getTotal()),
+                    String.valueOf(montoQr),
+                    safe(tipoPago),
+                    cantidadCuotas == null ? "" : String.valueOf(cantidadCuotas),
+                    safe(pagoData.getPaymentNumber()),
+                    safe(pagoData.getIdTransaccion())
+            });
+        }
         return rows.toArray(new String[0][]);
     }
 
@@ -207,6 +246,41 @@ public class VentaService {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private static List<Long> parseLongArray(String value) {
+        List<Long> result = new ArrayList<>();
+        for (String item : parseArray(value)) {
+            result.add(parseLong(item));
+        }
+        return result;
+    }
+
+    private static List<Integer> parseIntArray(String value) {
+        List<Integer> result = new ArrayList<>();
+        for (String item : parseArray(value)) {
+            result.add(parseInt(item));
+        }
+        return result;
+    }
+
+    private static List<String> parseArray(String value) {
+        List<String> result = new ArrayList<>();
+        if (value == null || value.isBlank()) {
+            return result;
+        }
+        String cleaned = value.trim();
+        if (!cleaned.startsWith("[") || !cleaned.endsWith("]")) {
+            return result;
+        }
+        String content = cleaned.substring(1, cleaned.length() - 1).trim();
+        if (content.isBlank()) {
+            return result;
+        }
+        for (String item : content.split(",")) {
+            result.add(item.trim());
+        }
+        return result;
     }
 
     private static Integer parseInt(String value) {
@@ -231,5 +305,8 @@ public class VentaService {
 
     private static String safe(String value) {
         return value == null ? "" : value;
+    }
+
+    private record VentaItem(Long productoId, String productoNombre, Integer cantidad, Inventario inventario, Double precioUnitario, Double subtotal) {
     }
 }

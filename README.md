@@ -5,9 +5,11 @@ El sistema recibe correos (POP3), interpreta comandos en el asunto y responde re
 
 ## Estado actual
 
-- Core nuevo activo en arquitectura modular (`shared/core`, `shared/infra`, `modules/*`).
-- Flujo principal: `ClientPOP3` -> `EmailCommandApplicationService` -> `CommandDispatcher` -> `ClientSMTP`.
-- Compatibilidad incremental: comandos no migrados aun pasan por fallback legacy (`LegacyCommandBridge`).
+- Arquitectura modular activa (`shared/core`, `shared/infra`, `modules/*`).
+- Flujo principal: `HiloPOPServer` -> `AnalizadorLexico` -> controladores de modulo -> `SMTPService`.
+- POP3 revisa el inbox por polling cada 5 segundos.
+- SMTP responde bajo demanda por cada comando procesado.
+- POP3 y SMTP tienen timeouts para evitar bloqueos largos de red.
 
 ## Requisitos
 
@@ -43,6 +45,11 @@ HIBERNATE_FORMAT_SQL=false
 APP_LOG_FORMAT=maven
 APP_LOG_LEVEL=INFO
 APP_LOG_COLORS=true
+
+URL_PAGO_FASIL=https://api.example.com/
+URL_CALLBACK=https://tu-callback.example.com/pagofacil
+TC_TOKEN_SECRET=secret_example
+TC_TOKEN_SERVICE=service_example
 ```
 
 ### Variables de logging
@@ -53,6 +60,9 @@ APP_LOG_COLORS=true
 - `APP_LOG_FORMAT`: `maven` (formato `[INFO] ...`) o `jul` (formato Java estandar).
 - `APP_LOG_LEVEL`: nivel global de logs (`INFO`, `WARNING`, `SEVERE`, etc.).
 - `APP_LOG_COLORS`: `true/false` para colorear niveles cuando `APP_LOG_FORMAT=maven`.
+- `URL_PAGO_FASIL`: URL base de PagoFacil.
+- `URL_CALLBACK`: URL de callback enviada a PagoFacil.
+- `TC_TOKEN_SECRET` y `TC_TOKEN_SERVICE`: credenciales de autenticacion de PagoFacil.
 
 ## Comandos de ejecucion
 
@@ -136,10 +146,7 @@ Antes de procesar cualquier comando por correo, el sistema valida que el remiten
 
 Si el correo no esta registrado, el sistema responde con un error de autorizacion y no ejecuta la accion solicitada.
 
-Luego de esa validacion global, cada modulo puede aplicar reglas adicionales por rol. Por ejemplo:
-
-- Ventas requieren que el remitente sea `cliente`.
-- Compras, inventario y auditoria requieren los roles correspondientes (`propietario` o `proveedor`).
+Luego de esa validacion global, cada modulo aplica sus propias validaciones de datos.
 
 ## Comandos por email
 
@@ -165,7 +172,9 @@ Reglas del parser:
 - El `;` final es opcional.
 - Los campos se escriben como `campo=valor`.
 - Los campos se separan con coma.
-- Los valores no deben contener comas ni punto y coma.
+- Los arrays se escriben como `[1,2,3]`.
+- Las comas dentro de arrays no separan atributos.
+- Los valores simples no deben contener punto y coma.
 - Los nombres de entidad son singulares.
 
 Entidades aceptadas por comando:
@@ -177,16 +186,18 @@ Entidades aceptadas por comando:
 - `compra_pendiente`
 - `auditoria`
 - `venta`
+- `reporte`
 
 Campos principales por entidad:
 
-- `usuario`: `id`, `name`, `email`, `ci_nit`, `direccion`, `telefono`, `linea_credito`, `saldo_actual`.
+- `usuario`: `id`, `tipo`, `nombre`, `email`, `ci_nit`, `direccion`, `telefono`, `nit_facturacion`, `linea_credito`, `saldo_actual`, `empresa`.
 - `producto`: `id`, `nombre_comercial`, `stock_actual`.
-- `proveedor`: solo `LIST[proveedor];`.
+- `proveedor`: solo `LIST[proveedor];`. Para crear, modificar o desactivar proveedores se usa `usuario` con `tipo=proveedor`.
 - `compra`: `id`, `proveedor_id`, `producto_id`, `cantidad`, `precio_unitario`, `observaciones`, `estado`.
 - `compra_pendiente`: solo `LIST[compra_pendiente];`.
 - `auditoria`: `accion`, `desde`, `hasta`, `email_usuario`.
-- `venta`: `producto_id`, `cantidad`, `tipo_pago`, `cuotas`.
+- `venta`: `cliente_id`, `producto`, `cantidad`, `tipo_pago`, `cuotas`.
+- `reporte`: `tipo`, `desde`, `hasta`, `umbral`, `dias`.
 
 Estados validos para `compra`:
 
@@ -201,11 +212,22 @@ Valores validos para `venta.tipo_pago`:
 
 Si `tipo_pago=CREDITO`, el campo `cuotas` es obligatorio.
 
+En venta, `cliente_id` identifica al cliente de la venta. `producto` y `cantidad` son arrays y deben tener el mismo tamano. Ejemplo: `producto=[1,2]` y `cantidad=[10,20]` vende 10 unidades del producto 1 y 20 unidades del producto 2.
+
+PagoFacil:
+
+- En venta al contado se genera un QR por el total completo.
+- En venta a credito se crea el plan con N cuotas y se genera QR solo para la primera cuota.
+- El codigo unico enviado como `paymentNumber` a PagoFacil se guarda en `cuota.id_transaccion_pago_facil`.
+- En credito, solo la primera cuota queda con `id_transaccion_pago_facil`; las demas quedan pendientes para futuros pagos.
+
 Ejemplos:
 
 - `LIST[usuario];`
-- `INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];`
-- `UPDATE[usuario:id=1,telefono=77777777];`
+- `INSERT[usuario:tipo=cliente,nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,nit_facturacion=123,linea_credito=1000,saldo_actual=0];`
+- `INSERT[usuario:tipo=proveedor,nombre=Proveedor Uno,email=proveedor@test.com,ci_nit=987,direccion=Av Industrial,telefono=71111111,empresa=FarmaBol SRL];`
+- `UPDATE[usuario:id=1,nombre=Juan Perez,email=juan@test.com,ci_nit=123,direccion=Av Siempre Viva,telefono=77777777,nit_facturacion=123,linea_credito=1500,saldo_actual=200];`
+- `UPDATE[usuario:id=7,nombre=Proveedor Uno,email=proveedor@test.com,ci_nit=987,direccion=Av Industrial,telefono=71111111,empresa=FarmaBol SRL];`
 - `DELETE[usuario:id=1];`
 - `LIST[producto];`
 - `INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];`
@@ -218,11 +240,11 @@ Ejemplos:
 - `LIST[compra_pendiente];`
 - `LIST[auditoria];`
 - `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
-- `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];`
-- `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];`
+- `INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CONTADO];`
+- `INSERT[venta:cliente_id=1,producto=[1,2],cantidad=[2,1],tipo_pago=CREDITO,cuotas=3];`
 - `LIST[reporte];`
 - `LIST[reporte:tipo=general];`
-- `LIST[reporte:tipo=ventas];`
+- `LIST[reporte:tipo=ventas,desde=2026-01-01,hasta=2026-12-31];`
 - `LIST[reporte:tipo=compras];`
 - `LIST[reporte:tipo=inventario];`
 - `LIST[reporte:tipo=usuarios];`
@@ -255,6 +277,20 @@ Nombres fisicos esperados en PostgreSQL:
 
 ## Notas operativas
 
-- POP3 funciona por polling periodico (no push).
+- POP3 funciona por polling periodico cada 5 segundos (no push).
 - SMTP puede requerir auth, whitelist o relay permitido segun proveedor.
 - El proyecto usa Hibernate con `hbm2ddl.auto=update`.
+- POP3 y SMTP usan timeouts de red de 10 segundos para evitar bloqueos indefinidos.
+- Los logs muestran tiempos de conexion POP3, lectura de mensajes, procesamiento por mensaje, ciclo POP3 completo y envio SMTP.
+
+## Seeders
+
+Los seeders cargan datos iniciales solo si la tabla correspondiente esta vacia:
+
+- `ClienteSeeder`: clientes de prueba.
+- `PropietarioSeeder`: propietario/admin principal.
+- `ProveedorSeeder`: proveedores de prueba.
+- `ProductoSeeder`: productos, incluyendo productos con stock bajo para probar reportes.
+- `LoteSeeder`: lotes, incluyendo lotes proximos a vencer.
+- `InventarioSeeder`: inventario disponible por producto/lote.
+- `CompraSeeder`: compras en estados `SOLICITUD`, `CONTRA_OFERTA`, `APROBADO` y `RECHAZADO`.

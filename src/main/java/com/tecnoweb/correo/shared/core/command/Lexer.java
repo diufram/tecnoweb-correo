@@ -71,19 +71,42 @@ public class Lexer {
 
     private String[] extractAttributes(String input) {
         int start = input.indexOf(':') + 1;
-        int end = input.indexOf(']');
-        return input.substring(start, end).split(",");
+        int end = input.lastIndexOf(']');
+        return splitAttributes(input.substring(start, end));
     }
 
     private String[] extractKeyValues(String input) {
         int start = input.indexOf(':') + 1;
-        int end = input.indexOf(']');
-        return input.substring(start, end).split(",");
+        int end = input.lastIndexOf(']');
+        return splitAttributes(input.substring(start, end));
+    }
+
+    private String[] splitAttributes(String value) {
+        java.util.List<String> attributes = new java.util.ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int bracketDepth = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '[') {
+                bracketDepth++;
+            } else if (ch == ']' && bracketDepth > 0) {
+                bracketDepth--;
+            }
+
+            if (ch == ',' && bracketDepth == 0) {
+                attributes.add(current.toString());
+                current.setLength(0);
+            } else {
+                current.append(ch);
+            }
+        }
+        attributes.add(current.toString());
+        return attributes.toArray(new String[0]);
     }
 
     private String extractCondition(String input) {
         int start = input.indexOf(':') + 1;
-        int end = input.indexOf(']');
+        int end = input.lastIndexOf(']');
         return input.substring(start, end);
     }
 }
