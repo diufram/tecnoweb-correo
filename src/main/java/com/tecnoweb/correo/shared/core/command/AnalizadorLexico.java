@@ -88,15 +88,15 @@ public class AnalizadorLexico {
         }
         //COMPRA
         else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
-            response = compraController.enviarSolicitud(command.getAttributesValue(), from);
+            response = compraController.enviarSolicitud(command.getAttributesValue());
         } else if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             String estado = getValue(command.getAttributesValue(), "estado");
             if ("CONTRA_OFERTA".equalsIgnoreCase(estado)) {
-                response = compraController.enviarContraOferta(command.getAttributesValue(), from);
+                response = compraController.enviarContraOferta(command.getAttributesValue());
             } else if ("APROBADO".equalsIgnoreCase(estado)) {
-                response = compraController.aprobarSolicitud(command.getAttributesValue(), from);
+                response = compraController.aprobarSolicitud(command.getAttributesValue());
             } else if ("RECHAZADO".equalsIgnoreCase(estado)) {
-                response = compraController.rechazarSolicitud(command.getAttributesValue(), from);
+                response = compraController.rechazarSolicitud(command.getAttributesValue());
             }
         }
         //INVENTARIO

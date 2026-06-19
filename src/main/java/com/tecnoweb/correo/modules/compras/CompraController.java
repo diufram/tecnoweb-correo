@@ -10,19 +10,19 @@ public class CompraController {
         this.compraService = new CompraService();
     }
 
-    public ResponseDTO enviarSolicitud(String[][] data, String email) {
-        return compraService.enviarSolicitudCompra(data, email);
+    public ResponseDTO enviarSolicitud(String[][] data) {
+        return compraService.enviarSolicitudCompra(data);
     }
 
-    public ResponseDTO enviarContraOferta(String[][] data, String email) {
-        return compraService.enviarContraOferta(data, email);
+    public ResponseDTO enviarContraOferta(String[][] data) {
+        return compraService.enviarContraOferta(data);
     }
 
-    public ResponseDTO aprobarSolicitud(String[][] data, String email) {
-        return compraService.aprobarSolicitud(data, email);
+    public ResponseDTO aprobarSolicitud(String[][] data) {
+        return compraService.aprobarSolicitud(data);
     }
 
-    public ResponseDTO rechazarSolicitud(String[][] data, String email) {
-        return compraService.rechazarSolicitud(data, email);
+    public ResponseDTO rechazarSolicitud(String[][] data) {
+        return compraService.rechazarSolicitud(data);
     }
 }

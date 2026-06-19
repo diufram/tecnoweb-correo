@@ -1,7 +1,6 @@
 package com.tecnoweb.correo.modules.compras;
 
 import com.tecnoweb.correo.modules.auditoria.AuditoriaService;
-import com.tecnoweb.correo.modules.usuarios.UsuarioRepository;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Compra;
 import com.tecnoweb.correo.shared.infra.db.models.DetalleCompra;
@@ -15,15 +14,13 @@ public class CompraService {
 
     private final CompraRepository compraRepository;
     private final AuditoriaService auditoriaService;
-    private final UsuarioRepository usuarioRepository;
 
     public CompraService() {
         this.compraRepository = new CompraRepository();
         this.auditoriaService = new AuditoriaService();
-        this.usuarioRepository = new UsuarioRepository();
     }
 
-    public ResponseDTO enviarSolicitudCompra(String[][] data, String email) {
+    public ResponseDTO enviarSolicitudCompra(String[][] data) {
         try {
             Long proveedorId = parseLong(getValue(data, "proveedor_id"));
             Long productoId = parseLong(getValue(data, "producto_id"));
@@ -38,9 +35,9 @@ public class CompraService {
                 return new ResponseDTO("Solicitar compra", null, "cantidad y precio_unitario deben ser mayores a cero");
             }
 
-            Propietario propietario = compraRepository.findPropietarioByEmail(email);
+            Propietario propietario = compraRepository.findPropietario();
             if (propietario == null) {
-                return new ResponseDTO("Solicitar compra", null, "El remitente no esta registrado como propietario");
+                return new ResponseDTO("Solicitar compra", null, "No hay propietario configurado en el sistema");
             }
 
             Proveedor proveedor = compraRepository.findProveedorById(proveedorId);
@@ -71,14 +68,14 @@ public class CompraService {
             compra.getDetalles().add(detalle);
 
             Compra created = compraRepository.registrarSolicitud(compra);
-            auditoriaService.registrarAccion("SOLICITAR_COMPRA", resumenCompra(created), propietario);
+            auditoriaService.registrarAccion("SOLICITAR_COMPRA", resumenCompra(created), (Usuario) propietario);
             return new ResponseDTO("Solicitar compra", compraToResponse(created, proveedor, producto, detalle), null);
         } catch (Exception e) {
             return new ResponseDTO("Solicitar compra", null, "Error al solicitar compra: " + e.getMessage());
         }
     }
 
-    public ResponseDTO enviarContraOferta(String[][] data, String email) {
+    public ResponseDTO enviarContraOferta(String[][] data) {
         try {
             Long compraId = parseLong(getValue(data, "id"));
             Integer cantidad = parseInt(getValue(data, "cantidad"));
@@ -95,12 +92,18 @@ public class CompraService {
                 return new ResponseDTO("Contra oferta", null, "precio_unitario debe ser mayor a cero");
             }
 
-            Proveedor proveedor = compraRepository.findProveedorByEmail(email);
-            if (proveedor == null) {
-                return new ResponseDTO("Contra oferta", null, "El remitente no esta registrado como proveedor");
+            Long proveedorId = parseLong(getValue(data, "proveedor_id"));
+            if (proveedorId == null) {
+                Proveedor existing = compraRepository.findProveedorByCompraId(compraId);
+                if (existing != null) {
+                    proveedorId = existing.getId();
+                }
+            }
+            if (proveedorId == null) {
+                return new ResponseDTO("Contra oferta", null, "No se pudo identificar el proveedor");
             }
 
-            Compra compra = compraRepository.enviarContraOferta(compraId, proveedor.getId(), cantidad, precioUnitario, observaciones);
+            Compra compra = compraRepository.enviarContraOferta(compraId, proveedorId, cantidad, precioUnitario, observaciones);
             if (compra == null) {
                 return new ResponseDTO("Contra oferta", null, "Solicitud de compra no encontrada");
             }
@@ -110,8 +113,9 @@ public class CompraService {
                 return new ResponseDTO("Contra oferta", null, "La solicitud no tiene detalle de compra");
             }
 
-            auditoriaService.registrarAccion("CONTRA_OFERTA_COMPRA", resumenCompra(compra), proveedor);
-            return new ResponseDTO("Contra oferta", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null);
+            Proveedor proveedor = compra.getProveedor();
+            auditoriaService.registrarAccion("CONTRA_OFERTA_COMPRA", resumenCompra(compra), (Usuario) proveedor);
+            return new ResponseDTO("Contra oferta", compraToResponse(compra, proveedor, detalle.getProducto(), detalle), null);
         } catch (IllegalStateException e) {
             return new ResponseDTO("Contra oferta", null, e.getMessage());
         } catch (Exception e) {
@@ -119,19 +123,25 @@ public class CompraService {
         }
     }
 
-    public ResponseDTO aprobarSolicitud(String[][] data, String email) {
+    public ResponseDTO aprobarSolicitud(String[][] data) {
         try {
             Long compraId = parseLong(getValue(data, "id"));
             if (compraId == null) {
                 return new ResponseDTO("Aprobar solicitud", null, "id es obligatorio para aprobar la solicitud");
             }
 
-            Proveedor proveedor = compraRepository.findProveedorByEmail(email);
-            if (proveedor == null) {
-                return new ResponseDTO("Aprobar solicitud", null, "El remitente no esta registrado como proveedor");
+            Long proveedorId = parseLong(getValue(data, "proveedor_id"));
+            if (proveedorId == null) {
+                Proveedor existing = compraRepository.findProveedorByCompraId(compraId);
+                if (existing != null) {
+                    proveedorId = existing.getId();
+                }
+            }
+            if (proveedorId == null) {
+                return new ResponseDTO("Aprobar solicitud", null, "No se pudo identificar el proveedor");
             }
 
-            Compra compra = compraRepository.cambiarEstado(compraId, proveedor.getId(), "APROBADO");
+            Compra compra = compraRepository.cambiarEstado(compraId, proveedorId, "APROBADO");
             if (compra == null) {
                 return new ResponseDTO("Aprobar solicitud", null, "Solicitud de compra no encontrada");
             }
@@ -141,8 +151,9 @@ public class CompraService {
                 return new ResponseDTO("Aprobar solicitud", null, "La solicitud no tiene detalle de compra");
             }
 
-            auditoriaService.registrarAccion("APROBAR_SOLICITUD_COMPRA", resumenCompra(compra), proveedor);
-            return new ResponseDTO("Aprobar solicitud", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null);
+            Proveedor proveedor = compra.getProveedor();
+            auditoriaService.registrarAccion("APROBAR_SOLICITUD_COMPRA", resumenCompra(compra), (Usuario) proveedor);
+            return new ResponseDTO("Aprobar solicitud", compraToResponse(compra, proveedor, detalle.getProducto(), detalle), null);
         } catch (IllegalStateException e) {
             return new ResponseDTO("Aprobar solicitud", null, e.getMessage());
         } catch (Exception e) {
@@ -150,19 +161,25 @@ public class CompraService {
         }
     }
 
-    public ResponseDTO rechazarSolicitud(String[][] data, String email) {
+    public ResponseDTO rechazarSolicitud(String[][] data) {
         try {
             Long compraId = parseLong(getValue(data, "id"));
             if (compraId == null) {
                 return new ResponseDTO("Rechazar solicitud", null, "id es obligatorio para rechazar la solicitud");
             }
 
-            Proveedor proveedor = compraRepository.findProveedorByEmail(email);
-            if (proveedor == null) {
-                return new ResponseDTO("Rechazar solicitud", null, "El remitente no esta registrado como proveedor");
+            Long proveedorId = parseLong(getValue(data, "proveedor_id"));
+            if (proveedorId == null) {
+                Proveedor existing = compraRepository.findProveedorByCompraId(compraId);
+                if (existing != null) {
+                    proveedorId = existing.getId();
+                }
+            }
+            if (proveedorId == null) {
+                return new ResponseDTO("Rechazar solicitud", null, "No se pudo identificar el proveedor");
             }
 
-            Compra compra = compraRepository.cambiarEstado(compraId, proveedor.getId(), "RECHAZADO");
+            Compra compra = compraRepository.cambiarEstado(compraId, proveedorId, "RECHAZADO");
             if (compra == null) {
                 return new ResponseDTO("Rechazar solicitud", null, "Solicitud de compra no encontrada");
             }
@@ -172,8 +189,9 @@ public class CompraService {
                 return new ResponseDTO("Rechazar solicitud", null, "La solicitud no tiene detalle de compra");
             }
 
-            auditoriaService.registrarAccion("RECHAZAR_SOLICITUD_COMPRA", resumenCompra(compra), proveedor);
-            return new ResponseDTO("Rechazar solicitud", compraToResponse(compra, compra.getProveedor(), detalle.getProducto(), detalle), null);
+            Proveedor proveedor = compra.getProveedor();
+            auditoriaService.registrarAccion("RECHAZAR_SOLICITUD_COMPRA", resumenCompra(compra), (Usuario) proveedor);
+            return new ResponseDTO("Rechazar solicitud", compraToResponse(compra, proveedor, detalle.getProducto(), detalle), null);
         } catch (IllegalStateException e) {
             return new ResponseDTO("Rechazar solicitud", null, e.getMessage());
         } catch (Exception e) {

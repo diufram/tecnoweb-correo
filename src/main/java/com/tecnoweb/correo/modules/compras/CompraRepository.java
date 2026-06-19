@@ -51,6 +51,35 @@ public class CompraRepository {
         }
     }
 
+    public Propietario findPropietario() {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Propietario> propietarios = em.createQuery(
+                    "SELECT p FROM Propietario p ORDER BY p.id ASC",
+                    Propietario.class
+            ).setMaxResults(1).getResultList();
+            return propietarios.isEmpty() ? null : propietarios.get(0);
+        } finally {
+            em.close();
+        }
+    }
+
+    public Proveedor findProveedorByCompraId(Long compraId) {
+        if (compraId == null) {
+            return null;
+        }
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            List<Proveedor> proveedores = em.createQuery(
+                    "SELECT c.proveedor FROM Compra c WHERE c.id = :id",
+                    Proveedor.class
+            ).setParameter("id", compraId).setMaxResults(1).getResultList();
+            return proveedores.isEmpty() ? null : proveedores.get(0);
+        } finally {
+            em.close();
+        }
+    }
+
     public Proveedor findProveedorByEmail(String email) {
         if (email == null || email.isBlank()) {
             return null;
