@@ -3,8 +3,6 @@ package com.tecnoweb.correo.modules.reportes;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -66,8 +64,8 @@ public class ReporteRepository {
     }
 
     private List<ReporteRow> reporteVentas(String[][] data) {
-        LocalDateTime desde = parseDate(getValue(data, "desde"));
-        LocalDateTime hasta = parseDate(getValue(data, "hasta"));
+        LocalDate desde = parseDate(getValue(data, "desde"));
+        LocalDate hasta = parseDate(getValue(data, "hasta"));
 
         EntityManager em = HibernateUtil.getEntityManager();
         try {
@@ -308,12 +306,12 @@ public class ReporteRepository {
         return null;
     }
 
-    private static LocalDateTime parseDate(String value) {
+    private static LocalDate parseDate(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
         try {
-            return LocalDate.parse(value).atTime(LocalTime.MIN);
+            return LocalDate.parse(value);
         } catch (Exception e) {
             return null;
         }

@@ -33,44 +33,57 @@ public class CommandDTO {
     }
 
     public String[] getAttributesName() {
+        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
+            return new String[0];
+        }
         String[] atributos = this.parameters[1].split(",");
 
         for (int i = 0; i < atributos.length; i++) {
-            atributos[i] = ((atributos[i].split("=").length == 1) ? atributos[i] : atributos[i].split("=")[0]);
+            String[] parts = atributos[i].split("=", 2);
+            atributos[i] = parts[0];
         }
         return atributos;
     }
 
     public String[][] getAttributesValue() {
+        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
+            return new String[0][0];
+        }
         String[] atributos = this.parameters[1].split(",");
         String[][] atributosValor = new String[atributos.length][2];
 
         for (int i = 0; i < atributosValor.length; i++) {
-            String[] av = atributos[i].split("=");
+            String[] av = atributos[i].split("=", 2);
             atributosValor[i][0] = av[0];
-            atributosValor[i][1] = av[1];
+            atributosValor[i][1] = av.length > 1 ? av[1] : "";
         }
         return atributosValor;
     }
 
     public String getAttributesNameToString() {
+        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
+            return "";
+        }
         String atr = "";
         String[] atributos = this.parameters[1].split(",");
 
         for (int i = 0; i < atributos.length - 1; i++) {
-            atr = atr + (atributos[i].split("=").length == 1 ? atributos[i] : atributos[i].split("=")[0]) + ", ";
+            atr = atr + atributos[i].split("=", 2)[0] + ", ";
         }
-        atr = atr + (atributos[atributos.length - 1].split("=").length == 1 ? atributos[atributos.length - 1] : atributos[atributos.length - 1].split("=")[0]);
+        atr = atr + atributos[atributos.length - 1].split("=", 2)[0];
         return atr;
     }
 
     public String getAttributesValueToString() {
+        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
+            return "[]";
+        }
         String[] atributos = this.parameters[1].split(",");
         String[][] atributosValor = new String[atributos.length][2];
         String atrv = "[\n";
         for (int i = 0; i < atributosValor.length; i++) {
-            String[] av = atributos[i].split("=");
-            atrv = atrv + "[atributo: " + av[0] + ", valor: " + av[1] + "]\n";
+            String[] av = atributos[i].split("=", 2);
+            atrv = atrv + "[atributo: " + av[0] + ", valor: " + (av.length > 1 ? av[1] : "") + "]\n";
         }
         atrv = atrv + "]";
         return atrv;
