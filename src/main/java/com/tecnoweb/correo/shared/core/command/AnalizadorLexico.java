@@ -15,8 +15,14 @@ import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import jakarta.persistence.EntityManager;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class AnalizadorLexico {
+
+    private static final Pattern COMMAND_PATTERN = Pattern.compile(
+            "(?i)\\b(?:HELP|ATENTIONS)\\s*\\[\\s*\\]\\s*;?|\\b(?:LIST|SHOW|INSERT|UPDATE|DELETE)\\s*\\[[^;\\r\\n]*\\]\\s*;?"
+    );
 
     private final Lexer lexer;
     private final SMTPService smtpService;
@@ -142,7 +148,21 @@ public class AnalizadorLexico {
     }
 
     public String textoC(String emailTexto) {
-        return emailTexto == null ? "" : emailTexto.trim();
+        return extractFirstCommand(emailTexto);
+    }
+
+    private String extractFirstCommand(String emailTexto) {
+        if (emailTexto == null || emailTexto.isBlank()) {
+            return "";
+        }
+
+        Matcher matcher = COMMAND_PATTERN.matcher(emailTexto.trim());
+        if (!matcher.find()) {
+            return emailTexto.trim();
+        }
+
+        String command = matcher.group().trim();
+        return command.endsWith(";") ? command : command + ";";
     }
 
     private String extractEmail(String emailTexto) {
