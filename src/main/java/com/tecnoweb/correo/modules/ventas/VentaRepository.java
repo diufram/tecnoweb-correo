@@ -85,4 +85,26 @@ public class VentaRepository {
             em.close();
         }
     }
+
+    public List<Venta> findAllVentas(Long id) {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            String query = "SELECT DISTINCT v FROM Venta v "
+                    + "JOIN FETCH v.cliente "
+                    + "LEFT JOIN FETCH v.detalles d "
+                    + "LEFT JOIN FETCH d.inventario i "
+                    + "LEFT JOIN FETCH i.producto p ";
+            if (id != null) {
+                query += "WHERE v.id = :id ";
+            }
+            query += "ORDER BY v.id DESC";
+            var q = em.createQuery(query, Venta.class);
+            if (id != null) {
+                q.setParameter("id", id);
+            }
+            return q.getResultList();
+        } finally {
+            em.close();
+        }
+    }
 }

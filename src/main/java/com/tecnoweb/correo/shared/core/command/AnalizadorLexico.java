@@ -93,7 +93,9 @@ public class AnalizadorLexico {
             response = productoController.modificar(getId(command.getAttributesValue()), command.getAttributesValue());
         }
         // COMPRA
-        else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+        else if ("LIST".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
+            response = compraController.listarCompras(command.getAttributesValue());
+        } else if ("INSERT".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             response = compraController.enviarSolicitud(command.getAttributesValue());
         } else if ("UPDATE".equalsIgnoreCase(accion) && "compra".equalsIgnoreCase(entity)) {
             String estado = getValue(command.getAttributesValue(), "estado");
@@ -114,6 +116,9 @@ public class AnalizadorLexico {
             response = auditoriaController.filtrarAuditoria(command.getAttributesValue());
         }
         // VENTA
+        else if ("LIST".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
+            response = ventaController.listarVentas(command.getAttributesValue());
+        }
         else if ("INSERT".equalsIgnoreCase(accion) && "venta".equalsIgnoreCase(entity)) {
             response = ventaController.pedidoCompra(command.getAttributesValue());
         }

@@ -13,4 +13,8 @@ public class VentaController {
     public ResponseDTO pedidoCompra(String[][] data) {
         return ventaService.pedidoCompra(data);
     }
+
+    public ResponseDTO listarVentas(String[][] data) {
+        return ventaService.listarVentas(data);
+    }
 }

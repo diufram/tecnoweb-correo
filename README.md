@@ -211,6 +211,8 @@ Ejemplos:
 - `INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];`
 - `UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];`
 - `LIST[proveedor];`
+- `LIST[compra];` (Actor Propietario: Ver el listado general de compras a proveedores con sus detalles)
+- `LIST[compra:id=1];` (Actor Propietario: Ver el detalle de una compra especifica)
 - `INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];`
 - `UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];`
 - `UPDATE[compra:id=1,estado=APROBADO];`
@@ -218,6 +220,8 @@ Ejemplos:
 - `LIST[compra_pendiente];`
 - `LIST[auditoria];`
 - `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
+- `LIST[venta];` (Actor Cliente: Ver el listado general de sus compras realizadas con sus detalles)
+- `LIST[venta:id=1];` (Actor Cliente: Ver el detalle de una de sus compras especificas)
 - `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];`
 - `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];`
 - `LIST[reporte];`

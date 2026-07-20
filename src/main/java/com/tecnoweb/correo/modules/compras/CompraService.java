@@ -9,6 +9,8 @@ import com.tecnoweb.correo.shared.infra.db.models.Propietario;
 import com.tecnoweb.correo.shared.infra.db.models.Proveedor;
 import com.tecnoweb.correo.shared.infra.db.models.Usuario;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 public class CompraService {
 
@@ -18,6 +20,35 @@ public class CompraService {
     public CompraService() {
         this.compraRepository = new CompraRepository();
         this.auditoriaService = new AuditoriaService();
+    }
+
+    public ResponseDTO listarCompras(String[][] data) {
+        try {
+            Long id = parseLong(getValue(data, "id"));
+            List<Compra> compras = compraRepository.findAllCompras(id);
+            List<String[]> rows = new ArrayList<>();
+            rows.add(new String[]{"ID_COMPRA", "ESTADO", "FECHA", "PROVEEDOR", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "SUBTOTAL", "TOTAL_COMPRA"});
+            for (Compra c : compras) {
+                if (c.getDetalles() == null || c.getDetalles().isEmpty()) {
+                    rows.add(new String[]{
+                            String.valueOf(c.getId()), safe(c.getEstado()), String.valueOf(c.getFechaEmision()),
+                            safe(c.getProveedor().getEmpresa()), "", "", "", "", String.valueOf(c.getMontoTotal())
+                    });
+                } else {
+                    for (DetalleCompra d : c.getDetalles()) {
+                        rows.add(new String[]{
+                                String.valueOf(c.getId()), safe(c.getEstado()), String.valueOf(c.getFechaEmision()),
+                                safe(c.getProveedor().getEmpresa()), safe(d.getProducto().getNombreComercial()),
+                                String.valueOf(d.getCantidad()), String.valueOf(d.getPrecioUnitario()),
+                                String.valueOf(d.getSubtotal()), String.valueOf(c.getMontoTotal())
+                        });
+                    }
+                }
+            }
+            return new ResponseDTO("Listado de Compras", rows.toArray(new String[0][]), null);
+        } catch (Exception e) {
+            return new ResponseDTO("Listado de Compras", null, "Error al obtener compras: " + e.getMessage());
+        }
     }
 
     public ResponseDTO enviarSolicitudCompra(String[][] data) {

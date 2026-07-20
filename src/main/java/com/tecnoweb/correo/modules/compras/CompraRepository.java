@@ -208,4 +208,25 @@ public class CompraRepository {
             em.close();
         }
     }
+
+    public List<Compra> findAllCompras(Long id) {
+        EntityManager em = HibernateUtil.getEntityManager();
+        try {
+            String query = "SELECT DISTINCT c FROM Compra c "
+                    + "JOIN FETCH c.proveedor "
+                    + "LEFT JOIN FETCH c.detalles d "
+                    + "LEFT JOIN FETCH d.producto p ";
+            if (id != null) {
+                query += "WHERE c.id = :id ";
+            }
+            query += "ORDER BY c.id DESC";
+            var q = em.createQuery(query, Compra.class);
+            if (id != null) {
+                q.setParameter("id", id);
+            }
+            return q.getResultList();
+        } finally {
+            em.close();
+        }
+    }
 }

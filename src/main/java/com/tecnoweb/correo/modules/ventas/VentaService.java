@@ -124,6 +124,36 @@ public class VentaService {
         }
     }
 
+    public ResponseDTO listarVentas(String[][] data) {
+        try {
+            Long id = parseLong(getValue(data, "id"));
+            List<Venta> ventas = ventaRepository.findAllVentas(id);
+            List<String[]> rows = new ArrayList<>();
+            rows.add(new String[]{"ID_VENTA", "ESTADO", "FECHA", "CLIENTE", "PRODUCTO", "CANTIDAD", "PRECIO_UNITARIO", "SUBTOTAL", "TOTAL_VENTA"});
+            for (Venta v : ventas) {
+                if (v.getDetalles() == null || v.getDetalles().isEmpty()) {
+                    rows.add(new String[]{
+                            String.valueOf(v.getId()), safe(v.getEstadoVenta()), String.valueOf(v.getFecha()),
+                            safe(v.getCliente().getName()), "", "", "", "", String.valueOf(v.getTotal())
+                    });
+                } else {
+                    for (VentaDetalle d : v.getDetalles()) {
+                        rows.add(new String[]{
+                                String.valueOf(v.getId()), safe(v.getEstadoVenta()), String.valueOf(v.getFecha()),
+                                safe(v.getCliente().getName()), safe(d.getInventario().getProducto().getNombreComercial()),
+                                String.valueOf(d.getCantidad()), String.valueOf(d.getPrecioUnitario()),
+                                String.valueOf(d.getSubtotal()), String.valueOf(v.getTotal())
+                        });
+                    }
+                }
+            }
+            return new ResponseDTO("Listado de Ventas", rows.toArray(new String[0][]), null);
+        } catch (Exception e) {
+            AppLogger.error("VENTA", "Error al obtener ventas: " + e.getMessage());
+            return new ResponseDTO("Listado de Ventas", null, "Error al obtener ventas: " + e.getMessage());
+        }
+    }
+
     private Double calcularTotalVenta(Double precioUnitario, Integer cantidad) {
         return precioUnitario * cantidad;
     }

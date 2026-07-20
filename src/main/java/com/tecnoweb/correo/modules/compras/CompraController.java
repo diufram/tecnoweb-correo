@@ -10,6 +10,10 @@ public class CompraController {
         this.compraService = new CompraService();
     }
 
+    public ResponseDTO listarCompras(String[][] data) {
+        return compraService.listarCompras(data);
+    }
+
     public ResponseDTO enviarSolicitud(String[][] data) {
         return compraService.enviarSolicitudCompra(data);
     }
