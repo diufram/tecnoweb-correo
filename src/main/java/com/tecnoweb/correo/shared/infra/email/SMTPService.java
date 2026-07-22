@@ -125,7 +125,9 @@ public class SMTPService {
                         commandItem("LIST[proveedor];",
                                 "Lista proveedores. Para crear, actualizar o desactivar proveedores usa INSERT/UPDATE/DELETE[usuario] con tipo=proveedor."))
                 + helpSection("Compra",
-                        commandItem(
+                        commandItem("LIST[compra];", "Lista general de compras a proveedores con sus detalles.")
+                                + commandItem("LIST[compra:id=1];", "Detalle de una compra especifica.")
+                                + commandItem(
                                 "INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];",
                                 "Obligatorios: proveedor_id, producto_id, cantidad, precio_unitario. Opcional: observaciones.")
                                 + commandItem(
@@ -142,7 +144,9 @@ public class SMTPService {
                                         "LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];",
                                         "Filtros opcionales: accion, desde, hasta, email_usuario. Fechas: yyyy-MM-dd o yyyy-MM-ddTHH:mm:ss."))
                 + helpSection("Venta",
-                        commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];",
+                        commandItem("LIST[venta];", "Lista general de sus compras realizadas con sus detalles.")
+                                + commandItem("LIST[venta:id=1];", "Detalle de una venta (compra) especifica.")
+                                + commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];",
                                 "Obligatorios: producto_id, cantidad, tipo_pago. tipo_pago: CONTADO o CREDITO.")
                                 + commandItem("INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];",
                                         "Para CREDITO tambien es obligatorio: cuotas."))
