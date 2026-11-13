@@ -1,91 +1,62 @@
 package com.tecnoweb.correo.shared.core.dto;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Data transfer object holding a parsed mail command name and its typed
+ * {@code key=value} parameters.
+ */
 public class CommandDTO {
 
-    private String command;
-    private String[] parameters;
+    private final String command;
+    private final Map<String, CommandParamValue> parameters;
 
-    public CommandDTO(String command, String[] parameters) {
-        this.command = command;
-        this.parameters = parameters;
+    public CommandDTO(String command, Map<String, CommandParamValue> parameters) {
+        this.command = command == null ? "" : command.trim().toUpperCase(Locale.ROOT);
+        Map<String, CommandParamValue> normalized = new LinkedHashMap<>();
+        if (parameters != null) {
+            parameters.forEach((key, value) -> {
+                if (key != null && value != null) {
+                    normalized.put(key.trim().toLowerCase(Locale.ROOT), value);
+                }
+            });
+        }
+        this.parameters = Collections.unmodifiableMap(normalized);
     }
 
     public String getCommand() {
         return command;
     }
 
-    public String[] getParameters() {
+    public Map<String, CommandParamValue> getParameters() {
         return parameters;
     }
 
-    public String getParametersToString() {
-        String parametros = "[";
-        for (int i = 0; i < this.parameters.length - 1; i++) {
-            parametros = parametros + this.parameters[i] + ", ";
+    public CommandParamValue getParam(String key) {
+        if (key == null) {
+            return null;
         }
-        parametros = parametros + this.parameters[this.parameters.length - 1] + "]";
-        return parametros;
+        return parameters.get(key.trim().toLowerCase(Locale.ROOT));
     }
 
-    public String getNameTable() {
-        String tabla = this.parameters[0];
-        return tabla;
+    public boolean hasParam(String key) {
+        return getParam(key) != null;
     }
 
-    public String[] getAttributesName() {
-        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
-            return new String[0];
-        }
-        String[] atributos = this.parameters[1].split(",");
-
-        for (int i = 0; i < atributos.length; i++) {
-            String[] parts = atributos[i].split("=", 2);
-            atributos[i] = parts[0];
-        }
-        return atributos;
+    public Set<String> getKeys() {
+        return parameters.keySet();
     }
 
-    public String[][] getAttributesValue() {
-        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
-            return new String[0][0];
-        }
-        String[] atributos = this.parameters[1].split(",");
-        String[][] atributosValor = new String[atributos.length][2];
-
-        for (int i = 0; i < atributosValor.length; i++) {
-            String[] av = atributos[i].split("=", 2);
-            atributosValor[i][0] = av[0];
-            atributosValor[i][1] = av.length > 1 ? av[1] : "";
-        }
-        return atributosValor;
+    public int getParameterCount() {
+        return parameters.size();
     }
 
-    public String getAttributesNameToString() {
-        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
-            return "";
-        }
-        String atr = "";
-        String[] atributos = this.parameters[1].split(",");
-
-        for (int i = 0; i < atributos.length - 1; i++) {
-            atr = atr + atributos[i].split("=", 2)[0] + ", ";
-        }
-        atr = atr + atributos[atributos.length - 1].split("=", 2)[0];
-        return atr;
-    }
-
-    public String getAttributesValueToString() {
-        if (this.parameters == null || this.parameters.length < 2 || this.parameters[1] == null || this.parameters[1].isBlank()) {
-            return "[]";
-        }
-        String[] atributos = this.parameters[1].split(",");
-        String[][] atributosValor = new String[atributos.length][2];
-        String atrv = "[\n";
-        for (int i = 0; i < atributosValor.length; i++) {
-            String[] av = atributos[i].split("=", 2);
-            atrv = atrv + "[atributo: " + av[0] + ", valor: " + (av.length > 1 ? av[1] : "") + "]\n";
-        }
-        atrv = atrv + "]";
-        return atrv;
+    @Override
+    public String toString() {
+        return command + parameters;
     }
 }

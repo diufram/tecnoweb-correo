@@ -1,7 +1,7 @@
 services:
   postgres-db:
     image: postgres:15.0
-    container_name: postgres_service
+    container_name: correo_service
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_DATABASE}

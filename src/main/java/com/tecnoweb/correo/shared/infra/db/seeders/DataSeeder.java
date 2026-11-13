@@ -2,9 +2,15 @@ package com.tecnoweb.correo.shared.infra.db.seeders;
 
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 
-public class DataSeeder {
+/**
+ * Coordinates database seeders for initial roles and authorized system user.
+ */
+public final class DataSeeder {
 
     private static volatile boolean seeded = false;
+
+    private DataSeeder() {
+    }
 
     public static void seedIfEmpty() {
         if (seeded) {
@@ -14,60 +20,16 @@ public class DataSeeder {
             if (seeded) {
                 return;
             }
-
-            AppLogger.boxStart("DATABASE - Iniciando seeders...");
-
+            AppLogger.boxStart("Running Database Seeders");
             try {
-                ClienteSeeder.seedIfEmpty();
-                AppLogger.boxLine("Clientes", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Clientes", "Error: " + e.getMessage());
+                RoleSeeder.seedIfEmpty();
+                UserSeeder.seedIfEmpty();
+                seeded = true;
+                AppLogger.boxEnd("SUCCESS", "Seeders completed (Role, User)");
+            } catch (RuntimeException ex) {
+                AppLogger.error("DATABASE", "Seeder error: " + ex.getMessage());
+                throw ex;
             }
-
-            try {
-                PropietarioSeeder.seedIfEmpty();
-                AppLogger.boxLine("Propietario", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Propietario", "Error: " + e.getMessage());
-            }
-
-            try {
-                ProveedorSeeder.seedIfEmpty();
-                AppLogger.boxLine("Proveedores", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Proveedores", "Error: " + e.getMessage());
-            }
-
-            try {
-                ProductoSeeder.seedIfEmpty();
-                AppLogger.boxLine("Productos", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Productos", "Error: " + e.getMessage());
-            }
-
-            try {
-                LoteSeeder.seedIfEmpty();
-                AppLogger.boxLine("Lotes", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Lotes", "Error: " + e.getMessage());
-            }
-
-            try {
-                InventarioSeeder.seedIfEmpty();
-                AppLogger.boxLine("Inventarios", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Inventarios", "Error: " + e.getMessage());
-            }
-
-            try {
-                CompraSeeder.seedIfEmpty();
-                AppLogger.boxLine("Compras", "Completado");
-            } catch (Exception e) {
-                AppLogger.boxLine("Compras", "Error: " + e.getMessage());
-            }
-
-            seeded = true;
-            AppLogger.boxEnd("SUCCESS", "Seeders completados");
         }
     }
 }

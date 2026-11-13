@@ -1,0 +1,80 @@
+package com.tecnoweb.correo.shared.core.command;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.tecnoweb.correo.shared.core.dto.CommandDTO;
+import com.tecnoweb.correo.shared.core.dto.ParamType;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class LexerTest {
+
+    @Test
+    void parsesEmptyCommandWithWhitespaceAndSemicolon() {
+        CommandDTO dto = Lexer.parse("  help  [   ] ; ");
+        assertEquals("HELP", dto.getCommand());
+        assertEquals(0, dto.getParameterCount());
+    }
+
+    @Test
+    void parsesStringsIntegersBooleansInAnyOrder() {
+        CommandDTO dto = Lexer.parse(
+                "INSERT_PRIORIDAD[ horas = 20 , codigo=\"LOW\", nombre = \"Baja\", peso=1 ]"
+        );
+
+        assertEquals("INSERT_PRIORIDAD", dto.getCommand());
+        assertEquals(ParamType.STRING, dto.getParam("nombre").getType());
+        assertEquals("Baja", dto.getParam("nombre").getRawValue());
+        assertEquals(ParamType.STRING, dto.getParam("codigo").getType());
+        assertEquals("LOW", dto.getParam("codigo").getRawValue());
+        assertEquals(ParamType.INTEGER, dto.getParam("peso").getType());
+        assertEquals("1", dto.getParam("peso").getRawValue());
+        assertEquals(ParamType.INTEGER, dto.getParam("horas").getType());
+        assertEquals("20", dto.getParam("horas").getRawValue());
+    }
+
+    @Test
+    void parsesUtf8EscapedQuotesAndBooleanLiteral() {
+        CommandDTO dto = Lexer.parse(
+                "UPDATE_CATEGORIA[id=1, activo=false, nombre=\"Acceso y Autenticación\", descripcion=\"Error \\\"Moodle\\\", ruta C:\\\\soporte\"]"
+        );
+
+        assertEquals(ParamType.INTEGER, dto.getParam("id").getType());
+        assertEquals("1", dto.getParam("id").getRawValue());
+        assertEquals(ParamType.BOOLEAN, dto.getParam("activo").getType());
+        assertEquals("false", dto.getParam("activo").getRawValue());
+        assertEquals("Acceso y Autenticación", dto.getParam("nombre").getRawValue());
+        assertEquals("Error \"Moodle\", ruta C:\\soporte", dto.getParam("descripcion").getRawValue());
+    }
+
+    @Test
+    void parsesIntegerStringAndEmptyArrays() {
+        CommandDTO dto = Lexer.parse(
+                "INSERT_USUARIO[nombre=\"Juan\", sesion=false, prioridad=[1, 2, 3, 4], tags=[\"Red\", \"VPN, WiFi\"], vacio=[]]"
+        );
+
+        assertEquals(ParamType.BOOLEAN, dto.getParam("sesion").getType());
+        assertEquals("false", dto.getParam("sesion").getRawValue());
+
+        assertEquals(ParamType.INT_ARRAY, dto.getParam("prioridad").getType());
+        assertEquals(List.of("1", "2", "3", "4"), dto.getParam("prioridad").getListValues());
+
+        assertEquals(ParamType.STRING_ARRAY, dto.getParam("tags").getType());
+        assertEquals(List.of("Red", "VPN, WiFi"), dto.getParam("tags").getListValues());
+
+        assertEquals(ParamType.EMPTY_ARRAY, dto.getParam("vacio").getType());
+        assertTrue(dto.getParam("vacio").getListValues().isEmpty());
+    }
+
+    @Test
+    void rejectsMixedArraysDecimalsUnquotedStringsAndDuplicateKeys() {
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_USUARIO[prioridad=[1, \"dos\"]]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_PRIORIDAD[peso=1.5]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[nombre=Redes]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[nombre=\"A\", nombre=\"B\"]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[\"SinClave\"]"));
+    }
+}
+
