@@ -2,6 +2,8 @@ package com.tecnoweb.correo.modules.tickets.services;
 
 import com.tecnoweb.correo.modules.tickets.dto.CreateTicketDTO;
 import com.tecnoweb.correo.modules.tickets.repositories.TicketRepository;
+import com.tecnoweb.correo.modules.tickets.services.TicketAttachmentStorageService.StoredAttachmentResult;
+import com.tecnoweb.correo.modules.tickets.state.TicketStateContext;
 import com.tecnoweb.correo.modules.tickets.validation.TicketValidator;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
@@ -9,26 +11,43 @@ import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.models.Category;
 import com.tecnoweb.correo.shared.infra.db.models.Priority;
 import com.tecnoweb.correo.shared.infra.db.models.Ticket;
+import com.tecnoweb.correo.shared.infra.db.models.TicketAttachment;
+import com.tecnoweb.correo.shared.infra.db.models.TicketMessage;
 import com.tecnoweb.correo.shared.infra.db.models.User;
+import com.tecnoweb.correo.shared.infra.email.IncomingAttachment;
+import com.tecnoweb.correo.shared.infra.email.IncomingMailMessage;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * Business service for ticket creation (via Java DTO) and ticket listing (via
- * {@code LIST_TICKET[]}).
- */
 public class TicketService {
 
     public static final String DEFAULT_STATUS = "EN_ESPERA";
+    public static final String CHANNEL_EMAIL = "EMAIL";
+    public static final String SENDER_TYPE_SUPPORT = "SOPORTE";
+    public static final String SENDER_TYPE_CLIENT = "CLIENTE";
     public static final int MAX_SUBJECT_LENGTH = TicketValidator.MAX_SUBJECT_LENGTH;
     public static final String LIST_SIGNATURE = "LIST_TICKET[]";
+    public static final String SHOW_SIGNATURE = "SHOW_TICKET[id: int, page?: int, limit?: int]";
+    public static final int DEFAULT_MESSAGES_PAGE = 1;
+    public static final int DEFAULT_MESSAGES_LIMIT = 10;
+    public static final int MAX_MESSAGES_LIMIT = 50;
     public static final Set<String> ALLOWED_REQUESTER_ROLES = Set.of("DOCENTE", "ESTUDIANTE", "VISITANTE");
+    private static final Set<String> SUPPORT_ROLES = Set.of("DIRECTOR", "TECNICO");
     private static final String ASSIGNED_DIRECTOR_ROLE = "DIRECTOR";
+    private static final Pattern TICKET_CODE_PATTERN = Pattern.compile("\\b(TCK-\\d+)\\b", Pattern.CASE_INSENSITIVE);
+    private static final int MAX_SENDER_TEXT_LENGTH = 150;
+    private static final int MAX_EMAIL_MESSAGE_ID_LENGTH = 255;
 
     private static final String[] HEADERS = {
             "Codigo",
@@ -44,24 +63,46 @@ public class TicketService {
             "Fecha Resuelto"
     };
 
+    private static final String[] REPLY_HEADERS = {
+            "Ticket",
+            "Estado",
+            "Tipo Emisor",
+            "Remitente",
+            "Adjuntos Guardados",
+            "Fecha"
+    };
+
+    private static final String[] MESSAGE_HEADERS = {
+            "#",
+            "Fecha",
+            "Emisor",
+            "Tipo",
+            "Canal",
+            "Mensaje",
+            "Adjuntos"
+    };
+
     private final TicketRepository ticketRepository;
     private final SMTPService smtpService;
+    private final TicketAttachmentStorageService attachmentStorageService;
 
     public TicketService() {
-        this(new TicketRepository(), new SMTPService());
+        this(new TicketRepository(), new SMTPService(), new TicketAttachmentStorageService());
     }
 
     public TicketService(TicketRepository ticketRepository, SMTPService smtpService) {
-        this.ticketRepository = ticketRepository;
-        this.smtpService = smtpService;
+        this(ticketRepository, smtpService, new TicketAttachmentStorageService());
     }
 
-    /**
-     * Creates a new ticket in {@code EN_ESPERA} status, sends the thread-opening
-     * email
-     * to the requester, and stores the generated {@code Message-ID} in
-     * {@code correo_hilo}.
-     */
+    public TicketService(
+            TicketRepository ticketRepository,
+            SMTPService smtpService,
+            TicketAttachmentStorageService attachmentStorageService) {
+        this.ticketRepository = ticketRepository;
+        this.smtpService = smtpService;
+        this.attachmentStorageService = attachmentStorageService;
+    }
+
     public Ticket create(CreateTicketDTO dto) {
         TicketValidator.validateCreate(dto);
 
@@ -111,6 +152,193 @@ public class TicketService {
         } catch (IllegalArgumentException ex) {
             return CommandInputValidator.errorResponse(ex.getMessage());
         }
+    }
+
+    public ResponseDTO show(CommandDTO command) {
+        try {
+            CommandInputValidator.rejectUnknownKeys(command, Set.of("id", "page", "limit"), SHOW_SIGNATURE);
+            long id = CommandInputValidator.requirePositiveLong(command, "id", SHOW_SIGNATURE);
+            int page = CommandInputValidator.optionalPositiveInt(
+                    command, "page", DEFAULT_MESSAGES_PAGE, Integer.MAX_VALUE, SHOW_SIGNATURE);
+            int limit = CommandInputValidator.optionalPositiveInt(
+                    command, "limit", DEFAULT_MESSAGES_LIMIT, MAX_MESSAGES_LIMIT, SHOW_SIGNATURE);
+
+            Optional<Ticket> ticketOpt = ticketRepository.findByIdWithDetails(id);
+            if (ticketOpt.isEmpty()) {
+                return CommandInputValidator.errorResponse("Ticket not found with id: " + id);
+            }
+
+            Ticket ticket = ticketOpt.get();
+            long totalMessages = ticketRepository.countMessagesByTicketId(id);
+            int totalPages = totalMessages == 0 ? 1 : (int) Math.ceil((double) totalMessages / limit);
+            List<TicketMessage> pageMessages = ticketRepository.findMessagesPageByTicketId(id, page, limit);
+
+            ResponseDTO response = new ResponseDTO(
+                    "Ticket " + CommandInputValidator.nullSafe(ticket.getCode()),
+                    toMessageTable(pageMessages, page, limit),
+                    null);
+            response.setSummaryFields(buildTicketSummary(ticket));
+            response.setSectionSubtitle(
+                    buildPaginationSubtitle(id, page, limit, totalPages, totalMessages, pageMessages.size()));
+            return response;
+        } catch (IllegalArgumentException ex) {
+            return CommandInputValidator.errorResponse(ex.getMessage());
+        }
+    }
+
+    public Optional<ResponseDTO> handleIncomingReply(IncomingMailMessage mail) {
+        if (mail == null) {
+            return Optional.empty();
+        }
+        Optional<Ticket> ticketOpt = findMatchingTicket(mail);
+        if (ticketOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Ticket ticket = ticketOpt.get();
+        String incomingMessageId = normalizeMessageId(mail.messageId());
+        if (incomingMessageId != null && ticketRepository.existsMessageByEmailMessageId(incomingMessageId)) {
+            return Optional.of(CommandInputValidator.errorResponse(
+                    "Duplicate email reply ignored for ticket " + ticket.getCode() + "."));
+        }
+
+        Optional<User> registeredUser = ticketRepository.findActiveUserByEmail(mail.senderEmail());
+        String senderType = resolveSenderType(registeredUser.orElse(null));
+
+        LocalDateTime now = LocalDateTime.now();
+        try {
+            TicketStateContext stateContext = TicketStateContext.fromTicket(ticket);
+            if (SENDER_TYPE_SUPPORT.equals(senderType)) {
+                stateContext.onSupportReply(now);
+            } else {
+                stateContext.onClientReply();
+            }
+        } catch (IllegalStateException ex) {
+            return Optional.of(CommandInputValidator.errorResponse(
+                    "Ticket " + ticket.getCode() + ": " + ex.getMessage()));
+        }
+
+        TicketMessage reply = buildReplyMessage(ticket, mail, registeredUser.orElse(null), senderType,
+                incomingMessageId);
+        List<TicketAttachment> attachments = storeAttachments(reply, mail.attachments());
+        reply.setAttachments(attachments);
+
+        TicketMessage saved = ticketRepository.saveReply(ticket, reply);
+        String senderLabel = saved.getSenderName() != null && !saved.getSenderName().isBlank()
+                ? saved.getSenderName() + " <" + saved.getSenderEmail() + ">"
+                : saved.getSenderEmail();
+
+        String[][] rows = new String[][] {
+                REPLY_HEADERS,
+                new String[] {
+                        CommandInputValidator.nullSafe(ticket.getCode()),
+                        CommandInputValidator.nullSafe(ticket.getStatus()),
+                        senderType,
+                        senderLabel,
+                        String.valueOf(attachments.size()),
+                        CommandInputValidator.formatTimestamp(saved.getCreatedAt() == null ? now : saved.getCreatedAt())
+                }
+        };
+        return Optional.of(new ResponseDTO("Respuesta registrada en Ticket " + ticket.getCode(), rows, null));
+    }
+
+    private Optional<Ticket> findMatchingTicket(IncomingMailMessage mail) {
+        if (!mail.replyReferenceIds().isEmpty()) {
+            Optional<Ticket> byThread = ticketRepository.findByThreadOrMessageIds(mail.replyReferenceIds());
+            if (byThread.isPresent()) {
+                return byThread;
+            }
+        }
+        String subject = mail.subject();
+        if (subject != null && !subject.isBlank()) {
+            Matcher matcher = TICKET_CODE_PATTERN.matcher(subject);
+            if (matcher.find()) {
+                return ticketRepository.findByCode(matcher.group(1).toUpperCase(Locale.ROOT));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private String resolveSenderType(User user) {
+        if (user == null || user.getRole() == null || user.getRole().getName() == null) {
+            return SENDER_TYPE_CLIENT;
+        }
+        String roleName = user.getRole().getName().trim().toUpperCase(Locale.ROOT);
+        return SUPPORT_ROLES.contains(roleName) ? SENDER_TYPE_SUPPORT : SENDER_TYPE_CLIENT;
+    }
+
+    private TicketMessage buildReplyMessage(
+            Ticket ticket,
+            IncomingMailMessage mail,
+            User registeredUser,
+            String senderType,
+            String incomingMessageId) {
+        TicketMessage message = new TicketMessage();
+        message.setTicket(ticket);
+        message.setUser(registeredUser);
+        message.setSenderType(senderType);
+        message.setSourceChannel(CHANNEL_EMAIL);
+        message.setSenderEmail(truncate(mail.senderEmail(), MAX_SENDER_TEXT_LENGTH));
+        message.setSenderName(resolveSenderName(mail.senderName(), registeredUser));
+        message.setMessageBody(resolveBodyText(mail));
+        message.setEmailMessageId(incomingMessageId);
+        return message;
+    }
+
+    private List<TicketAttachment> storeAttachments(TicketMessage message, List<IncomingAttachment> incoming) {
+        if (incoming == null || incoming.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<TicketAttachment> storedList = new ArrayList<>(incoming.size());
+        for (IncomingAttachment item : incoming) {
+            StoredAttachmentResult result = attachmentStorageService.store(item);
+            TicketAttachment attachment = new TicketAttachment();
+            attachment.setMessage(message);
+            attachment.setOriginalName(result.originalName());
+            attachment.setExtension(result.extension());
+            attachment.setStoredName(result.storedName());
+            attachment.setStoredPath(result.storedPath());
+            storedList.add(attachment);
+        }
+        return storedList;
+    }
+
+    private String resolveSenderName(String mailSenderName, User registeredUser) {
+        if (mailSenderName != null && !mailSenderName.isBlank()) {
+            return truncate(mailSenderName.trim(), MAX_SENDER_TEXT_LENGTH);
+        }
+        if (registeredUser != null) {
+            String fullName = formatUserName(registeredUser, "");
+            if (!fullName.isBlank()) {
+                return truncate(fullName, MAX_SENDER_TEXT_LENGTH);
+            }
+        }
+        return null;
+    }
+
+    private String resolveBodyText(IncomingMailMessage mail) {
+        if (mail.bodyText() != null && !mail.bodyText().isBlank()) {
+            return mail.bodyText().trim();
+        }
+        if (!mail.attachments().isEmpty()) {
+            return "[Adjunto enviado por correo]";
+        }
+        return "[Mensaje vacio enviado por correo]";
+    }
+
+    private String normalizeMessageId(String rawMessageId) {
+        if (rawMessageId == null || rawMessageId.isBlank()) {
+            return null;
+        }
+        return truncate(rawMessageId.trim(), MAX_EMAIL_MESSAGE_ID_LENGTH);
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
     }
 
     private User resolveActiveRequester(Long userId) {
@@ -227,5 +455,112 @@ public class TicketService {
                 .map(Category::getName)
                 .filter(name -> name != null && !name.isBlank())
                 .collect(Collectors.joining(", "));
+    }
+
+    private Map<String, String> buildTicketSummary(Ticket ticket) {
+        Map<String, String> summary = new LinkedHashMap<>();
+        summary.put("Codigo", CommandInputValidator.nullSafe(ticket.getCode()));
+        summary.put("Asunto", CommandInputValidator.nullSafe(ticket.getSubject()));
+        summary.put("Estado", formatDisplayStatus(ticket.getStatus()));
+        summary.put("Prioridad",
+                ticket.getPriority() == null ? "-" : CommandInputValidator.nullSafe(ticket.getPriority().getName()));
+        String categoriesText = formatCategories(ticket.getCategories());
+        summary.put("Categorias", categoriesText.isBlank() ? "-" : categoriesText);
+        summary.put("Solicitante", formatUserOutlook(ticket.getRequester(), "-"));
+        summary.put("Tecnico Asignado", formatUserOutlook(ticket.getAssignedTechnician(), "Sin asignar"));
+        summary.put("Descripcion", CommandInputValidator.nullSafe(ticket.getDescription()));
+        summary.put("Fecha Creacion", formatTimestampOrDash(ticket.getCreatedAt()));
+        summary.put("Fecha Respuesta", formatTimestampOrDash(ticket.getRespondedAt()));
+        summary.put("Fecha Resuelto", formatTimestampOrDash(ticket.getResolvedAt()));
+        summary.put("Fecha Cierre", formatTimestampOrDash(ticket.getClosedAt()));
+        return summary;
+    }
+
+    private String[][] toMessageTable(List<TicketMessage> messages, int page, int limit) {
+        if (messages == null || messages.isEmpty()) {
+            return new String[0][0];
+        }
+        String[][] rows = new String[messages.size() + 1][MESSAGE_HEADERS.length];
+        rows[0] = MESSAGE_HEADERS;
+        int startIndex = (page - 1) * limit;
+        for (int i = 0; i < messages.size(); i++) {
+            TicketMessage msg = messages.get(i);
+            rows[i + 1] = new String[] {
+                    String.valueOf(startIndex + i + 1),
+                    formatTimestampOrDash(msg.getCreatedAt()),
+                    formatMessageSenderOutlook(msg),
+                    CommandInputValidator.nullSafe(msg.getSenderType()),
+                    CommandInputValidator.nullSafe(msg.getSourceChannel()),
+                    CommandInputValidator.nullSafe(msg.getMessageBody()),
+                    formatAttachmentOriginalNames(msg.getAttachments())
+            };
+        }
+        return rows;
+    }
+
+    private String buildPaginationSubtitle(
+            long ticketId,
+            int page,
+            int limit,
+            int totalPages,
+            long totalMessages,
+            int showingCount) {
+        if (totalMessages == 0) {
+            return "Mensajes del hilo: este ticket aun no tiene respuestas registradas.";
+        }
+        String base = "Mensajes del hilo (mas recientes primero): Pagina " + page + " de " + totalPages
+                + " (mostrando " + showingCount + " de " + totalMessages + " mensajes).";
+        if (page < totalPages) {
+            return base + " Siguiente pagina: SHOW_TICKET[id=" + ticketId + ", page=" + (page + 1) + ", limit=" + limit
+                    + "]";
+        }
+        return base;
+    }
+
+    private String formatDisplayStatus(String rawStatus) {
+        if (rawStatus == null || rawStatus.isBlank()) {
+            return "-";
+        }
+        return rawStatus.trim().toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
+    private String formatUserOutlook(User user, String fallback) {
+        if (user == null) {
+            return fallback;
+        }
+        String fullName = formatUserName(user, "").trim();
+        String email = CommandInputValidator.nullSafe(user.getEmail()).trim();
+        if (!fullName.isEmpty() && !email.isEmpty() && !fullName.equalsIgnoreCase(email)) {
+            return fullName + "<" + email + ">";
+        }
+        return !email.isEmpty() ? email : fallback;
+    }
+
+    private String formatMessageSenderOutlook(TicketMessage msg) {
+        String name = msg.getSenderName() == null ? "" : msg.getSenderName().trim();
+        if (name.isEmpty() && msg.getUser() != null) {
+            name = formatUserName(msg.getUser(), "").trim();
+        }
+        String email = CommandInputValidator.nullSafe(msg.getSenderEmail()).trim();
+        if (!name.isEmpty() && !email.isEmpty() && !name.equalsIgnoreCase(email)) {
+            return name + "<" + email + ">";
+        }
+        return !email.isEmpty() ? email : (name.isEmpty() ? "-" : name);
+    }
+
+    private String formatAttachmentOriginalNames(List<TicketAttachment> attachments) {
+        if (attachments == null || attachments.isEmpty()) {
+            return "-";
+        }
+        String joined = attachments.stream()
+                .map(TicketAttachment::getOriginalName)
+                .filter(name -> name != null && !name.isBlank())
+                .collect(Collectors.joining(", "));
+        return joined.isBlank() ? "-" : joined;
+    }
+
+    private String formatTimestampOrDash(LocalDateTime timestamp) {
+        String formatted = CommandInputValidator.formatTimestamp(timestamp);
+        return formatted.isEmpty() ? "-" : formatted;
     }
 }

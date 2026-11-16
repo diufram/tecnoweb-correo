@@ -2,6 +2,7 @@ package com.tecnoweb.correo.shared.infra.email;
 
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -172,6 +173,11 @@ public class SMTPService {
                 + "Tipos de datos: <strong>string</strong> entre comillas (\"...\"), <strong>int</strong> sin comillas (1, 20), <strong>boolean</strong> sin comillas (true/false) y arreglos ([1,2,3] o [\"a\",\"b\"]).</p>"
                 + helpSection("General",
                         commandItem("HELP[]", "Muestra esta guia de comandos."))
+                + helpSection("Tickets (ticket)",
+                        commandItem("LIST_TICKET[]", "Lista los tickets registrados.")
+                                + commandItem(
+                                        "SHOW_TICKET[id=1, page=1, limit=10]",
+                                        "Muestra el detalle completo de un ticket y sus mensajes paginados (mas recientes primero). Parametros: id: int, page?: int (defecto 1), limit?: int (defecto 10, max 50)."))
                 + helpSection("Roles (rol)",
                         commandItem("LIST_ROLES[]", "Lista los roles del sistema. Filtro opcional: [es_interno=true] o [es_interno=false]."))
                 + helpSection("Usuarios (usuario)",
@@ -258,6 +264,18 @@ public class SMTPService {
                 .append(escape(content.getTitle()))
                 .append("</h2>");
 
+        if (content.getSummaryFields() != null && !content.getSummaryFields().isEmpty()) {
+            body.append(renderSummaryCard(content.getSummaryFields()));
+        }
+
+        if (content.getSectionSubtitle() != null && !content.getSectionSubtitle().isBlank()) {
+            body.append("<p style='margin:16px 0 8px;font-family:Arial,Helvetica,sans-serif;color:")
+                    .append(SLATE_700)
+                    .append(";font-size:13px;font-weight:600;'>")
+                    .append(escape(content.getSectionSubtitle()))
+                    .append("</p>");
+        }
+
         String[][] data = content.getData();
         if (data == null || data.length == 0) {
             body.append("<div style='background:")
@@ -310,6 +328,36 @@ public class SMTPService {
                 PRIMARY_100,
                 body.toString()
         );
+    }
+
+    private String renderSummaryCard(Map<String, String> summaryFields) {
+        StringBuilder card = new StringBuilder();
+        card.append("<div style='margin:0 0 18px;border:1px solid ")
+                .append(SLATE_200)
+                .append(";border-radius:10px;overflow:hidden;'>")
+                .append("<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='width:100%;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>");
+        int index = 0;
+        for (Map.Entry<String, String> entry : summaryFields.entrySet()) {
+            String rowBg = (index % 2 == 0) ? SLATE_50 : "#ffffff";
+            card.append("<tr style='background:").append(rowBg).append(";'>")
+                    .append("<td width='190' style='width:190px;padding:9px 12px;border-bottom:1px solid ")
+                    .append(SLATE_200)
+                    .append(";color:")
+                    .append(SLATE_700)
+                    .append(";font-weight:700;vertical-align:top;'>")
+                    .append(escape(entry.getKey()))
+                    .append("</td>")
+                    .append("<td style='padding:9px 12px;border-bottom:1px solid ")
+                    .append(SLATE_200)
+                    .append(";color:")
+                    .append(SLATE_900)
+                    .append(";vertical-align:top;'>")
+                    .append(formatTableCell(entry.getKey(), entry.getValue()))
+                    .append("</td></tr>");
+            index++;
+        }
+        card.append("</table></div>");
+        return card.toString();
     }
 
     private String formatTableCell(String header, String value) {

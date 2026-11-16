@@ -115,6 +115,29 @@ public final class CommandInputValidator {
         return parsePositiveInt(param.getRawValue(), key);
     }
 
+    public static int optionalPositiveInt(
+            CommandDTO command,
+            String key,
+            int defaultValue,
+            int maxValue,
+            String signatureHint) {
+        CommandParamValue param = command.getParam(key);
+        if (param == null) {
+            return defaultValue;
+        }
+        if (param.getType() != ParamType.INTEGER) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + key + "' must be an unquoted integer (int), received " + param.getType()
+                            + ". Expected format: " + signatureHint);
+        }
+        int value = parsePositiveInt(param.getRawValue(), key);
+        if (value > maxValue) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + key + "' cannot exceed " + maxValue + ". Expected format: " + signatureHint);
+        }
+        return value;
+    }
+
     public static boolean requireBoolean(CommandDTO command, String key, String signatureHint) {
         CommandParamValue param = command.getParam(key);
         if (param == null) {

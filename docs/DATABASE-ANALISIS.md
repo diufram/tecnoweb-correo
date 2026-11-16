@@ -282,8 +282,7 @@ Almacena cada interacción o respuesta dentro del hilo de conversación de un ti
 | `tipo_emisor` | `VARCHAR` | 20 | - | No | Diferenciador estricto: `'SOPORTE'` (equipo técnico/director) o `'CLIENTE'` (solicitante o tercero externo). |
 | `canal_origen` | `VARCHAR` | 20 | - | No | Vía por la que entró el mensaje: `'WEB'` o `'EMAIL'` (parseado desde correo entrante). |
 | `remitente_email` | `VARCHAR` | 150 | - | No | Correo electrónico de quien emite el mensaje. Garantiza saber quién respondió aunque `usuario_id` sea `NULL`. |
-| `remitente_nombre` | `VARCHAR` | 150 | - | Sí | Nombre visible del remitente (extraído de la sesión web del técnico o de la cabecera `From:` del correo). |
-| `cuerpo_mensaje` | `TEXT` | Variable | - | No | Contenido limpio de la respuesta (texto o HTML sanitizado sin el historial repetido del correo). |
+| `remitente_nombre` | `VARCHAR` | 150 | - | Sí | Nombre visible del remitHeader `identificador` único del protocolo de correo para evitar duplicar correos al parsear.erpo_mensaje` | `TEXT` | Variable | - | No | Contenido limpio de la respuesta (texto o HTML sanitizado sin el historial repetido del correo). |
 | `correo_message_id` | `VARCHAR` | 255 | - | Sí | Header `Message-ID` único del protocolo de correo para evitar duplicar correos al parsear. |
 | `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora exacta en que se registró la respuesta en el hilo. |
 

@@ -1,5 +1,7 @@
 package com.tecnoweb.correo.shared.core.dto;
 
+import java.util.Map;
+
 public class ResponseDTO {
 
     private String title;
@@ -7,6 +9,8 @@ public class ResponseDTO {
     private String error;
     private String inlineImageBase64;
     private String inlineImageContentId;
+    private Map<String, String> summaryFields;
+    private String sectionSubtitle;
 
     public ResponseDTO(String title, String[][] data, String error) {
         this.title = title;
@@ -61,6 +65,22 @@ public class ResponseDTO {
     public boolean hasInlineImage() {
         return inlineImageBase64 != null && !inlineImageBase64.isBlank()
                 && inlineImageContentId != null && !inlineImageContentId.isBlank();
+    }
+
+    public Map<String, String> getSummaryFields() {
+        return summaryFields;
+    }
+
+    public void setSummaryFields(Map<String, String> summaryFields) {
+        this.summaryFields = summaryFields;
+    }
+
+    public String getSectionSubtitle() {
+        return sectionSubtitle;
+    }
+
+    public void setSectionSubtitle(String sectionSubtitle) {
+        this.sectionSubtitle = sectionSubtitle;
     }
 
     public String matrizToString() {

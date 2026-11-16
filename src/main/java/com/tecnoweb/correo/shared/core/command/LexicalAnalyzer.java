@@ -9,10 +9,12 @@ import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
+import com.tecnoweb.correo.shared.infra.email.IncomingMailMessage;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import jakarta.persistence.EntityManager;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -108,7 +110,8 @@ public class LexicalAnalyzer {
                 Map.entry("INSERT_PRIORIDAD", priorityService::create),
                 Map.entry("UPDATE_PRIORIDAD", priorityService::update),
                 Map.entry("DELETE_PRIORIDAD", priorityService::deactivate),
-                Map.entry("LIST_TICKET", ticketService::list));
+                Map.entry("LIST_TICKET", ticketService::list),
+                Map.entry("SHOW_TICKET", ticketService::show));
     }
 
     public boolean isAuthorizedSender(String senderEmail) {
@@ -126,6 +129,28 @@ public class LexicalAnalyzer {
         } finally {
             em.close();
         }
+    }
+
+    public void processIncomingMail(IncomingMailMessage incomingMail) {
+        if (incomingMail == null || incomingMail.senderEmail() == null || incomingMail.senderEmail().isBlank()) {
+            AppLogger.warning(LOG_SOURCE, "Ignored email without sender address");
+            return;
+        }
+
+        try {
+            Optional<ResponseDTO> ticketReply = ticketService.handleIncomingReply(incomingMail);
+            if (ticketReply.isPresent()) {
+                AppLogger.info(LOG_SOURCE, "Processed ticket thread reply from " + incomingMail.senderEmail());
+                smtpService.sendResponse(incomingMail.senderEmail(), ticketReply.get());
+                return;
+            }
+        } catch (Exception ex) {
+            AppLogger.error(LOG_SOURCE, "Error handling ticket thread reply: " + ex.getMessage());
+            smtpService.sendErrorText(incomingMail.senderEmail(), "Unexpected system error: " + ex.getMessage());
+            return;
+        }
+
+        processMailSubject(incomingMail.senderEmail(), incomingMail.subject());
     }
 
     public void processMailSubject(String senderEmail, String rawSubject) {
@@ -421,6 +446,28 @@ public class LexicalAnalyzer {
                 }
                 case "LIST_TICKET" ->
                         CommandInputValidator.rejectUnknownKeys(command, Set.of(), TicketService.LIST_SIGNATURE);
+                case "SHOW_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command,
+                            Set.of("id", "page", "limit"),
+                            TicketService.SHOW_SIGNATURE
+                    );
+                    CommandInputValidator.requirePositiveLong(command, "id", TicketService.SHOW_SIGNATURE);
+                    CommandInputValidator.optionalPositiveInt(
+                            command,
+                            "page",
+                            TicketService.DEFAULT_MESSAGES_PAGE,
+                            Integer.MAX_VALUE,
+                            TicketService.SHOW_SIGNATURE
+                    );
+                    CommandInputValidator.optionalPositiveInt(
+                            command,
+                            "limit",
+                            TicketService.DEFAULT_MESSAGES_LIMIT,
+                            TicketService.MAX_MESSAGES_LIMIT,
+                            TicketService.SHOW_SIGNATURE
+                    );
+                }
                 default -> {
                     return CommandInputValidator.errorResponse("Unknown command '" + cmd + "'.");
                 }
