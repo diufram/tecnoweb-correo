@@ -9,6 +9,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -22,6 +23,10 @@ public class Ticket extends BaseEntity {
 
     @Column(name = "codigo", nullable = false, unique = true, length = 20)
     private String code;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "conversacion_id", unique = true)
+    private Conversation conversation;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "solicitante_id", nullable = false)
@@ -72,6 +77,14 @@ public class Ticket extends BaseEntity {
 
     public void setCode(String code) {
         this.code = code;
+    }
+
+    public Conversation getConversation() {
+        return conversation;
+    }
+
+    public void setConversation(Conversation conversation) {
+        this.conversation = conversation;
     }
 
     public User getRequester() {

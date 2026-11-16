@@ -6,7 +6,7 @@ Este documento desglosa la estructura completa de la base de datos definida en l
 
 ## 1. Visión Estructural del Esquema
 
-La base de datos está compuesta por **10 tablas** relacionales orientadas a la gestión de **Tickets de Soporte / Mesa de Ayuda multicanal (Correo, Bot y Web) integrada con Moodle**, organizadas en tres grupos estructurales:
+La base de datos está compuesta por **15 tablas** relacionales orientadas a la gestión de **Tickets de Soporte / Mesa de Ayuda multicanal (Correo, Bot y Web) integrada con Moodle**, organizadas en cuatro grupos estructurales:
 
 1. **Tablas Maestras y de Catálogo (4 tablas):**
    - `rol`: Define los perfiles del sistema y la frontera entre personal interno de plataforma y solicitantes externos.
@@ -17,10 +17,16 @@ La base de datos está compuesta por **10 tablas** relacionales orientadas a la 
    - `usuario_categoria`: Qué categorías de soporte está autorizado a resolver cada técnico.
    - `usuario_prioridad`: Qué niveles de prioridad tiene habilitados para atender cada técnico.
 3. **Tablas Transaccionales de Tickets y Mensajería (4 tablas):**
-   - `ticket`: Cabecera del incidente, estado del flujo, métricas de tiempo (`FRT` y `MTTR`) y trazabilidad del hilo de correo (`correo_hilo`).
+   - `ticket`: Cabecera del incidente, vínculo a la conversación origen (`conversacion_id`), estado del flujo, métricas de tiempo (`FRT` y `MTTR`) y trazabilidad del hilo de correo (`correo_hilo`).
    - `ticket_categoria`: Tabla intermedia (N:M) que asocia 1 o N categorías a un ticket.
    - `ticket_mensaje`: Historial cronológico de respuestas dentro de la conversación del ticket (`SOPORTE` vs `CLIENTE`, vía `WEB` o `EMAIL`).
    - `ticket_adjuntos`: Archivos adjuntos asociados a cada mensaje individual del hilo.
+4. **Tablas de Bot/Conversación, FAQ, Notificaciones y Reasignaciones (5 tablas):**
+   - `conversacion`: Sesión o hilo conversacional previo a la apertura de un ticket.
+   - `mensaje`: Mensajes secuenciales intercambiados dentro de una `conversacion`.
+   - `faq`: Preguntas frecuentes y respuestas rápidas creadas por usuarios del sistema.
+   - `notificaciones`: Alertas internas en plataforma dirigidas a los usuarios (vinculadas opcionalmente a un `ticket`).
+   - `ticket_reasignaciones`: Solicitudes de cambio de técnico asignado con flujo de aprobación/rechazo por parte de Dirección.
 
 ---
 
@@ -46,6 +52,14 @@ erDiagram
     TICKET ||--|{ TICKET_MENSAJE : "pertenece (1 a 1..*)"
     USUARIO |o--o{ TICKET_MENSAJE : "emite (0..1 a 0..*)"
     TICKET_MENSAJE ||--o{ TICKET_ADJUNTOS : "pertenece (1 a 0..*)"
+
+    CONVERSACION ||--|{ MENSAJE : "contiene (1 a 1..*)"
+    CONVERSACION ||--o| TICKET : "origina (1 a 0..1)"
+    USUARIO ||--o{ FAQ : "crea (1 a 0..*)"
+    USUARIO ||--o{ NOTIFICACIONES : "recibe (1 a 0..*)"
+    TICKET |o--o{ NOTIFICACIONES : "genera (0..1 a 0..*)"
+    TICKET ||--o{ TICKET_REASIGNACIONES : "solicita cambio (1 a 0..*)"
+    USUARIO ||--o{ TICKET_REASIGNACIONES : "participa (solicitante/tecnico/revisor)"
 
     ROL {
         SERIAL id PK "4 bytes"
@@ -105,6 +119,7 @@ erDiagram
     TICKET {
         SERIAL id PK "4 bytes"
         VARCHAR(20) codigo "NOT NULL"
+        INT conversacion_id UK, FK "4 bytes, NOT NULL"
         INT solicitante_id FK "4 bytes, NOT NULL"
         INT tecnico_asignado_id FK "4 bytes, NULL"
         INT prioridad_id FK "4 bytes, NOT NULL"
@@ -146,6 +161,56 @@ erDiagram
         VARCHAR(255) nombre_almacenado "NOT NULL"
         TEXT ruta_almacenado "NOT NULL"
         TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
+    }
+
+    CONVERSACION {
+        SERIAL id PK "4 bytes"
+        TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
+    }
+
+    MENSAJE {
+        SERIAL id PK "4 bytes"
+        INT conversacion_id FK "4 bytes, NOT NULL"
+        INT orden "4 bytes, NOT NULL"
+        VARCHAR(255) contenido "NOT NULL"
+        VARCHAR(35) origen "NOT NULL"
+        TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
+    }
+
+    FAQ {
+        SERIAL id PK "4 bytes"
+        INT usuario_id FK "4 bytes, NOT NULL"
+        VARCHAR(255) pregunta "NOT NULL"
+        VARCHAR(255) respuesta "NOT NULL"
+        TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
+    }
+
+    NOTIFICACIONES {
+        SERIAL id PK "4 bytes"
+        BIGINT usuario_id FK "8 bytes, NOT NULL"
+        VARCHAR(60) tipo "NOT NULL"
+        VARCHAR(191) titulo "NOT NULL"
+        TEXT mensaje "NOT NULL"
+        BIGINT ticket_id FK "8 bytes, NULL"
+        VARCHAR(255) datos "NULL"
+        BOOLEAN leida "1 byte, NOT NULL"
+        TIMESTAMPTZ fecha_leida "8 bytes, NULL"
+        TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
+        TIMESTAMPTZ fecha_actualizacion "8 bytes, NOT NULL"
+    }
+
+    TICKET_REASIGNACIONES {
+        SERIAL id PK "4 bytes"
+        BIGINT ticket_id FK "8 bytes, NOT NULL"
+        BIGINT solicitante_id FK "8 bytes, NOT NULL"
+        BIGINT tecnico_anterior_id FK "8 bytes, NULL"
+        BIGINT tecnico_propuesto_id FK "8 bytes, NOT NULL"
+        TEXT motivo "NOT NULL"
+        VARCHAR(30) estado "NOT NULL"
+        BIGINT revisado_por FK "8 bytes, NULL"
+        TEXT motivo_resolucion "NULL"
+        TIMESTAMPTZ fecha_solicitud "8 bytes, NOT NULL"
+        TIMESTAMPTZ fecha_resolucion "8 bytes, NULL"
     }
 ```
 
@@ -245,6 +310,7 @@ Entidad nuclear del esquema. Registra el ciclo de vida completo de un incidente,
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador numérico del ticket. |
 | `codigo` | `VARCHAR` | 20 | - | No | Código visible autogenerado (ej. `TCK-105`) para insertar en el asunto del correo y facilitar el parseo. |
+| `conversacion_id` | `INT` | 4 bytes | **UNIQUE, FK** (`conversacion.id`) | No | Referencia 1:1 a la conversación (`conversacion.id`) de la cual se levantó el ticket. |
 | `solicitante_id` | `INT` | 4 bytes | **FK** (`usuario.id`) | No | Referencia al usuario (`usuarios.id`) Docente, Estudiante o Visitante que levantó el ticket desde el bot. |
 | `tecnico_asignado_id` | `INT` | 4 bytes | **FK** (`usuario.id`) | Sí | Referencia al técnico responsable principal (`usuarios.id`). Puede iniciar nulo si aún no hay técnico disponible. |
 | `prioridad_id` | `INT` | 4 bytes | **FK** (`prioridad.id`) | No | Nivel de prioridad (`prioridades.id`) especificado al levantar el ticket. |
@@ -305,6 +371,81 @@ Registra los metadatos y rutas de almacenamiento de los archivos adjuntos asocia
 
 ---
 
+### 3.11. Tabla `conversacion`
+Registra la sesión o hilo conversacional previo (por ejemplo desde el bot) a partir del cual se pueden intercambiar mensajes y escalar un ticket.
+
+| Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único de la conversación. |
+| `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora en que se inició la conversación. |
+
+---
+
+### 3.12. Tabla `mensaje`
+Almacena los mensajes ordenados que pertenecen a una `conversacion` antes o durante el escalamiento del incidente.
+
+| Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único del mensaje de conversación. |
+| `conversacion_id` | `INT` | 4 bytes | **FK** (`conversacion.id`) | No | Referencia a la conversación (`conversacion.id`) a la que pertenece este mensaje. |
+| `orden` | `INT` | 4 bytes | - | No | Orden secuencial de los mensajes dentro de la conversación. |
+| `contenido` | `VARCHAR` | 255 | - | No | Contenido textual del mensaje. |
+| `origen` | `VARCHAR` | 35 | - | No | Origen del mensaje dentro de la conversación. |
+| `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora en que se registró el mensaje. |
+
+---
+
+### 3.13. Tabla `faq`
+Almacena preguntas frecuentes y sus respuestas registradas por usuarios autorizados para consulta rápida o apoyo del bot.
+
+| Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único de la pregunta frecuente. |
+| `usuario_id` | `INT` | 4 bytes | **FK** (`usuario.id`) | No | Referencia al usuario (`usuario.id`) que creó la entrada FAQ. |
+| `pregunta` | `VARCHAR` | 255 | - | No | Pregunta común registrada. |
+| `respuesta` | `VARCHAR` | 255 | - | No | Posible respuesta o solución asociada. |
+| `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora en que se registró el FAQ. |
+
+---
+
+### 3.14. Tabla `notificaciones`
+Gestiona las alertas internas mostradas en la interfaz para notificar eventos sobre tickets, asignaciones o recordatorios.
+
+| Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único autoincremental de la notificación. |
+| `usuario_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | No | Identificador del usuario destinatario de la notificación (cascada). |
+| `tipo` | `VARCHAR` | 60 | - | No | Código del evento. |
+| `titulo` | `VARCHAR` | 191 | - | No | Título breve y descriptivo mostrado en la lista de avisos de la campana. |
+| `mensaje` | `TEXT` | Variable | - | No | Contenido detallado del aviso o requerimiento. |
+| `ticket_id` | `BIGINT` | 8 bytes | **FK** (`ticket.id`) | Sí | Identificador del ticket asociado a la alerta para permitir redirección directa (`null on delete`). |
+| `datos` | `VARCHAR` | 255 | - | Sí | Metadatos y contexto serializados (código del ticket, prioridad, horas de inactividad, etc.). |
+| `leida` | `BOOLEAN` | 1 byte | - | No | Indicador de lectura (`false` = no leída / activa badge rojo, `true` = leída). |
+| `fecha_leida` | `TIMESTAMPTZ` | 8 bytes | - | Sí | Fecha y hora en la que el usuario abrió o marcó la notificación como leída. |
+| `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora de generación de la alerta (indexada para orden cronológico). |
+| `fecha_actualizacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora de la última modificación del registro. |
+
+---
+
+### 3.15. Tabla `ticket_reasignaciones`
+Registra las solicitudes de reasignación de un ticket de un técnico a otro y su resolución por parte de Dirección.
+
+| Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único autoincremental de la solicitud de reasignación. |
+| `ticket_id` | `BIGINT` | 8 bytes | **FK** (`ticket.id`) | No | Identificador del ticket sujeto a reasignación (cascada). |
+| `solicitante_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | No | Identificador del técnico de soporte que solicita la reasignación. |
+| `tecnico_anterior_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | Sí | Identificador del técnico previamente asignado al ticket. |
+| `tecnico_propuesto_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | No | Identificador del técnico propuesto para asumir la atención del ticket. |
+| `motivo` | `TEXT` | Variable | - | No | Justificación técnica y motivos expuestos por el solicitante para solicitar el cambio. |
+| `estado` | `VARCHAR` | 30 | - | No | Estado de la solicitud: `'PENDIENTE'`, `'APROBADA'` o `'RECHAZADA'` (default: `'PENDIENTE'`). |
+| `revisado_por` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | Sí | Identificador del Administrador (Director) que evaluó y resolvió la solicitud. |
+| `motivo_resolucion` | `TEXT` | Variable | - | Sí | Observaciones o motivo del rechazo/aprobación emitido por la Dirección. |
+| `fecha_solicitud` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora exacta de emisión de la solicitud de reasignación. |
+| `fecha_resolucion` | `TIMESTAMPTZ` | 8 bytes | - | Sí | Fecha y hora en la que la solicitud fue aprobada o rechazada. |
+
+---
+
 ## 4. Resumen de Relaciones y Llaves Foráneas
 
 | Tabla Origen | Columna FK | Tabla Destino | Cardinalidad (Diagrama) | Rol de la Relación |
@@ -312,6 +453,7 @@ Registra los metadatos y rutas de almacenamiento de los archivos adjuntos asocia
 | `usuario` | `rol_id` | `rol(id)` | `0..*` → `1` | **asigna:** Un rol es asignado a múltiples usuarios. |
 | `usuario_categoria` | `usuario_id`, `categoria_id` | `usuario(id)`, `categoria(id)` | `0..*` ↔ `1..*` | Especialidades/categorías asignadas a cada técnico. |
 | `usuario_prioridad` | `usuario_id`, `prioridad_id` | `usuario(id)`, `prioridad(id)` | `0..*` ↔ `0..*` | Niveles de prioridad habilitados para cada técnico. |
+| `ticket` | `conversacion_id` | `conversacion(id)` | `0..1` → `1` | **origina:** Relación 1 a 1 con la conversación origen desde la cual se levantó el ticket. |
 | `ticket` | `prioridad_id` | `prioridad(id)` | `0..*` → `1` | **prioriza:** Define el SLA y severidad del ticket. |
 | `ticket` | `solicitante_id` | `usuario(id)` | `0..*` → `1` | **apertura:** Usuario que abre el ticket. |
 | `ticket` | `tecnico_asignado_id` | `usuario(id)` | `0..*` → `1` (nullable) | **atiende:** Técnico responsable asignado al ticket. |
@@ -319,6 +461,12 @@ Registra los metadatos y rutas de almacenamiento de los archivos adjuntos asocia
 | `ticket_mensaje` | `ticket_id` | `ticket(id)` | `1..*` → `1` | **pertenece:** Mensajes que conforman el hilo del ticket. |
 | `ticket_mensaje` | `usuario_id` | `usuario(id)` | `0..*` → `0..1` (nullable) | **emite:** Usuario registrado que envía el mensaje (nulo si es correo externo). |
 | `ticket_adjuntos` | `mensaje_id` | `ticket_mensaje(id)` | `0..*` → `1` | **pertenece:** Archivos adjuntos incluidos en un mensaje del hilo. |
+| `mensaje` | `conversacion_id` | `conversacion(id)` | `1..*` → `1` | **contiene:** Mensajes secuenciales que pertenecen a una conversación. |
+| `faq` | `usuario_id` | `usuario(id)` | `0..*` → `1` | **crea:** Usuario que registró la pregunta frecuente. |
+| `notificaciones` | `usuario_id` | `usuario(id)` | `0..*` → `1` | **recibe:** Usuario destinatario de la notificación. |
+| `notificaciones` | `ticket_id` | `ticket(id)` | `0..*` → `0..1` (nullable) | **genera:** Ticket asociado opcionalmente a la alerta. |
+| `ticket_reasignaciones` | `ticket_id` | `ticket(id)` | `0..*` → `1` | **sujeto:** Ticket para el cual se solicita reasignación. |
+| `ticket_reasignaciones` | `solicitante_id`, `tecnico_anterior_id`, `tecnico_propuesto_id`, `revisado_por` | `usuario(id)` | `0..*` → `1` / `0..1` | **participa:** Técnico solicitante, técnico previo (nullable), técnico propuesto y revisor (nullable). |
 
 ---
 
@@ -326,7 +474,7 @@ Registra los metadatos y rutas de almacenamiento de los archivos adjuntos asocia
 
 A partir de las especificaciones de bytes del archivo **Volumen de datos.xlsx**, el peso estructural por fila (sumando tipos de tamaño fijo `INT`/`SERIAL`/`BOOLEAN`/`TIMESTAMPTZ` y longitudes máximas declaradas en `VARCHAR`, sin contar columnas `TEXT` de longitud variable) se distribuye de la siguiente manera:
 
-| # | Tabla | Total Columnas | Bytes Fijos (`INT`, `BOOL`, `TIMESTAMPTZ`) | Límite Máx. `VARCHAR` Declarado | Campos `TEXT` (Variables) | Peso Base + `VARCHAR` Máx. por Registro |
+| # | Tabla | Total Columnas | Bytes Fijos (`INT`, `BIGINT`, `BOOL`, `TIMESTAMPTZ`) | Límite Máx. `VARCHAR` Declarado | Campos `TEXT` (Variables) | Peso Base + `VARCHAR` Máx. por Registro |
 | :-: | :--- | :-: | :-: | :-: | :-: | :-: |
 | 1 | `rol` | 6 | 21 bytes | 50 B | 1 (`descripcion`) | **71 bytes** + `TEXT` |
 | 2 | `usuario` | 11 | 30 bytes | 605 B | 0 | **635 bytes** |
@@ -334,7 +482,12 @@ A partir de las especificaciones de bytes del archivo **Volumen de datos.xlsx**,
 | 4 | `prioridad` | 8 | 29 bytes | 70 B | 0 | **99 bytes** |
 | 5 | `usuario_categoria` | 3 | 16 bytes | 0 B | 0 | **16 bytes** |
 | 6 | `usuario_prioridad` | 3 | 16 bytes | 0 B | 0 | **16 bytes** |
-| 7 | `ticket` | 14 | 56 bytes | 515 B | 1 (`descripcion`) | **571 bytes** + `TEXT` |
+| 7 | `ticket` | 15 | 60 bytes | 515 B | 1 (`descripcion`) | **575 bytes** + `TEXT` |
 | 8 | `ticket_categoria` | 3 | 16 bytes | 0 B | 0 | **16 bytes** |
 | 9 | `ticket_mensaje` | 10 | 20 bytes | 595 B | 1 (`cuerpo_mensaje`) | **615 bytes** + `TEXT` |
 | 10 | `ticket_adjuntos` | 7 | 16 bytes | 530 B | 1 (`ruta_almacenado`) | **546 bytes** + `TEXT` |
+| 11 | `conversacion` | 2 | 12 bytes | 0 B | 0 | **12 bytes** |
+| 12 | `mensaje` | 6 | 20 bytes | 290 B | 0 | **310 bytes** |
+| 13 | `faq` | 5 | 16 bytes | 510 B | 0 | **526 bytes** |
+| 14 | `notificaciones` | 11 | 45 bytes | 506 B | 1 (`mensaje`) | **551 bytes** + `TEXT` |
+| 15 | `ticket_reasignaciones` | 11 | 60 bytes | 30 B | 2 (`motivo`, `motivo_resolucion`) | **90 bytes** + `TEXT` |
