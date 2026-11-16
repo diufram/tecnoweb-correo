@@ -20,8 +20,10 @@ import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeUtility;
 
 /**
- * Background POP3 polling listener that extracts the UTF-8 decoded Subject of incoming emails,
- * delegates command processing to {@link LexicalAnalyzer}, and deletes processed messages.
+ * Background POP3 polling listener that extracts the UTF-8 decoded Subject of
+ * incoming emails,
+ * delegates command processing to {@link LexicalAnalyzer}, and deletes
+ * processed messages.
  */
 public class Pop3MailListener implements Runnable {
 
@@ -55,8 +57,7 @@ public class Pop3MailListener implements Runnable {
                     credentials.getMailHost(),
                     credentials.getPortPop3(),
                     credentials.getMailUser(),
-                    credentials.getMailPass()
-            );
+                    credentials.getMailPass());
 
             inbox = store.getFolder("INBOX");
             inbox.open(Folder.READ_WRITE);

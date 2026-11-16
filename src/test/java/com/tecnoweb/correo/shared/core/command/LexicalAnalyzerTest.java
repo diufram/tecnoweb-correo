@@ -9,11 +9,17 @@ import com.tecnoweb.correo.modules.categories.repositories.CategoryRepository;
 import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.priorities.repositories.PriorityRepository;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
+import com.tecnoweb.correo.modules.roles.repositories.RoleRepository;
+import com.tecnoweb.correo.modules.roles.services.RoleService;
+import com.tecnoweb.correo.modules.users.repositories.UserRepository;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.models.Category;
 import com.tecnoweb.correo.shared.infra.db.models.Priority;
+import com.tecnoweb.correo.shared.infra.db.models.Role;
+import com.tecnoweb.correo.shared.infra.db.models.User;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -26,12 +32,7 @@ class LexicalAnalyzerTest {
 
     @Test
     void rejectsWrongParameterTypesAndShowsExpectedSignatureWhenMissingFields() {
-        LexicalAnalyzer analyzer = new LexicalAnalyzer(
-                new CategoryService(new InMemoryCategoryRepo()),
-                new PriorityService(new InMemoryPriorityRepo()),
-                new SMTPService(null),
-                () -> null
-        );
+        LexicalAnalyzer analyzer = buildAnalyzer();
 
         CommandDTO quotedInt = Lexer.parse("INSERT_PRIORIDAD[nombre=\"Baja\", codigo=\"LOW\", peso=\"1\", horas=20]");
         ResponseDTO typeError = analyzer.dispatch(quotedInt);
@@ -53,12 +54,7 @@ class LexicalAnalyzerTest {
 
     @Test
     void executesCategoryAndPriorityCrudFlowsWithNamedParameters() {
-        LexicalAnalyzer analyzer = new LexicalAnalyzer(
-                new CategoryService(new InMemoryCategoryRepo()),
-                new PriorityService(new InMemoryPriorityRepo()),
-                new SMTPService(null),
-                () -> null
-        );
+        LexicalAnalyzer analyzer = buildAnalyzer();
 
         ResponseDTO catCreated = analyzer.dispatch(Lexer.parse(
                 "INSERT_CATEGORIA[nombre=\"Subir examenes\", descripcion=\"Problemas para subir examenes\"]"
@@ -91,6 +87,28 @@ class LexicalAnalyzerTest {
     }
 
     @Test
+    void listsRolesAndRejectsUnsupportedRoleParameters() {
+        LexicalAnalyzer analyzer = buildAnalyzer();
+
+        ResponseDTO allRoles = analyzer.dispatch(Lexer.parse("LIST_ROLES[]"));
+        assertNull(allRoles.getError());
+        assertEquals("System Roles", allRoles.getTitle());
+        assertEquals(3, allRoles.getData().length);
+        assertEquals("DIRECTOR", allRoles.getData()[1][1]);
+        assertEquals("ESTUDIANTE", allRoles.getData()[2][1]);
+
+        ResponseDTO internalRoles = analyzer.dispatch(Lexer.parse("LIST_ROLES[es_interno=true]"));
+        assertNull(internalRoles.getError());
+        assertEquals("Internal Roles", internalRoles.getTitle());
+        assertEquals(2, internalRoles.getData().length);
+        assertEquals("DIRECTOR", internalRoles.getData()[1][1]);
+
+        ResponseDTO invalidParam = analyzer.dispatch(Lexer.parse("LIST_ROLES[id=1]"));
+        assertNotNull(invalidParam.getError());
+        assertTrue(invalidParam.getError().contains("LIST_ROLES[] or LIST_ROLES[es_interno: boolean]"));
+    }
+
+    @Test
     void extractsTypedPositiveLongAndStringListsFromArrayParameters() {
         CommandDTO dto = Lexer.parse(
                 "INSERT_USUARIO[prioridad=[1, 2, 3, 4], tags=[\"Urgente\", \"Moodle\"]]"
@@ -104,6 +122,119 @@ class LexicalAnalyzerTest {
                 List.of("Urgente", "Moodle"),
                 CommandInputValidator.optionalStringList(dto, "tags", "INSERT_USUARIO[tags: string[]]")
         );
+    }
+
+    @Test
+    void executesUserCrudWithRoleNameAndCategoryPriorityNamesInHtmlTable() {
+        LexicalAnalyzer analyzer = buildAnalyzer();
+
+        analyzer.dispatch(Lexer.parse(
+                "INSERT_CATEGORIA[nombre=\"Subir examenes\", descripcion=\"Problemas para subir examenes\"]"
+        ));
+        analyzer.dispatch(Lexer.parse(
+                "INSERT_CATEGORIA[nombre=\"Problemas de red\", descripcion=\"Conectividad\"]"
+        ));
+        analyzer.dispatch(Lexer.parse(
+                "INSERT_PRIORIDAD[nombre=\"Baja\", codigo=\"LOW\", peso=1, horas=20]"
+        ));
+        analyzer.dispatch(Lexer.parse(
+                "INSERT_PRIORIDAD[nombre=\"Alta\", codigo=\"HIGH\", peso=2, horas=4]"
+        ));
+
+        ResponseDTO created = analyzer.dispatch(Lexer.parse(
+                "INSERT_USUARIO[nombre=\"Carlos\", apellido=\"Rojas\", correo=\"carlos@uagrm.edu.bo\", sesion=true, rol=\"DIRECTOR\", moodle_user_id=501, categoria=[1,2], prioridad=[1,2]]"
+        ));
+        assertNull(created.getError());
+        assertEquals("User Created", created.getTitle());
+        assertEquals("Carlos", created.getData()[1][1]);
+        assertEquals("Rojas", created.getData()[1][2]);
+        assertEquals("carlos@uagrm.edu.bo", created.getData()[1][3]);
+        assertEquals("DIRECTOR", created.getData()[1][4]);
+        assertEquals("true", created.getData()[1][5]);
+        assertEquals("501", created.getData()[1][6]);
+        assertEquals("Subir examenes, Problemas de red", created.getData()[1][7]);
+        assertEquals("Baja, Alta", created.getData()[1][8]);
+        assertEquals("true", created.getData()[1][9]);
+
+        ResponseDTO updated = analyzer.dispatch(Lexer.parse(
+                "UPDATE_USUARIO[id=1, nombre=\"Carlos\", apellido=\"Rojas\", correo=\"carlos@uagrm.edu.bo\", sesion=false, rol=\"ESTUDIANTE\", categoria=[2], prioridad=[2]]"
+        ));
+        assertNull(updated.getError());
+        assertEquals("User Updated", updated.getTitle());
+        assertEquals("ESTUDIANTE", updated.getData()[1][4]);
+        assertEquals("false", updated.getData()[1][5]);
+        assertEquals("Problemas de red", updated.getData()[1][7]);
+        assertEquals("Alta", updated.getData()[1][8]);
+
+        ResponseDTO shown = analyzer.dispatch(Lexer.parse("SHOW_USUARIO[id=1]"));
+        assertNull(shown.getError());
+        assertEquals("Problemas de red", shown.getData()[1][7]);
+
+        ResponseDTO deactivated = analyzer.dispatch(Lexer.parse("DELETE_USUARIO[id=1]"));
+        assertNull(deactivated.getError());
+        assertEquals("User Deactivated", deactivated.getTitle());
+        assertEquals("Problemas de red", deactivated.getData()[1][7]);
+        assertEquals("false", deactivated.getData()[1][9]);
+
+        ResponseDTO listAll = analyzer.dispatch(Lexer.parse("LIST_USUARIO[todos=true]"));
+        assertNull(listAll.getError());
+        assertEquals(2, listAll.getData().length);
+        assertEquals("Problemas de red", listAll.getData()[1][7]);
+
+        ResponseDTO invalidRole = analyzer.dispatch(Lexer.parse(
+                "INSERT_USUARIO[nombre=\"Ana\", apellido=\"Paz\", correo=\"ana@uagrm.edu.bo\", sesion=false, rol=\"INEXISTENTE\"]"
+        ));
+        assertNotNull(invalidRole.getError());
+        assertTrue(invalidRole.getError().contains("Role not found with name: 'INEXISTENTE'"));
+
+        ResponseDTO invalidCategory = analyzer.dispatch(Lexer.parse(
+                "INSERT_USUARIO[nombre=\"Ana\", apellido=\"Paz\", correo=\"ana@uagrm.edu.bo\", sesion=false, rol=\"ESTUDIANTE\", categoria=[99]]"
+        ));
+        assertNotNull(invalidCategory.getError());
+        assertTrue(invalidCategory.getError().contains("Category not found with id: 99"));
+    }
+
+    private LexicalAnalyzer buildAnalyzer() {
+        InMemoryCategoryRepo categoryRepo = new InMemoryCategoryRepo();
+        InMemoryPriorityRepo priorityRepo = new InMemoryPriorityRepo();
+        InMemoryRoleRepo roleRepo = new InMemoryRoleRepo();
+        InMemoryUserRepo userRepo = new InMemoryUserRepo(roleRepo, categoryRepo, priorityRepo);
+        return new LexicalAnalyzer(
+                new CategoryService(categoryRepo),
+                new PriorityService(priorityRepo),
+                new RoleService(roleRepo),
+                new UserService(userRepo),
+                new SMTPService(null),
+                () -> null
+        );
+    }
+
+    private static class InMemoryRoleRepo extends RoleRepository {
+        private final List<Role> store;
+
+        InMemoryRoleRepo() {
+            super(() -> null);
+            Role director = new Role();
+            director.setId(1L);
+            director.setName("DIRECTOR");
+            director.setDescription("Director del sistema");
+            director.setInternal(Boolean.TRUE);
+
+            Role student = new Role();
+            student.setId(2L);
+            student.setName("ESTUDIANTE");
+            student.setDescription("Estudiante solicitante");
+            student.setInternal(Boolean.FALSE);
+
+            this.store = List.of(director, student);
+        }
+
+        @Override
+        public List<Role> findAll(Boolean internalFilter) {
+            return store.stream()
+                    .filter(r -> internalFilter == null || internalFilter.equals(r.getInternal()))
+                    .toList();
+        }
     }
 
     private static class InMemoryCategoryRepo extends CategoryRepository {
@@ -196,5 +327,88 @@ class LexicalAnalyzerTest {
             return found;
         }
     }
-}
 
+    private static class InMemoryUserRepo extends UserRepository {
+        private final List<User> store = new ArrayList<>();
+        private final InMemoryRoleRepo roleRepo;
+        private final InMemoryCategoryRepo categoryRepo;
+        private final InMemoryPriorityRepo priorityRepo;
+        private long nextId = 1L;
+
+        InMemoryUserRepo(
+                InMemoryRoleRepo roleRepo,
+                InMemoryCategoryRepo categoryRepo,
+                InMemoryPriorityRepo priorityRepo) {
+            super(() -> null);
+            this.roleRepo = roleRepo;
+            this.categoryRepo = categoryRepo;
+            this.priorityRepo = priorityRepo;
+        }
+
+        @Override
+        public List<User> findAll(Boolean activeFilter) {
+            return store.stream()
+                    .filter(u -> activeFilter == null || activeFilter.equals(u.getActive()))
+                    .toList();
+        }
+
+        @Override
+        public Optional<User> findById(Long id) {
+            return store.stream().filter(u -> u.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public Optional<User> findByEmailIgnoreCase(String email) {
+            return store.stream().filter(u -> u.getEmail().equalsIgnoreCase(email)).findFirst();
+        }
+
+        @Override
+        public Optional<Role> findRoleByNameIgnoreCase(String roleName) {
+            return roleRepo.findAll(null).stream()
+                    .filter(r -> r.getName().equalsIgnoreCase(roleName))
+                    .findFirst();
+        }
+
+        @Override
+        public List<Role> findAllRoles() {
+            return roleRepo.findAll(null);
+        }
+
+        @Override
+        public List<Category> findCategoriesByIds(List<Long> ids) {
+            return categoryRepo.findAll(null).stream()
+                    .filter(c -> ids.contains(c.getId()))
+                    .toList();
+        }
+
+        @Override
+        public List<Priority> findPrioritiesByIds(List<Long> ids) {
+            return priorityRepo.findAll(null).stream()
+                    .filter(p -> ids.contains(p.getId()))
+                    .toList();
+        }
+
+        @Override
+        public User create(User user) {
+            LocalDateTime now = LocalDateTime.now();
+            user.setId(nextId++);
+            user.setCreatedAt(now);
+            user.setUpdatedAt(now);
+            store.add(user);
+            return user;
+        }
+
+        @Override
+        public User update(User user) {
+            user.setUpdatedAt(LocalDateTime.now());
+            return user;
+        }
+
+        @Override
+        public Optional<User> deactivate(Long id) {
+            Optional<User> found = findById(id);
+            found.ifPresent(u -> u.setActive(Boolean.FALSE));
+            return found;
+        }
+    }
+}

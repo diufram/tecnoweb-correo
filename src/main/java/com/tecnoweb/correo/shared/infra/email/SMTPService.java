@@ -2,6 +2,7 @@ package com.tecnoweb.correo.shared.infra.email;
 
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Formats and sends HTML system responses, help guides, and errors via SMTP
@@ -42,6 +43,7 @@ public class SMTPService {
     private static final String DANGER_800 = "#991b1b";
 
     private final SmtpSocketClient smtpSocketClient;
+    private final String mailHost;
 
     public SMTPService() {
         this(new MailCredentials());
@@ -49,6 +51,8 @@ public class SMTPService {
 
     public SMTPService(MailCredentials credentials) {
         this.smtpSocketClient = new SmtpSocketClient(credentials);
+        String host = credentials != null ? credentials.getMailHost() : null;
+        this.mailHost = (host == null || host.isBlank()) ? "helpdesk.local" : host.trim();
     }
 
     public void sendResponse(String email, ResponseDTO content) {
@@ -77,6 +81,40 @@ public class SMTPService {
 
     public void sendInvalidCommand(String email, String rawSubject, String detail) {
         smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Comando invalido", renderInvalidCommand(rawSubject, detail));
+    }
+
+    /**
+     * Sends the initial thread-opening email to the ticket requester and returns
+     * the generated RFC 5322 {@code Message-ID} if delivery succeeded.
+     */
+    public String sendTicketThreadOpened(String recipientEmail, String ticketCode, String ticketSubject) {
+        String safeCode = ticketCode == null ? "TCK" : ticketCode.trim().toLowerCase(Locale.ROOT);
+        String messageId = "<" + safeCode + "." + UUID.randomUUID() + "@" + mailHost + ">";
+        String emailSubject = ticketCode + ":" + ticketSubject;
+
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                + ";font-size:18px;'>Se inicio la incidencia: " + escape(ticketSubject) + "</h2>"
+                + "<p style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                + ";font-size:14px;line-height:1.55;'>Su solicitud ha sido registrada correctamente y se ha abierto este hilo de correo para dar seguimiento al caso.</p>"
+                + "<div style='margin:0 0 14px;padding:12px 14px;background:" + SLATE_50 + ";border:1px solid " + SLATE_200
+                + ";border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:" + SLATE_700 + ";'>"
+                + "<strong>Codigo de ticket:</strong> " + escape(ticketCode) + "<br/>"
+                + "<strong>Estado actual:</strong> EN_ESPERA"
+                + "</div>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_600
+                + ";font-size:13px;'>Puede responder directamente a este correo para mantener la comunicacion en el mismo hilo.</p>";
+
+        String html = wrap(
+                SYSTEM_TITLE,
+                "Apertura de ticket " + ticketCode,
+                PRIMARY_600,
+                PRIMARY_700,
+                PRIMARY_100,
+                body
+        );
+
+        boolean sent = smtpSocketClient.sendEmailWithMessageId(recipientEmail, emailSubject, html, messageId);
+        return sent ? messageId : null;
     }
 
     public void sendTestMessage(String email) {
@@ -134,6 +172,18 @@ public class SMTPService {
                 + "Tipos de datos: <strong>string</strong> entre comillas (\"...\"), <strong>int</strong> sin comillas (1, 20), <strong>boolean</strong> sin comillas (true/false) y arreglos ([1,2,3] o [\"a\",\"b\"]).</p>"
                 + helpSection("General",
                         commandItem("HELP[]", "Muestra esta guia de comandos."))
+                + helpSection("Roles (rol)",
+                        commandItem("LIST_ROLES[]", "Lista los roles del sistema. Filtro opcional: [es_interno=true] o [es_interno=false]."))
+                + helpSection("Usuarios (usuario)",
+                        commandItem("LIST_USUARIO[]", "Lista usuarios activos. Filtros opcionales: [activo=true], [activo=false] o [todos=true].")
+                                + commandItem("SHOW_USUARIO[id=1]", "Muestra un usuario por su ID (int > 0).")
+                                + commandItem(
+                                        "INSERT_USUARIO[nombre=\"Carlos\", apellido=\"Rojas\", correo=\"carlos@uagrm.edu.bo\", sesion=true, rol=\"TECNICO\", moodle_user_id=101, categoria=[1,2], prioridad=[1,2]]",
+                                        "Crea un usuario. Obligatorios: nombre: string, apellido: string, correo: string, sesion: boolean, rol: string (nombre del rol). Opcionales: moodle_user_id?: int, categoria?: int[], prioridad?: int[].")
+                                + commandItem(
+                                        "UPDATE_USUARIO[id=1, nombre=\"Carlos\", apellido=\"Rojas\", correo=\"carlos@uagrm.edu.bo\", sesion=false, rol=\"TECNICO\", categoria=[1], prioridad=[1,2], activo=true]",
+                                        "Actualiza un usuario y sus relaciones en usuario_categoria y usuario_prioridad.")
+                                + commandItem("DELETE_USUARIO[id=1]", "Desactiva logicamente un usuario (activo = false)."))
                 + helpSection("Categorias (categoria)",
                         commandItem("LIST_CATEGORIA[]", "Lista categorias activas. Filtros opcionales: [activo=true], [activo=false] o [todos=true].")
                                 + commandItem("SHOW_CATEGORIA[id=1]", "Muestra una categoria por su ID (int > 0).")
@@ -153,7 +203,9 @@ public class SMTPService {
                                 + commandItem(
                                         "UPDATE_PRIORIDAD[id=1, nombre=\"Alta Urgencia\", codigo=\"ALTA\", peso=2, horas=4, activo=true]",
                                         "Actualiza prioridad. Parametros: id: int, nombre: string, codigo: string, peso: int, horas: int, activo?: boolean.")
-                                + commandItem("DELETE_PRIORIDAD[id=1]", "Desactiva logicamente una prioridad (activo = false)."));
+                                + commandItem("DELETE_PRIORIDAD[id=1]", "Desactiva logicamente una prioridad (activo = false)."))
+                + helpSection("Tickets (ticket)",
+                        commandItem("LIST_TICKET[]", "Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas."));
 
         return wrap(
                 SYSTEM_TITLE + " - Ayuda de Comandos",
@@ -268,7 +320,9 @@ public class SMTPService {
         String normalizedHeader = header.trim().toLowerCase(Locale.ROOT);
         String normalizedValue = value.trim().toUpperCase(Locale.ROOT);
 
-        if ("active".equals(normalizedHeader) || "activo".equals(normalizedHeader)) {
+        if ("active".equals(normalizedHeader) || "activo".equals(normalizedHeader)
+                || "internal".equals(normalizedHeader) || "es_interno".equals(normalizedHeader)
+                || "session".equals(normalizedHeader) || "sesion".equals(normalizedHeader)) {
             if ("TRUE".equals(normalizedValue)) {
                 return badge(safe, SUCCESS_100, SUCCESS_800);
             }
@@ -283,6 +337,17 @@ public class SMTPService {
                 case "ALTA" -> badge(safe, DANGER_100, DANGER_700);
                 case "MEDIA" -> badge(safe, WARNING_100, WARNING_800);
                 case "BAJA" -> badge(safe, SUCCESS_100, SUCCESS_800);
+                default -> safe;
+            };
+        }
+
+        if ("estado".equals(normalizedHeader) || "status".equals(normalizedHeader)) {
+            return switch (normalizedValue) {
+                case "EN_ESPERA" -> badge(safe, WARNING_100, WARNING_800);
+                case "ESPERANDO_POR_CLIENTE" -> badge(safe, PRIMARY_100, PRIMARY_700);
+                case "CLIENTE_ESPERANDO_RESPUESTA" -> badge(safe, DANGER_100, DANGER_700);
+                case "RESUELTO" -> badge(safe, SUCCESS_100, SUCCESS_800);
+                case "CERRADO" -> badge(safe, SLATE_200, SLATE_600);
                 default -> safe;
             };
         }

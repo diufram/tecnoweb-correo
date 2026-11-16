@@ -25,18 +25,29 @@ public class SmtpSocketClient {
     }
 
     public void sendEmail(String destinatario, String asunto, String cuerpo) {
+        sendEmailInternal(destinatario, asunto, cuerpo, null);
+    }
+
+    public boolean sendEmailWithMessageId(String destinatario, String asunto, String cuerpo, String messageId) {
+        return sendEmailInternal(destinatario, asunto, cuerpo, messageId);
+    }
+
+    private boolean sendEmailInternal(String destinatario, String asunto, String cuerpo, String messageId) {
         long startedAt = System.currentTimeMillis();
         try {
             connect();
             sendHELO();
             sendMailFrom();
             sendRcptTo(destinatario);
-            sendData(asunto, cuerpo);
+            sendData(asunto, cuerpo, messageId);
             AppLogger.info("SMTP", "Correo enviado a " + destinatario + " en " + elapsed(startedAt) + "ms");
+            return true;
         } catch (UnknownHostException e) {
             AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
+            return false;
         } catch (IOException e) {
             AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + e.getMessage());
+            return false;
         } finally {
             disconnect();
         }
@@ -90,7 +101,7 @@ public class SmtpSocketClient {
         }
     }
 
-    private void sendData(String asunto, String cuerpo) throws IOException {
+    private void sendData(String asunto, String cuerpo, String messageId) throws IOException {
         String command = "DATA\r\n";
         writer.writeBytes(command);
         readResponse();
@@ -99,6 +110,9 @@ public class SmtpSocketClient {
         message.append("MIME-Version: 1.0\r\n");
         message.append("Content-Type: text/html; charset=utf-8\r\n");
         message.append("Content-Transfer-Encoding: base64\r\n");
+        if (messageId != null && !messageId.isBlank()) {
+            message.append("Message-ID: ").append(messageId.trim()).append("\r\n");
+        }
         message.append("Subject: ").append(asunto).append("\r\n");
         message.append("\r\n");
         message.append(encodeMimeBase64(cuerpo.getBytes(StandardCharsets.UTF_8)));

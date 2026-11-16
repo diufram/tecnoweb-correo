@@ -49,6 +49,18 @@ public final class CommandInputValidator {
         return validateText(param.getRawValue(), key, maxLength);
     }
 
+    public static String requireEmail(CommandDTO command, String key, int maxLength, String signatureHint) {
+        String email = requireString(command, key, maxLength, signatureHint);
+        int atIndex = email.indexOf('@');
+        int dotAfterAt = atIndex > 0 ? email.indexOf('.', atIndex + 2) : -1;
+        if (atIndex <= 0 || dotAfterAt <= atIndex + 1 || dotAfterAt == email.length() - 1 || email.contains(" ")) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + key + "' must be a valid email address: '" + email
+                            + "'. Expected format: " + signatureHint);
+        }
+        return email;
+    }
+
     public static String optionalString(CommandDTO command, String key, String signatureHint) {
         CommandParamValue param = command.getParam(key);
         if (param == null) {
@@ -76,6 +88,19 @@ public final class CommandInputValidator {
         return parsePositiveLong(param.getRawValue(), key);
     }
 
+    public static Long optionalPositiveLong(CommandDTO command, String key, String signatureHint) {
+        CommandParamValue param = command.getParam(key);
+        if (param == null) {
+            return null;
+        }
+        if (param.getType() != ParamType.INTEGER) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + key + "' must be an unquoted integer (int), received " + param.getType()
+                            + ". Expected format: " + signatureHint);
+        }
+        return parsePositiveLong(param.getRawValue(), key);
+    }
+
     public static int requirePositiveInt(CommandDTO command, String key, String signatureHint) {
         CommandParamValue param = command.getParam(key);
         if (param == null) {
@@ -88,6 +113,36 @@ public final class CommandInputValidator {
                             + ". Expected format: " + signatureHint);
         }
         return parsePositiveInt(param.getRawValue(), key);
+    }
+
+    public static boolean requireBoolean(CommandDTO command, String key, String signatureHint) {
+        CommandParamValue param = command.getParam(key);
+        if (param == null) {
+            throw new IllegalArgumentException(
+                    "Missing required parameter '" + key + "'. Expected format: " + signatureHint);
+        }
+        if (param.getType() != ParamType.BOOLEAN) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + key + "' must be an unquoted boolean (true or false), received " + param.getType()
+                            + ". Expected format: " + signatureHint);
+        }
+        return Boolean.parseBoolean(param.getRawValue());
+    }
+
+    public static boolean requireBooleanAlias(
+            CommandDTO command,
+            String primaryKey,
+            String aliasKey,
+            String signatureHint) {
+        if (command.hasParam(primaryKey) && command.hasParam(aliasKey)) {
+            throw new IllegalArgumentException(
+                    "Do not provide both '" + primaryKey + "' and '" + aliasKey + "'. Expected format: "
+                            + signatureHint);
+        }
+        if (command.hasParam(aliasKey)) {
+            return requireBoolean(command, aliasKey, signatureHint);
+        }
+        return requireBoolean(command, primaryKey, signatureHint);
     }
 
     public static Boolean optionalBoolean(CommandDTO command, String key, String signatureHint) {
@@ -121,6 +176,22 @@ public final class CommandInputValidator {
             values.add(parsePositiveLong(item, key));
         }
         return values;
+    }
+
+    public static List<Long> optionalPositiveLongListAlias(
+            CommandDTO command,
+            String primaryKey,
+            String aliasKey,
+            String signatureHint) {
+        if (command.hasParam(primaryKey) && command.hasParam(aliasKey)) {
+            throw new IllegalArgumentException(
+                    "Do not provide both '" + primaryKey + "' and '" + aliasKey + "'. Expected format: "
+                            + signatureHint);
+        }
+        if (command.hasParam(aliasKey)) {
+            return optionalPositiveLongList(command, aliasKey, signatureHint);
+        }
+        return optionalPositiveLongList(command, primaryKey, signatureHint);
     }
 
     public static List<String> optionalStringList(CommandDTO command, String key, String signatureHint) {
@@ -176,6 +247,12 @@ public final class CommandInputValidator {
         }
 
         return Boolean.TRUE;
+    }
+
+    public static void requirePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0L) {
+            throw new IllegalArgumentException("Field '" + fieldName + "' is required and must be greater than 0.");
+        }
     }
 
     public static long parsePositiveLong(String rawValue, String fieldName) {
