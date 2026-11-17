@@ -14,8 +14,14 @@ public class CommandDTO {
 
     private final String command;
     private final Map<String, CommandParamValue> parameters;
+    private final String sender;
 
     public CommandDTO(String command, Map<String, CommandParamValue> parameters) {
+        this(command, parameters, null);
+    }
+
+    public CommandDTO(String command, Map<String, CommandParamValue> parameters, String sender) {
+        this.sender = sender;
         this.command = command == null ? "" : command.trim().toUpperCase(Locale.ROOT);
         Map<String, CommandParamValue> normalized = new LinkedHashMap<>();
         if (parameters != null) {
@@ -34,6 +40,15 @@ public class CommandDTO {
 
     public Map<String, CommandParamValue> getParameters() {
         return parameters;
+    }
+
+    /** Email of the user who sent the command, or {@code null} when unknown. */
+    public String getSender() {
+        return sender;
+    }
+
+    public CommandDTO withSender(String senderEmail) {
+        return new CommandDTO(command, parameters, senderEmail);
     }
 
     public CommandParamValue getParam(String key) {

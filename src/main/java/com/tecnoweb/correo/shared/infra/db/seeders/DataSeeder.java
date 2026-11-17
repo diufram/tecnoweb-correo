@@ -24,8 +24,9 @@ public final class DataSeeder {
             try {
                 RoleSeeder.seedIfEmpty();
                 UserSeeder.seedIfEmpty();
+                FaqSeeder.seedIfEmpty();
                 seeded = true;
-                AppLogger.boxEnd("SUCCESS", "Seeders completed (Role, User)");
+                AppLogger.boxEnd("SUCCESS", "Seeders completed (Role, User, Faq)");
             } catch (RuntimeException ex) {
                 AppLogger.error("DATABASE", "Seeder error: " + ex.getMessage());
                 throw ex;

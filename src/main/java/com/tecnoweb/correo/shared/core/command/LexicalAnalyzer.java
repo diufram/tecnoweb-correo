@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.shared.core.command;
 
 import com.tecnoweb.correo.modules.categories.services.CategoryService;
+import com.tecnoweb.correo.modules.faq.services.BotService;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
 import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.tickets.services.TicketService;
@@ -27,12 +28,12 @@ import java.util.function.Supplier;
 public class LexicalAnalyzer {
 
     private static final String LOG_SOURCE = "ANALYZER";
-
     private final CategoryService categoryService;
     private final PriorityService priorityService;
     private final RoleService roleService;
     private final UserService userService;
     private final TicketService ticketService;
+    private final BotService botService;
     private final SMTPService smtpService;
     private final Supplier<EntityManager> entityManagerSupplier;
     private final Map<String, Function<CommandDTO, ResponseDTO>> commandHandlers;
@@ -44,6 +45,7 @@ public class LexicalAnalyzer {
                 new RoleService(),
                 new UserService(),
                 new TicketService(),
+                new BotService(),
                 new SMTPService(),
                 HibernateUtil::getEntityManager);
     }
@@ -86,11 +88,25 @@ public class LexicalAnalyzer {
             TicketService ticketService,
             SMTPService smtpService,
             Supplier<EntityManager> entityManagerSupplier) {
+        this(categoryService, priorityService, roleService, userService, ticketService, new BotService(),
+                smtpService, entityManagerSupplier);
+    }
+
+    public LexicalAnalyzer(
+            CategoryService categoryService,
+            PriorityService priorityService,
+            RoleService roleService,
+            UserService userService,
+            TicketService ticketService,
+            BotService botService,
+            SMTPService smtpService,
+            Supplier<EntityManager> entityManagerSupplier) {
         this.categoryService = categoryService;
         this.priorityService = priorityService;
         this.roleService = roleService;
         this.userService = userService;
         this.ticketService = ticketService;
+        this.botService = botService;
         this.smtpService = smtpService;
         this.entityManagerSupplier = entityManagerSupplier;
         this.commandHandlers = Map.ofEntries(
@@ -111,7 +127,9 @@ public class LexicalAnalyzer {
                 Map.entry("UPDATE_PRIORIDAD", priorityService::update),
                 Map.entry("DELETE_PRIORIDAD", priorityService::deactivate),
                 Map.entry("LIST_TICKET", ticketService::list),
-                Map.entry("SHOW_TICKET", ticketService::show));
+                Map.entry("SHOW_TICKET", ticketService::show),
+                Map.entry("CREATE_TICKET", ticketService::createFromCommand),
+                Map.entry("BOT_PREGUNTAR", botService::ask));
     }
 
     public boolean isAuthorizedSender(String senderEmail) {
@@ -160,6 +178,11 @@ public class LexicalAnalyzer {
         }
 
         if (!isAuthorizedSender(senderEmail)) {
+            if (isHelpRequest(rawSubject)) {
+                AppLogger.info(LOG_SOURCE, "Sending command help to unregistered sender " + senderEmail);
+                smtpService.sendHelp(senderEmail);
+                return;
+            }
             AppLogger.warning(LOG_SOURCE, "Unauthorized sender rejected: " + senderEmail);
             smtpService.sendUnauthorized(senderEmail);
             return;
@@ -202,12 +225,22 @@ public class LexicalAnalyzer {
                 return;
             }
 
-            ResponseDTO response = dispatch(parsed);
+            ResponseDTO response = dispatch(parsed.withSender(senderEmail));
             AppLogger.info(LOG_SOURCE, "Executed command " + parsed.getCommand() + " for " + senderEmail);
             smtpService.sendResponse(senderEmail, response);
         } catch (Exception ex) {
             AppLogger.error(LOG_SOURCE, "Unexpected error running " + parsed.getCommand() + ": " + ex.getMessage());
             smtpService.sendErrorText(senderEmail, "Unexpected system error: " + ex.getMessage());
+        }
+    }
+
+    /** {@code HELP[]} is public: it is answered even to senders not registered in {@code usuario}. */
+    private boolean isHelpRequest(String rawSubject) {
+        try {
+            CommandDTO parsed = Lexer.parse(rawSubject);
+            return "HELP".equals(parsed.getCommand()) && parsed.getParameterCount() == 0;
+        } catch (LexerException ex) {
+            return false;
         }
     }
 
@@ -466,6 +499,35 @@ public class LexicalAnalyzer {
                             TicketService.DEFAULT_MESSAGES_LIMIT,
                             TicketService.MAX_MESSAGES_LIMIT,
                             TicketService.SHOW_SIGNATURE
+                    );
+                }
+                case "CREATE_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command,
+                            Set.of("asunto", "categoria", "prioridad"),
+                            TicketService.CREATE_SIGNATURE
+                    );
+                    CommandInputValidator.requireString(
+                            command,
+                            "asunto",
+                            TicketService.MAX_SUBJECT_LENGTH,
+                            TicketService.CREATE_SIGNATURE
+                    );
+                    CommandInputValidator.requirePositiveLong(command, "categoria", TicketService.CREATE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "prioridad", TicketService.CREATE_SIGNATURE);
+                }
+                case "BOT_PREGUNTAR" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command,
+                            Set.of("nueva", "texto"),
+                            BotService.ASK_SIGNATURE
+                    );
+                    CommandInputValidator.requireBoolean(command, "nueva", BotService.ASK_SIGNATURE);
+                    CommandInputValidator.requireString(
+                            command,
+                            "texto",
+                            BotService.MAX_TEXT_LENGTH,
+                            BotService.ASK_SIGNATURE
                     );
                 }
                 default -> {
