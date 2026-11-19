@@ -58,7 +58,7 @@ Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
 
 Antes de ejecutar un comando se valida que el remitente exista y este activo en la tabla `usuario`. Si no, se responde con error de autorizacion.
 
-Excepcion: `HELP[]` esta abierto a cualquier correo. Para usar el bot y abrir tickets, un usuario activo debe registrarte antes con `INSERT_USUARIO` (para `CREATE_TICKET` el rol debe ser `DOCENTE`, `ESTUDIANTE` o `VISITANTE`).
+Excepcion: `HELP[]` esta abierto a cualquier correo. Para usar el bot y abrir tickets, un usuario activo debe registrarte antes con `INSERT_USUARIO` (para `INSERT_TICKET` el rol debe ser `DOCENTE`, `ESTUDIANTE` o `VISITANTE`).
 
 Roles: `DIRECTOR`, `TECNICO` (internos) y `DOCENTE`, `ESTUDIANTE`, `VISITANTE` (solicitantes).
 
@@ -92,7 +92,7 @@ SHOW_TICKET[id=1, page=1, limit=10]
 
 ### Bot de ayuda
 
-Pregunta al bot. `nueva=true` inicia una conversacion; `nueva=false` continua la ultima. El bot conversa con un LLM (API de Groq, ver `GROQ_API_KEY` en `.env.example`) que usa solo la tabla `faq` como conocimiento y recuerda los ultimos 3 mensajes. Si no puede ayudar, sugiere `CREATE_TICKET`. Sin `GROQ_API_KEY` responde con un mensaje fijo. Solo atiende temas de la mesa de ayuda, responde corto y admite hasta 20 consultas por hora por usuario. Para que recuerde la conversacion usa `nueva=false` (con `nueva=true` cada mensaje empieza de cero). Privacidad: la pregunta, el historial reciente y las FAQ se envian a Groq.
+Pregunta al bot. `nueva=true` inicia una conversacion; `nueva=false` continua la ultima. El bot conversa con un LLM (API de Groq, ver `GROQ_API_KEY` en `.env.example`) que usa solo la tabla `faq` como conocimiento y recuerda los ultimos 3 mensajes. Si no puede ayudar, sugiere `INSERT_TICKET`. Sin `GROQ_API_KEY` responde con un mensaje fijo. Solo atiende temas de la mesa de ayuda, responde corto y admite hasta 20 consultas por hora por usuario. Para que recuerde la conversacion usa `nueva=false` (con `nueva=true` cada mensaje empieza de cero). Privacidad: la pregunta, el historial reciente y las FAQ se envian a Groq.
 
 ```text
 BOT_PREGUNTAR[nueva=true, texto="Olvide mi contrasena"]
@@ -104,10 +104,68 @@ Continuar la ultima conversacion:
 BOT_PREGUNTAR[nueva=false, texto="Sigo sin poder entrar"]
 ```
 
+Marcar tu ultima conversacion como resuelta por el bot:
+
+```text
+BOT_RESUELTO[]
+```
+
 Abrir un ticket (se vincula tu ultima conversacion con el bot):
 
 ```text
-CREATE_TICKET[asunto="No puedo entrar al aula", categoria=1, prioridad=1]
+INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=1, prioridad=1]
+```
+
+### Conversaciones y auditoria del bot
+
+Bandeja de conversaciones con el bot. Los roles internos ven todas; el resto solo las suyas. Filtros opcionales: `resuelto=true|false` y `ticket=true|false`.
+
+```text
+LIST_CONVERSACION[]
+```
+
+Solo las conversaciones que el bot resolvio:
+
+```text
+LIST_CONVERSACION[resuelto=true]
+```
+
+Resumen de resoluciones del bot (total, resueltas por el bot, escaladas a ticket, abiertas y tasa de resolucion). Solo roles internos.
+
+```text
+AUDITAR_BOT[]
+```
+
+### FAQ (solo roles internos)
+
+Preguntas frecuentes que usa el bot. Lista las FAQ (filtros: `activo=true|false`, `todos=true`).
+
+```text
+LIST_FAQ[]
+```
+
+Muestra una FAQ.
+
+```text
+SHOW_FAQ[id=1]
+```
+
+Crea una FAQ (`pregunta` unica; `pregunta` y `respuesta` hasta 255 caracteres).
+
+```text
+INSERT_FAQ[pregunta="Olvide mi contrasena", respuesta="Pulsa 'Olvide mi contrasena' en la plataforma."]
+```
+
+Actualiza una FAQ.
+
+```text
+UPDATE_FAQ[id=1, pregunta="Olvide mi contrasena", respuesta="Nueva respuesta", activo=true]
+```
+
+Desactiva una FAQ (el bot deja de usarla).
+
+```text
+DELETE_FAQ[id=1]
 ```
 
 ### Roles

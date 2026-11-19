@@ -13,6 +13,7 @@ import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Conversation;
 import com.tecnoweb.correo.shared.infra.db.models.ConversationMessage;
 import com.tecnoweb.correo.shared.infra.db.models.Faq;
+import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import com.tecnoweb.correo.shared.infra.llm.AsistenteLlm;
 import com.tecnoweb.correo.shared.infra.llm.MensajeChat;
@@ -44,7 +45,7 @@ class BotServiceTest {
         bot = new BotService(
                 new FaqRepository(() -> null) {
                     @Override
-                    public List<Faq> findAll() {
+                    public List<Faq> findAll(Boolean activeFilter) {
                         return List.of(password, classroom);
                     }
                 },
@@ -66,7 +67,7 @@ class BotServiceTest {
 
         assertNull(response.getError());
         assertEquals("Claro, usa el enlace de recuperacion.", answerOf(response));
-        assertTrue(response.getSectionSubtitle().contains("CREATE_TICKET["));
+        assertTrue(response.getSectionSubtitle().contains("INSERT_TICKET["));
         assertNull(conversations.lastConversationId);
         assertEquals(1, conversations.exchanges);
     }
@@ -147,11 +148,53 @@ class BotServiceTest {
     }
 
     @Test
+    void responseHintMentionsResolvedAndTicketCommands() {
+        ResponseDTO response = ask(true, "Hola");
+
+        assertTrue(response.getSectionSubtitle().contains("BOT_RESUELTO[]"));
+        assertTrue(response.getSectionSubtitle().contains("INSERT_TICKET["));
+    }
+
+    @Test
+    void marksLatestConversationAsResolved() {
+        conversations.latestId = 7L;
+
+        ResponseDTO response = resolve();
+
+        assertNull(response.getError());
+        assertEquals("Conversacion Resuelta", response.getTitle());
+        assertEquals(7L, conversations.resolvedId);
+    }
+
+    @Test
+    void resolvingFailsWithoutPreviousConversation() {
+        ResponseDTO response = resolve();
+
+        assertNotNull(response.getError());
+        assertNull(conversations.resolvedId);
+    }
+
+    @Test
+    void resolvingFailsWhenLatestConversationHasTicket() {
+        conversations.latestId = 7L;
+        conversations.latestHasTicket = true;
+
+        ResponseDTO response = resolve();
+
+        assertNotNull(response.getError());
+        assertNull(conversations.resolvedId);
+    }
+
+    @Test
     void failsWhenContinuingWithoutPreviousConversation() {
         ResponseDTO response = ask(false, "contraseña");
 
         assertNotNull(response.getError());
         assertTrue(response.getError().contains("nueva=true"));
+    }
+
+    private ResponseDTO resolve() {
+        return bot.markResolved(Lexer.parse("BOT_RESUELTO[]").withSender(EMAIL));
     }
 
     private ResponseDTO ask(boolean isNew, String text) {
@@ -192,6 +235,8 @@ class BotServiceTest {
 
     private static class FakeConversationRepo extends ConversationRepository {
         Long latestId;
+        boolean latestHasTicket;
+        Long resolvedId;
         List<ConversationMessage> recent = List.of();
         Long lastConversationId;
         int exchanges;
@@ -208,7 +253,15 @@ class BotServiceTest {
             }
             Conversation conversation = new Conversation();
             conversation.setId(latestId);
+            if (latestHasTicket) {
+                conversation.setTicket(new Ticket());
+            }
             return Optional.of(conversation);
+        }
+
+        @Override
+        public void markResolved(Long conversationId) {
+            resolvedId = conversationId;
         }
 
         @Override

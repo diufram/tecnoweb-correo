@@ -181,8 +181,28 @@ public class SMTPService {
                                         "BOT_PREGUNTAR[nueva=false, texto=\"No recuerdo mi clave\"]",
                                         "2) Si el bot te pide mas detalle, responde con nueva=false para seguir la misma conversacion.")
                                 + commandItem(
-                                        "CREATE_TICKET[asunto=\"No puedo entrar al aula\", categoria=1, prioridad=1]",
-                                        "3) Si el bot no resolvio tu problema, abre un ticket (se vincula tu ultima conversacion). Parametros: asunto: string, categoria: int, prioridad: int."))
+                                        "BOT_RESUELTO[]",
+                                        "3) Si el bot resolvio tu problema, marca tu ultima conversacion como resuelta.")
+                                + commandItem(
+                                        "INSERT_TICKET[asunto=\"No puedo entrar al aula\", descripcion=\"Al ingresar me aparece un error de acceso\", categoria=1, prioridad=1]",
+                                        "4) Si el bot no resolvio tu problema, abre un ticket (se vincula tu ultima conversacion). Parametros: asunto: string (<= 200), descripcion: string (<= 1000), categoria: int, prioridad: int."))
+                + helpSection("Conversaciones y auditoria del bot",
+                        commandItem(
+                                "LIST_CONVERSACION[]",
+                                "Bandeja de conversaciones con el bot. Los roles internos ven todas; el resto solo las suyas. Filtros opcionales: [resuelto=true|false], [ticket=true|false].")
+                                + commandItem(
+                                        "AUDITAR_BOT[]",
+                                        "Resumen de resoluciones del bot (total, resueltas por el bot, escaladas a ticket, abiertas y tasa de resolucion). Solo roles internos."))
+                + helpSection("FAQ - preguntas frecuentes del bot (solo roles internos)",
+                        commandItem("LIST_FAQ[]", "Lista las FAQ activas. Filtros opcionales: [activo=true], [activo=false] o [todos=true].")
+                                + commandItem("SHOW_FAQ[id=1]", "Muestra una FAQ por su ID (int > 0).")
+                                + commandItem(
+                                        "INSERT_FAQ[pregunta=\"Olvide mi contrasena\", respuesta=\"Pulsa 'Olvide mi contrasena' en la plataforma.\"]",
+                                        "Crea una FAQ. Parametros: pregunta: string (<= 255, unica), respuesta: string (<= 255).")
+                                + commandItem(
+                                        "UPDATE_FAQ[id=1, pregunta=\"Olvide mi contrasena\", respuesta=\"Nueva respuesta\", activo=true]",
+                                        "Actualiza una FAQ. Parametros: id: int, pregunta: string, respuesta: string, activo?: boolean.")
+                                + commandItem("DELETE_FAQ[id=1]", "Desactiva logicamente una FAQ (activo = false); el bot deja de usarla."))
                 + helpSection("Tickets (ticket)",
                         commandItem("LIST_TICKET[]", "Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas.")
                                 + commandItem(

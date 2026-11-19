@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 public class BotService {
 
     public static final String ASK_SIGNATURE = "BOT_PREGUNTAR[nueva: boolean, texto: string]";
+    public static final String RESOLVED_SIGNATURE = "BOT_RESUELTO[]";
     public static final int MAX_TEXT_LENGTH = 255;
     public static final String ORIGIN_USER = "USUARIO";
     public static final String ORIGIN_BOT = "BOT";
@@ -41,8 +42,9 @@ public class BotService {
             "Solo puedo ayudarte con consultas de la mesa de ayuda. Si necesitas otra cosa, abre un ticket.";
     static final String RESPONSE_HINT =
             "Para continuar la conversacion usa BOT_PREGUNTAR[nueva=false, texto=\"...\"]. "
+                    + "Si el bot resolvio tu problema, envia BOT_RESUELTO[]. "
                     + "Si no pudiste solucionar tu problema, abre un ticket con "
-                    + "CREATE_TICKET[asunto=\"...\", categoria=1, prioridad=1]";
+                    + "INSERT_TICKET[asunto=\"...\", descripcion=\"...\", categoria=1, prioridad=1]";
 
     private static final String INSTRUCTIONS = "Eres el asistente de la mesa de ayuda de una universidad. "
             + "Reglas obligatorias:\n"
@@ -60,6 +62,7 @@ public class BotService {
             + "algo que coincida, di directamente que no tienes esa informacion y recomienda abrir un ticket.\n\n"
             + "Preguntas frecuentes:\n";
     private static final String[] HEADERS = {"Pregunta", "Respuesta"};
+    private static final String[] RESOLVED_HEADERS = {"ID", "Creada", "Resuelta"};
 
     private final FaqRepository faqRepository;
     private final ConversationRepository conversationRepository;
@@ -105,6 +108,37 @@ public class BotService {
         }
     }
 
+    /**
+     * Handles {@code BOT_RESUELTO}: marks the sender's latest conversation as solved by the bot.
+     */
+    public ResponseDTO markResolved(CommandDTO command) {
+        try {
+            CommandInputValidator.rejectUnknownKeys(command, Set.of(), RESOLVED_SIGNATURE);
+            User user = userRepository.findByEmailIgnoreCase(command.getSender())
+                    .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado: " + command.getSender()));
+            Conversation conversation = conversationRepository.findLatestByUserId(user.getId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "No hay una conversacion previa. Usa BOT_PREGUNTAR[nueva=true, texto=\"...\"]."));
+            if (conversation.getTicket() != null) {
+                return CommandInputValidator.errorResponse(
+                        "Tu ultima conversacion ya tiene un ticket y no se puede marcar como resuelta.");
+            }
+            if (!Boolean.TRUE.equals(conversation.getResolved())) {
+                conversationRepository.markResolved(conversation.getId());
+            }
+            return new ResponseDTO(
+                    "Conversacion Resuelta",
+                    new String[][] {
+                        RESOLVED_HEADERS,
+                        {String.valueOf(conversation.getId()),
+                            CommandInputValidator.formatTimestamp(conversation.getCreatedAt()), "true"}
+                    },
+                    null);
+        } catch (IllegalArgumentException ex) {
+            return CommandInputValidator.errorResponse(ex.getMessage());
+        }
+    }
+
     private static ResponseDTO buildResponse(String text, String answer) {
         ResponseDTO response = new ResponseDTO(
                 "Bot de Ayuda", new String[][] {HEADERS, {text, answer}}, null);
@@ -129,7 +163,7 @@ public class BotService {
     }
 
     private String buildInstructions() {
-        String faqs = faqRepository.findAll().stream()
+        String faqs = faqRepository.findAll(Boolean.TRUE).stream()
                 .map(BotService::formatFaq)
                 .collect(Collectors.joining("\n"));
         return INSTRUCTIONS + faqs;

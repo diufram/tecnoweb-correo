@@ -41,7 +41,9 @@ public class TicketService {
     public static final int MAX_SUBJECT_LENGTH = TicketValidator.MAX_SUBJECT_LENGTH;
     public static final String LIST_SIGNATURE = "LIST_TICKET[]";
     public static final String SHOW_SIGNATURE = "SHOW_TICKET[id: int, page?: int, limit?: int]";
-    public static final String CREATE_SIGNATURE = "CREATE_TICKET[asunto: string, categoria: int, prioridad: int]";
+    public static final int MAX_DESCRIPTION_LENGTH = 1000;
+    public static final String INSERT_SIGNATURE =
+            "INSERT_TICKET[asunto: string, descripcion: string, categoria: int, prioridad: int]";
     public static final int DEFAULT_MESSAGES_PAGE = 1;
     public static final int DEFAULT_MESSAGES_LIMIT = 10;
     public static final int MAX_MESSAGES_LIMIT = 50;
@@ -158,17 +160,19 @@ public class TicketService {
     }
 
     /**
-     * Handles {@code CREATE_TICKET}: opens a ticket for the sender and links their latest
+     * Handles {@code INSERT_TICKET}: opens a ticket for the sender and links their latest
      * bot conversation (if it is not already linked to another ticket).
      */
     public ResponseDTO createFromCommand(CommandDTO command) {
         try {
             CommandInputValidator.rejectUnknownKeys(
-                    command, Set.of("asunto", "categoria", "prioridad"), CREATE_SIGNATURE);
+                    command, Set.of("asunto", "descripcion", "categoria", "prioridad"), INSERT_SIGNATURE);
             String subject = CommandInputValidator.requireString(
-                    command, "asunto", MAX_SUBJECT_LENGTH, CREATE_SIGNATURE);
-            long categoryId = CommandInputValidator.requirePositiveLong(command, "categoria", CREATE_SIGNATURE);
-            long priorityId = CommandInputValidator.requirePositiveLong(command, "prioridad", CREATE_SIGNATURE);
+                    command, "asunto", MAX_SUBJECT_LENGTH, INSERT_SIGNATURE);
+            String description = CommandInputValidator.requireString(
+                    command, "descripcion", MAX_DESCRIPTION_LENGTH, INSERT_SIGNATURE);
+            long categoryId = CommandInputValidator.requirePositiveLong(command, "categoria", INSERT_SIGNATURE);
+            long priorityId = CommandInputValidator.requirePositiveLong(command, "prioridad", INSERT_SIGNATURE);
 
             User requester = ticketRepository.findActiveUserByEmail(command.getSender())
                     .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + command.getSender()));
@@ -177,7 +181,7 @@ public class TicketService {
                     .orElse(null);
 
             CreateTicketDTO dto = new CreateTicketDTO(
-                    requester.getId(), null, priorityId, List.of(categoryId), subject, subject);
+                    requester.getId(), null, priorityId, List.of(categoryId), subject, description);
             dto.setConversacionId(conversationId);
             Ticket created = create(dto);
 

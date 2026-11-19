@@ -29,6 +29,9 @@ public class Conversation {
     @JoinColumn(name = "usuario_id")
     private User user;
 
+    @Column(name = "resuelto", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private Boolean resolved = Boolean.FALSE;
+
     @Column(
             name = "fecha_creacion",
             nullable = false,
@@ -67,6 +70,14 @@ public class Conversation {
 
     public void setUser(User user) {
         this.user = user;
+    }
+
+    public Boolean getResolved() {
+        return resolved;
+    }
+
+    public void setResolved(Boolean resolved) {
+        this.resolved = resolved;
     }
 
     public LocalDateTime getCreatedAt() {

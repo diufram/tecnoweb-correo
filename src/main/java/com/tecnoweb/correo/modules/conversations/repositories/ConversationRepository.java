@@ -6,10 +6,13 @@ import com.tecnoweb.correo.shared.infra.db.models.ConversationMessage;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
+import jakarta.persistence.TypedQuery;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -73,6 +76,73 @@ public class ConversationRepository {
                 .setParameter("origin", origin)
                 .setParameter("since", since)
                 .getSingleResult());
+    }
+
+    public Optional<User> findActiveUserWithRole(String email) {
+        return executeRead(em -> em.createQuery(
+                        "SELECT u FROM User u LEFT JOIN FETCH u.role "
+                                + "WHERE LOWER(u.email) = LOWER(:email) AND u.active = true",
+                        User.class)
+                .setParameter("email", email)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst());
+    }
+
+    /**
+     * Conversations (newest first) with their user and ticket loaded. Every filter is optional:
+     * {@code resolved}, {@code hasTicket} and {@code userId} (only that user's conversations).
+     */
+    public List<Conversation> findAllWithDetails(Boolean resolved, Boolean hasTicket, Long userId) {
+        return executeRead(em -> {
+            StringBuilder jpql = new StringBuilder(
+                    "SELECT c FROM Conversation c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.ticket WHERE 1 = 1");
+            if (resolved != null) {
+                jpql.append(" AND c.resolved = :resolved");
+            }
+            if (hasTicket != null) {
+                jpql.append(hasTicket ? " AND" : " AND NOT")
+                        .append(" EXISTS (SELECT t.id FROM Ticket t WHERE t.conversation = c)");
+            }
+            if (userId != null) {
+                jpql.append(" AND c.user.id = :userId");
+            }
+            jpql.append(" ORDER BY c.id DESC");
+
+            TypedQuery<Conversation> query = em.createQuery(jpql.toString(), Conversation.class);
+            if (resolved != null) {
+                query.setParameter("resolved", resolved);
+            }
+            if (userId != null) {
+                query.setParameter("userId", userId);
+            }
+            return query.getResultList();
+        });
+    }
+
+    /**
+     * Message count of every conversation, keyed by conversation id.
+     */
+    public Map<Long, Long> countMessagesByConversation() {
+        return executeRead(em -> {
+            Map<Long, Long> counts = new HashMap<>();
+            em.createQuery(
+                            "SELECT m.conversation.id, COUNT(m) FROM ConversationMessage m "
+                                    + "GROUP BY m.conversation.id",
+                            Object[].class)
+                    .getResultList()
+                    .forEach(row -> counts.put((Long) row[0], (Long) row[1]));
+            return counts;
+        });
+    }
+
+    public void markResolved(Long conversationId) {
+        executeWrite(em -> {
+            Conversation conversation = em.find(Conversation.class, conversationId);
+            conversation.setResolved(Boolean.TRUE);
+            em.flush();
+            return conversation;
+        });
     }
 
     /**
