@@ -9,10 +9,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Business service handling CRUD and logical deactivation operations for
- * {@link Category}.
- */
 public class CategoryService {
 
     public static final int MAX_NAME_LENGTH = 100;
@@ -32,6 +28,10 @@ public class CategoryService {
 
     public CategoryService(CategoryRepository categoryRepository) {
         this.categoryRepository = categoryRepository;
+    }
+
+    public List<Category> findByIds(List<Long> ids) {
+        return categoryRepository.findByIds(ids);
     }
 
     public ResponseDTO list(CommandDTO command) {
