@@ -1,7 +1,5 @@
 package com.tecnoweb.correo.shared.infra.email;
 
-import com.tecnoweb.correo.shared.core.command.LexicalAnalyzer;
-import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
@@ -18,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import javax.mail.Address;
 import javax.mail.Flags;
 import javax.mail.Folder;
@@ -29,6 +28,9 @@ import javax.mail.Session;
 import javax.mail.Store;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeUtility;
+
+import com.tecnoweb.correo.shared.core.command.LexicalAnalyzer;
+import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 
 /**
  * Background POP3 polling listener that extracts the UTF-8 decoded Subject of

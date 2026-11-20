@@ -7,6 +7,7 @@ package com.tecnoweb.correo;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.email.EmailTestService;
 import com.tecnoweb.correo.shared.infra.email.Pop3MailListener;
+import com.tecnoweb.correo.shared.infra.email.SmtpFifoQueue;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import com.tecnoweb.correo.shared.infra.logging.LoggingConfigurator;
 import java.util.concurrent.Executors;
@@ -20,8 +21,8 @@ public class Main {
     public static void main(String[] args) {
         LoggingConfigurator.configure();
         AppLogger.configure(true);
-        Thread.setDefaultUncaughtExceptionHandler((thread, ex) ->
-                AppLogger.error("SYSTEM", "Uncaught exception in thread " + thread.getName(), ex));
+        Thread.setDefaultUncaughtExceptionHandler(
+                (thread, ex) -> AppLogger.error("SYSTEM", "Uncaught exception in thread " + thread.getName(), ex));
 
         AppLogger.info("SYSTEM", "Starting Helpdesk Mail System v1.0");
         AppLogger.info("SYSTEM", "POP3 polling every 5s | SMTP on demand (Spring Web disabled)");
@@ -47,10 +48,12 @@ public class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(Main::shutdown, "shutdown-hook"));
 
         Pop3MailListener mailListener = new Pop3MailListener();
-        scheduler = Executors.newScheduledThreadPool(1);
+        SmtpFifoQueue mailQueue = SmtpFifoQueue.getInstance();
+        scheduler = Executors.newScheduledThreadPool(2);
         scheduler.scheduleAtFixedRate(mailListener::run, 0, 5, TimeUnit.SECONDS);
+        scheduler.scheduleWithFixedDelay(mailQueue::processQueue, 5, 5, TimeUnit.SECONDS);
 
-        AppLogger.success("SYSTEM", "Pop3MailListener active");
+        AppLogger.success("SYSTEM", "Pop3MailListener & SmtpFifoQueue active");
     }
 
     private static boolean hasArg(String[] args, String flag) {

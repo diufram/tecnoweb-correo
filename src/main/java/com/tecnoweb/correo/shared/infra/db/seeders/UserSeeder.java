@@ -4,6 +4,7 @@ import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Role;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
+
 import io.github.cdimascio.dotenv.Dotenv;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
@@ -28,6 +29,7 @@ public final class UserSeeder {
             tx.begin();
             seedUserIfMissing(em, resolveAdminEmail(), "DIRECTOR", "Admin", "Director", Boolean.TRUE);
             seedUserIfMissing(em, STUDENT_EMAIL, "ESTUDIANTE", "Matias", "Franco", Boolean.FALSE);
+            seedUserIfMissing(em, "rupertodelgado05@gmail.com", "DOCENTE", "Ruperto", "Delgado", Boolean.FALSE);
             tx.commit();
         } catch (RuntimeException ex) {
             if (tx.isActive()) {
