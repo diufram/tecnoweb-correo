@@ -1,13 +1,12 @@
 package com.tecnoweb.correo.modules.metrics.services;
 
-import com.tecnoweb.correo.modules.metrics.dto.DateRange;
-import com.tecnoweb.correo.modules.metrics.dto.DurationStats;
 import com.tecnoweb.correo.modules.metrics.repositories.TicketStatsRepository;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -22,7 +21,9 @@ public class MetricsService {
     public static final String FRT_SIGNATURE = signature("METRICAS_FRT");
     public static final String MTTR_SIGNATURE = signature("METRICAS_MTTR");
 
-    private static final Set<String> ALLOWED_KEYS = Set.of(DateRange.FROM_KEY, DateRange.TO_KEY);
+    public static final String FROM_KEY = "desde";
+    public static final String TO_KEY = "hasta";
+    private static final Set<String> ALLOWED_KEYS = Set.of(FROM_KEY, TO_KEY);
     private static final String[] HEADERS = {"Metric", "Value"};
 
     private final TicketStatsRepository repository;
@@ -38,9 +39,19 @@ public class MetricsService {
     }
 
     /** Syntax check shared with the command analyzer. */
-    public static DateRange validate(CommandDTO command, String signature) {
+    public static void validate(CommandDTO command, String signature) {
         CommandInputValidator.rejectUnknownKeys(command, ALLOWED_KEYS, signature);
-        return DateRange.parse(command, signature);
+        validateDateWindow(command, signature);
+    }
+
+    /** Checks the optional {@code desde}/{@code hasta} dates: valid format and {@code desde <= hasta}. */
+    public static void validateDateWindow(CommandDTO command, String signature) {
+        LocalDate from = CommandInputValidator.optionalDate(command, FROM_KEY, signature);
+        LocalDate to = CommandInputValidator.optionalDate(command, TO_KEY, signature);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException(
+                    "Parameter 'desde' cannot be after 'hasta'. Expected format: " + signature);
+        }
     }
 
     public ResponseDTO frt(CommandDTO command) {
@@ -57,10 +68,12 @@ public class MetricsService {
             String title,
             Function<List<Ticket>, List<String[]>> rowsBuilder) {
         try {
-            DateRange range = validate(command, signature);
+            validate(command, signature);
             accessGuard.requireInternal(command);
 
-            List<Ticket> tickets = repository.findCreatedWithin(range);
+            List<Ticket> tickets = repository.findCreatedWithin(
+                    CommandInputValidator.optionalDate(command, FROM_KEY, signature),
+                    CommandInputValidator.optionalDate(command, TO_KEY, signature));
             List<String[]> rows = new ArrayList<>();
             rows.add(HEADERS);
             rows.addAll(rowsBuilder.apply(tickets));
@@ -71,33 +84,27 @@ public class MetricsService {
     }
 
     private static List<String[]> frtRows(List<Ticket> tickets) {
-        DurationStats stats = TicketMetrics.frt(tickets);
-        long total = tickets.size();
+        List<Duration> frt = TicketMetrics.frtDurations(tickets);
         return List.of(
-                row("Tickets in period", total),
-                row("With first response", stats.count()),
-                row("Without response", total - stats.count()),
-                row("Average FRT", format(stats.average(), stats)),
-                row("Median FRT", format(stats.median(), stats)),
-                row("Fastest response", format(stats.min(), stats)),
-                row("Slowest response", format(stats.max(), stats)));
+                row("Tickets in period", tickets.size()),
+                row("With first response", frt.size()),
+                row("Without response", tickets.size() - frt.size()),
+                row("Average FRT", TicketMetrics.formatDuration(TicketMetrics.average(frt))),
+                row("Median FRT", TicketMetrics.formatDuration(TicketMetrics.median(frt))),
+                row("Fastest response", TicketMetrics.formatDuration(TicketMetrics.min(frt))),
+                row("Slowest response", TicketMetrics.formatDuration(TicketMetrics.max(frt))));
     }
 
     private static List<String[]> mttrRows(List<Ticket> tickets) {
-        DurationStats stats = TicketMetrics.mttr(tickets);
-        long total = tickets.size();
+        List<Duration> mttr = TicketMetrics.mttrDurations(tickets);
         return List.of(
-                row("Tickets in period", total),
-                row("Resolved", stats.count()),
-                row("Unresolved", total - stats.count()),
-                row("Average MTTR", format(stats.average(), stats)),
-                row("Median MTTR", format(stats.median(), stats)),
-                row("Fastest resolution", format(stats.min(), stats)),
-                row("Slowest resolution", format(stats.max(), stats)));
-    }
-
-    private static String format(Duration duration, DurationStats stats) {
-        return TicketMetrics.formatDuration(duration, stats.count());
+                row("Tickets in period", tickets.size()),
+                row("Resolved", mttr.size()),
+                row("Unresolved", tickets.size() - mttr.size()),
+                row("Average MTTR", TicketMetrics.formatDuration(TicketMetrics.average(mttr))),
+                row("Median MTTR", TicketMetrics.formatDuration(TicketMetrics.median(mttr))),
+                row("Fastest resolution", TicketMetrics.formatDuration(TicketMetrics.min(mttr))),
+                row("Slowest resolution", TicketMetrics.formatDuration(TicketMetrics.max(mttr))));
     }
 
     private static String[] row(String metric, Object value) {

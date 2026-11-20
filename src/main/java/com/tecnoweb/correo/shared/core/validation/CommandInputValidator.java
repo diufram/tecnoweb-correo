@@ -4,8 +4,10 @@ import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.CommandParamValue;
 import com.tecnoweb.correo.shared.core.dto.ParamType;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -72,6 +74,21 @@ public final class CommandInputValidator {
                             + ". Expected format: " + signatureHint);
         }
         return normalizeOptionalText(param.getRawValue());
+    }
+
+    /** Optional date parameter written as a quoted {@code "yyyy-MM-dd"} string; {@code null} when absent. */
+    public static LocalDate optionalDate(CommandDTO command, String key, String signatureHint) {
+        String raw = optionalString(command, key, signatureHint);
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(raw);
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + key + "' must be a date \"yyyy-MM-dd\", received '" + raw
+                            + "'. Expected format: " + signatureHint);
+        }
     }
 
     public static long requirePositiveLong(CommandDTO command, String key, String signatureHint) {

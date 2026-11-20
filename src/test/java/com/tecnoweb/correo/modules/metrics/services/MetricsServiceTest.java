@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tecnoweb.correo.modules.metrics.dto.DateRange;
 import com.tecnoweb.correo.modules.metrics.repositories.TicketStatsRepository;
 import com.tecnoweb.correo.shared.core.command.Lexer;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
@@ -14,6 +13,7 @@ import com.tecnoweb.correo.shared.infra.db.models.Priority;
 import com.tecnoweb.correo.shared.infra.db.models.Role;
 import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import com.tecnoweb.correo.shared.infra.db.models.User;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -85,8 +85,8 @@ public class MetricsServiceTest {
     void passesTheDateWindowToTheRepository() {
         service.frt(command("METRICAS_FRT[desde=\"2026-01-01\", hasta=\"2026-01-31\"]", DIRECTOR_EMAIL));
 
-        assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0), repository.lastRange.from());
-        assertEquals(LocalDateTime.of(2026, 2, 1, 0, 0), repository.lastRange.toExclusive());
+        assertEquals(LocalDate.of(2026, 1, 1), repository.lastFrom);
+        assertEquals(LocalDate.of(2026, 1, 31), repository.lastTo);
     }
 
     @Test
@@ -143,7 +143,8 @@ public class MetricsServiceTest {
 
     public static final class InMemoryStatsRepository extends TicketStatsRepository {
         List<Ticket> tickets;
-        DateRange lastRange;
+        LocalDate lastFrom;
+        LocalDate lastTo;
 
         public InMemoryStatsRepository(List<Ticket> tickets) {
             super(() -> null);
@@ -151,8 +152,9 @@ public class MetricsServiceTest {
         }
 
         @Override
-        public List<Ticket> findCreatedWithin(DateRange range) {
-            lastRange = range;
+        public List<Ticket> findCreatedWithin(LocalDate from, LocalDate to) {
+            lastFrom = from;
+            lastTo = to;
             return tickets;
         }
 

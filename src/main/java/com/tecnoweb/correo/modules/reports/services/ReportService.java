@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.reports.services;
 
-import com.tecnoweb.correo.modules.metrics.dto.DateRange;
+import com.tecnoweb.correo.modules.metrics.services.MetricsService;
 import com.tecnoweb.correo.modules.metrics.repositories.TicketStatsRepository;
 import com.tecnoweb.correo.modules.metrics.services.StatsAccessGuard;
 import com.tecnoweb.correo.modules.metrics.services.TicketMetrics;
@@ -56,19 +56,20 @@ public class ReportService {
     /** Syntax check shared with the command analyzer. */
     public static void validateTicketsReport(CommandDTO command) {
         CommandInputValidator.rejectUnknownKeys(
-                command, Set.of(GROUP_KEY, DateRange.FROM_KEY, DateRange.TO_KEY), TICKETS_SIGNATURE);
-        DateRange.parse(command, TICKETS_SIGNATURE);
+                command, Set.of(GROUP_KEY, MetricsService.FROM_KEY, MetricsService.TO_KEY), TICKETS_SIGNATURE);
+        MetricsService.validateDateWindow(command, TICKETS_SIGNATURE);
         resolveGroup(command);
     }
 
     public ResponseDTO tickets(CommandDTO command) {
         try {
             validateTicketsReport(command);
-            DateRange range = DateRange.parse(command, TICKETS_SIGNATURE);
             String group = resolveGroup(command);
             accessGuard.requireInternal(command);
 
-            List<Ticket> tickets = repository.findCreatedWithin(range);
+            List<Ticket> tickets = repository.findCreatedWithin(
+                    CommandInputValidator.optionalDate(command, MetricsService.FROM_KEY, TICKETS_SIGNATURE),
+                    CommandInputValidator.optionalDate(command, MetricsService.TO_KEY, TICKETS_SIGNATURE));
             return new ResponseDTO(
                     "Tickets by " + group, toTicketsTable(tickets, GROUPERS.get(group)), null);
         } catch (IllegalArgumentException ex) {
@@ -105,7 +106,7 @@ public class ReportService {
             rows.add(new String[] {
                     entry.getKey(),
                     String.valueOf(entry.getValue().size()),
-                    String.valueOf(TicketMetrics.mttr(entry.getValue()).count()),
+                    String.valueOf(TicketMetrics.mttrDurations(entry.getValue()).size()),
                     TicketMetrics.formatRate(entry.getValue().size(), tickets.size())
             });
         }

@@ -1,9 +1,9 @@
 package com.tecnoweb.correo.modules.metrics.services;
 
-import com.tecnoweb.correo.modules.metrics.dto.DurationStats;
 import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -27,22 +27,46 @@ public final class TicketMetrics {
         return between(ticket.getCreatedAt(), end);
     }
 
-    public static DurationStats frt(List<Ticket> tickets) {
-        return DurationStats.of(tickets.stream()
-                .map(TicketMetrics::firstResponseTime)
-                .flatMap(Optional::stream)
-                .toList());
+    public static List<Duration> frtDurations(List<Ticket> tickets) {
+        return tickets.stream().map(TicketMetrics::firstResponseTime).flatMap(Optional::stream).toList();
     }
 
-    public static DurationStats mttr(List<Ticket> tickets) {
-        return DurationStats.of(tickets.stream()
-                .map(TicketMetrics::resolutionTime)
-                .flatMap(Optional::stream)
-                .toList());
+    public static List<Duration> mttrDurations(List<Ticket> tickets) {
+        return tickets.stream().map(TicketMetrics::resolutionTime).flatMap(Optional::stream).toList();
     }
 
-    public static String formatDuration(Duration duration, long sampleCount) {
-        if (sampleCount == 0) {
+    /** Average of the durations, or {@code null} when there are none. */
+    public static Duration average(List<Duration> durations) {
+        if (durations.isEmpty()) {
+            return null;
+        }
+        long totalSeconds = durations.stream().mapToLong(Duration::getSeconds).sum();
+        return Duration.ofSeconds(totalSeconds / durations.size());
+    }
+
+    /** Median of the durations, or {@code null} when there are none. */
+    public static Duration median(List<Duration> durations) {
+        if (durations.isEmpty()) {
+            return null;
+        }
+        List<Duration> sorted = durations.stream().sorted().toList();
+        int middle = sorted.size() / 2;
+        return sorted.size() % 2 == 1
+                ? sorted.get(middle)
+                : sorted.get(middle - 1).plus(sorted.get(middle)).dividedBy(2);
+    }
+
+    public static Duration min(List<Duration> durations) {
+        return durations.stream().min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    public static Duration max(List<Duration> durations) {
+        return durations.stream().max(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /** {@code "2h 5m"} / {@code "45m"}, or {@code "-"} when there is no value. */
+    public static String formatDuration(Duration duration) {
+        if (duration == null) {
             return "-";
         }
         long totalMinutes = duration.toMinutes();
