@@ -179,6 +179,25 @@ public class TicketRepository {
         });
     }
 
+    public List<User> findActiveSupportUsersWithCompetencies() {
+        return executeRead(em -> {
+            List<User> supportUsers = em.createQuery(
+                            "SELECT DISTINCT u FROM User u "
+                                    + "LEFT JOIN FETCH u.role r "
+                                    + "LEFT JOIN FETCH u.priorities "
+                                    + "LEFT JOIN FETCH u.categories "
+                                    + "WHERE u.active = true AND UPPER(r.name) IN ('DIRECTOR', 'TECNICO') "
+                                    + "ORDER BY u.id ASC",
+                            User.class)
+                    .getResultList();
+            supportUsers.forEach(u -> {
+                u.getPriorities().size();
+                u.getCategories().size();
+            });
+            return supportUsers;
+        });
+    }
+
     public Optional<Priority> findPriorityById(Long id) {
         return executeRead(em -> Optional.ofNullable(em.find(Priority.class, id)));
     }
@@ -212,6 +231,22 @@ public class TicketRepository {
             Ticket merged = em.merge(ticket);
             em.flush();
             return Optional.of(merged);
+        });
+    }
+
+    public Ticket updateLifecycleState(Ticket ticket) {
+        return executeWrite(em -> {
+            Ticket managed = em.find(Ticket.class, ticket.getId());
+            if (managed == null) {
+                throw new IllegalArgumentException("Ticket not found with id: " + ticket.getId());
+            }
+            managed.setStatus(ticket.getStatus());
+            managed.setRespondedAt(ticket.getRespondedAt());
+            managed.setResolvedAt(ticket.getResolvedAt());
+            managed.setClosedAt(ticket.getClosedAt());
+            Ticket merged = em.merge(managed);
+            em.flush();
+            return merged;
         });
     }
 

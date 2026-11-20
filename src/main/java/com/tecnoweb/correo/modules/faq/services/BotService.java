@@ -44,7 +44,7 @@ public class BotService {
             "Para continuar la conversacion usa BOT_PREGUNTAR[nueva=false, texto=\"...\"]. "
                     + "Si el bot resolvio tu problema, envia BOT_RESUELTO[]. "
                     + "Si no pudiste solucionar tu problema, abre un ticket con "
-                    + "INSERT_TICKET[asunto=\"...\", descripcion=\"...\", categoria=1, prioridad=1]";
+                    + "INSERT_TICKET[asunto=\"...\", descripcion=\"...\", categoria=[1], prioridad=1]";
 
     private static final String INSTRUCTIONS = "Eres el asistente de la mesa de ayuda de una universidad. "
             + "Reglas obligatorias:\n"

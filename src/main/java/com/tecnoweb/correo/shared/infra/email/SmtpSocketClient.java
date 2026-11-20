@@ -1,6 +1,5 @@
 package com.tecnoweb.correo.shared.infra.email;
 
-import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 import java.io.BufferedReader;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -9,7 +8,13 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 
 public class SmtpSocketClient {
 
@@ -25,22 +30,52 @@ public class SmtpSocketClient {
     }
 
     public void sendEmail(String destinatario, String asunto, String cuerpo) {
-        sendEmailInternal(destinatario, asunto, cuerpo, null);
+        sendEmailInternal(destinatario, List.of(), asunto, cuerpo, null, null);
     }
 
     public boolean sendEmailWithMessageId(String destinatario, String asunto, String cuerpo, String messageId) {
-        return sendEmailInternal(destinatario, asunto, cuerpo, messageId);
+        return sendEmailInternal(destinatario, List.of(), asunto, cuerpo, messageId, null);
     }
 
-    private boolean sendEmailInternal(String destinatario, String asunto, String cuerpo, String messageId) {
+    public boolean sendEmailWithMessageId(
+            String destinatario,
+            List<String> ccDestinatarios,
+            String asunto,
+            String cuerpo,
+            String messageId) {
+        return sendEmailInternal(destinatario, ccDestinatarios, asunto, cuerpo, messageId, null);
+    }
+
+    public boolean sendEmailInThread(
+            String destinatario,
+            List<String> ccDestinatarios,
+            String asunto,
+            String cuerpo,
+            String messageId,
+            String inReplyToMessageId) {
+        return sendEmailInternal(destinatario, ccDestinatarios, asunto, cuerpo, messageId, inReplyToMessageId);
+    }
+
+    private boolean sendEmailInternal(
+            String destinatario,
+            List<String> ccDestinatarios,
+            String asunto,
+            String cuerpo,
+            String messageId,
+            String inReplyToMessageId) {
         long startedAt = System.currentTimeMillis();
+        List<String> cleanCc = sanitizeCcRecipients(destinatario, ccDestinatarios);
         try {
             connect();
             sendHELO();
             sendMailFrom();
             sendRcptTo(destinatario);
-            sendData(asunto, cuerpo, messageId);
-            AppLogger.info("SMTP", "Correo enviado a " + destinatario + " en " + elapsed(startedAt) + "ms");
+            for (String cc : cleanCc) {
+                sendRcptTo(cc);
+            }
+            sendData(destinatario, cleanCc, asunto, cuerpo, messageId, inReplyToMessageId);
+            String ccLog = cleanCc.isEmpty() ? "" : " (CC: " + String.join(", ", cleanCc) + ")";
+            AppLogger.info("SMTP", "Correo enviado a " + destinatario + ccLog + " en " + elapsed(startedAt) + "ms");
             return true;
         } catch (UnknownHostException e) {
             AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
@@ -51,6 +86,26 @@ public class SmtpSocketClient {
         } finally {
             disconnect();
         }
+    }
+
+    private List<String> sanitizeCcRecipients(String primaryRecipient, List<String> rawCc) {
+        if (rawCc == null || rawCc.isEmpty()) {
+            return List.of();
+        }
+        String primaryNormalized = primaryRecipient == null ? "" : primaryRecipient.trim().toLowerCase();
+        Set<String> seen = new LinkedHashSet<>();
+        List<String> result = new ArrayList<>();
+        for (String email : rawCc) {
+            if (email == null || email.isBlank()) {
+                continue;
+            }
+            String trimmed = email.trim();
+            String normalized = trimmed.toLowerCase();
+            if (!normalized.equals(primaryNormalized) && seen.add(normalized)) {
+                result.add(trimmed);
+            }
+        }
+        return result;
     }
 
     public void sendEmailWithInlineImage(String destinatario, String asunto, String cuerpo, String imageBase64, String contentId) {
@@ -101,17 +156,43 @@ public class SmtpSocketClient {
         }
     }
 
-    private void sendData(String asunto, String cuerpo, String messageId) throws IOException {
+    private void sendData(
+            String destinatario,
+            List<String> ccDestinatarios,
+            String asunto,
+            String cuerpo,
+            String messageId,
+            String inReplyToMessageId) throws IOException {
         String command = "DATA\r\n";
         writer.writeBytes(command);
         readResponse();
 
         StringBuilder message = new StringBuilder();
+        if (credentials != null && credentials.getMailEmail() != null && !credentials.getMailEmail().isBlank()) {
+            message.append("From: <").append(credentials.getMailEmail().trim()).append(">\r\n");
+        }
+        if (destinatario != null && !destinatario.isBlank()) {
+            message.append("To: <").append(destinatario.trim()).append(">\r\n");
+        }
+        if (ccDestinatarios != null && !ccDestinatarios.isEmpty()) {
+            String ccHeader = ccDestinatarios.stream()
+                    .map(email -> "<" + email + ">")
+                    .reduce((a, b) -> a + ", " + b)
+                    .orElse("");
+            if (!ccHeader.isBlank()) {
+                message.append("Cc: ").append(ccHeader).append("\r\n");
+            }
+        }
         message.append("MIME-Version: 1.0\r\n");
         message.append("Content-Type: text/html; charset=utf-8\r\n");
         message.append("Content-Transfer-Encoding: base64\r\n");
         if (messageId != null && !messageId.isBlank()) {
             message.append("Message-ID: ").append(messageId.trim()).append("\r\n");
+        }
+        if (inReplyToMessageId != null && !inReplyToMessageId.isBlank()) {
+            String cleanRef = inReplyToMessageId.trim();
+            message.append("In-Reply-To: ").append(cleanRef).append("\r\n");
+            message.append("References: ").append(cleanRef).append("\r\n");
         }
         message.append("Subject: ").append(asunto).append("\r\n");
         message.append("\r\n");

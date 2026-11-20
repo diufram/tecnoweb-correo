@@ -37,6 +37,19 @@ public class ConversationRepository {
         return executeRead(em -> Optional.ofNullable(em.find(Conversation.class, id)));
     }
 
+    public Optional<Conversation> findByIdWithUserAndTicket(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return executeRead(em -> em.createQuery(
+                        "SELECT c FROM Conversation c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.ticket WHERE c.id = :id",
+                        Conversation.class)
+                .setParameter("id", id)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst());
+    }
+
     public Optional<Conversation> findLatestByUserId(Long userId) {
         return executeRead(em -> em.createQuery(
                         "SELECT c FROM Conversation c WHERE c.user.id = :userId ORDER BY c.id DESC",
