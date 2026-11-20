@@ -7,9 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.modules.faq.repositories.FaqRepository;
+import com.tecnoweb.correo.modules.users.repositories.UserRepository;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.command.Lexer;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Faq;
+import com.tecnoweb.correo.shared.infra.db.models.Role;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +31,27 @@ class FaqServiceTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryFaqRepo();
-        service = new FaqService(repository);
+        UserService userService = new UserService(
+                new UserRepository(() -> null) {
+                    @Override
+                    public Optional<User> findActiveInternalByEmailIgnoreCase(String email) {
+                        if (!INTERNAL_EMAIL.equalsIgnoreCase(email)) {
+                            return Optional.empty();
+                        }
+                        Role role = new Role();
+                        role.setInternal(true);
+                        User user = new User();
+                        user.setId(1L);
+                        user.setEmail(email);
+                        user.setActive(true);
+                        user.setRole(role);
+                        return Optional.of(user);
+                    }
+                },
+                null,
+                null,
+                null);
+        service = new FaqService(repository, userService);
     }
 
     @Test
@@ -114,17 +137,6 @@ class FaqServiceTest {
 
         InMemoryFaqRepo() {
             super(() -> null);
-        }
-
-        @Override
-        public Optional<User> findInternalUserByEmail(String email) {
-            if (!INTERNAL_EMAIL.equalsIgnoreCase(email)) {
-                return Optional.empty();
-            }
-            User user = new User();
-            user.setId(1L);
-            user.setEmail(email);
-            return Optional.of(user);
         }
 
         @Override

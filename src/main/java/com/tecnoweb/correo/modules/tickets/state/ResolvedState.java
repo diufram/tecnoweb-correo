@@ -2,9 +2,6 @@ package com.tecnoweb.correo.modules.tickets.state;
 
 import java.time.LocalDateTime;
 
-/**
- * State ({@code RESUELTO}) when the ticket has been marked as resolved, reopening if the client replies.
- */
 public class ResolvedState implements TicketState {
 
     public static final String STATUS = "RESUELTO";
@@ -30,7 +27,6 @@ public class ResolvedState implements TicketState {
 
     @Override
     public void resolve(TicketStateContext context, LocalDateTime timestamp) {
-        // Already resolved.
     }
 
     @Override

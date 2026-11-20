@@ -31,7 +31,8 @@ class CommandValidationMatrixTest {
         STRING("\"texto\"", "1", "must be a quoted string"),
         EMAIL("\"ana@uagrm.edu.bo\"", "1", "must be a quoted string"),
         INT("1", "\"1\"", "must be an unquoted integer"),
-        BOOL("true", "\"true\"", "must be an unquoted boolean");
+        BOOL("true", "\"true\"", "must be an unquoted boolean"),
+        INT_ARRAY("[1]", "\"1\"", "must be a non-empty integer array");
 
         final String valid;
         final String wrong;
@@ -94,7 +95,7 @@ class CommandValidationMatrixTest {
                 new Param("nombre", Kind.STRING), new Param("apellido", Kind.STRING),
                 new Param("correo", Kind.EMAIL), new Param("sesion", Kind.BOOL), new Param("rol", Kind.STRING));
         spec.put("INSERT_USUARIO", userFields);
-        spec.put("UPDATE_USUARIO", withId(userFields));
+        spec.put("UPDATE_USUARIO", List.of(new Param("id", Kind.INT)));
         spec.put("INSERT_CATEGORIA", List.of(new Param("nombre", Kind.STRING)));
         spec.put("UPDATE_CATEGORIA", withId(List.of(new Param("nombre", Kind.STRING))));
         List<Param> priorityFields = List.of(
@@ -104,7 +105,7 @@ class CommandValidationMatrixTest {
         spec.put("UPDATE_PRIORIDAD", withId(priorityFields));
         spec.put("INSERT_TICKET", List.of(
                 new Param("asunto", Kind.STRING), new Param("descripcion", Kind.STRING),
-                new Param("categoria", Kind.INT), new Param("prioridad", Kind.INT)));
+                new Param("categoria", Kind.INT_ARRAY), new Param("prioridad", Kind.INT)));
         spec.put("BOT_PREGUNTAR", List.of(new Param("nueva", Kind.BOOL), new Param("texto", Kind.STRING)));
         List<Param> faqFields = List.of(new Param("pregunta", Kind.STRING), new Param("respuesta", Kind.STRING));
         spec.put("INSERT_FAQ", faqFields);
@@ -139,7 +140,7 @@ class CommandValidationMatrixTest {
         List<Arguments> cases = new ArrayList<>();
         REQUIRED.forEach((command, params) -> {
             cases.add(Arguments.of(
-                    subject(command, params, null, null).replace("]", params.isEmpty() ? "zzz=1]" : ", zzz=1]"),
+                    subject(command, params, null, null).replaceAll("\\]$", params.isEmpty() ? "zzz=1]" : ", zzz=1]"),
                     "Unknown parameter 'zzz'"));
             for (Param param : params) {
                 cases.add(Arguments.of(subject(command, params, param.name(), null),
@@ -147,7 +148,7 @@ class CommandValidationMatrixTest {
                 cases.add(Arguments.of(subject(command, params, param.name(), param.kind().wrong),
                         param.kind().wrongTypeMessage));
                 for (String emptyValue : EMPTY_VALUES) {
-                    if (emptyValue.isEmpty() || param.kind().isText()) {
+                    if ((emptyValue.isEmpty() && param.kind() != Kind.INT_ARRAY) || param.kind().isText()) {
                         cases.add(Arguments.of(subject(command, params, param.name(), emptyValue),
                                 "Missing required parameter '" + param.name() + "'"));
                     }

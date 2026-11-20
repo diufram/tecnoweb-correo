@@ -9,9 +9,6 @@ import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Stores incoming ticket email attachments as {@code <uuid>.<ext>} inside {@code PATH_DIR}.
- */
 public class TicketAttachmentStorageService {
 
     private static final int MAX_ORIGINAL_NAME_LENGTH = 255;

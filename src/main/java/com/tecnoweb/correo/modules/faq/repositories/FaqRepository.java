@@ -2,7 +2,6 @@ package com.tecnoweb.correo.modules.faq.repositories;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Faq;
-import com.tecnoweb.correo.shared.infra.db.models.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import jakarta.persistence.TypedQuery;
@@ -11,9 +10,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for {@link Faq} entities mapped to table {@code faq}.
- */
 public class FaqRepository {
 
     private final Supplier<EntityManager> entityManagerSupplier;
@@ -51,20 +47,6 @@ public class FaqRepository {
                         "SELECT f FROM Faq f WHERE LOWER(f.question) = LOWER(:question)",
                         Faq.class)
                 .setParameter("question", question)
-                .setMaxResults(1)
-                .getResultStream()
-                .findFirst());
-    }
-
-    /**
-     * Active user with the given email whose role is internal (allowed to manage FAQs).
-     */
-    public Optional<User> findInternalUserByEmail(String email) {
-        return executeRead(em -> em.createQuery(
-                        "SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email) "
-                                + "AND u.active = true AND u.role.internal = true",
-                        User.class)
-                .setParameter("email", email)
                 .setMaxResults(1)
                 .getResultStream()
                 .findFirst());
