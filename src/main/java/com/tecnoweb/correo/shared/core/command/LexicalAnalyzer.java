@@ -206,7 +206,7 @@ public class LexicalAnalyzer {
                 return;
             }
         } catch (Exception ex) {
-            AppLogger.error(LOG_SOURCE, "Error handling ticket thread reply: " + ex.getMessage());
+            AppLogger.error(LOG_SOURCE, "Error handling ticket thread reply: " + ex.getMessage(), ex);
             smtpService.sendErrorText(incomingMail.senderEmail(), "Unexpected system error: " + ex.getMessage());
             return;
         }
@@ -272,7 +272,7 @@ public class LexicalAnalyzer {
             AppLogger.info(LOG_SOURCE, "Executed command " + parsed.getCommand() + " for " + senderEmail);
             smtpService.sendResponse(senderEmail, response);
         } catch (Exception ex) {
-            AppLogger.error(LOG_SOURCE, "Unexpected error running " + parsed.getCommand() + ": " + ex.getMessage());
+            AppLogger.error(LOG_SOURCE, "Unexpected error running " + parsed.getCommand() + ": " + ex.getMessage(), ex);
             smtpService.sendErrorText(senderEmail, "Unexpected system error: " + ex.getMessage());
         }
     }

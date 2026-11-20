@@ -54,6 +54,15 @@ java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar
 
 Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
 
+## Logs
+
+Ademas de la consola, la app escribe archivos de log en la carpeta `logs/` (configurable con `APP_LOG_DIR` en `.env`):
+
+- `logs/access.log`: correos recibidos, comandos ejecutados y demas eventos normales (INFO, SUCCESS, DEBUG).
+- `logs/error.log`: advertencias (remitentes rechazados, comandos invalidos) y excepciones capturadas, estas ultimas con su stack trace (WARNING, ERROR).
+
+Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Al llegar a 5 MB el archivo pasa a `.log.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
+
 ## Seguridad
 
 Antes de ejecutar un comando se valida que el remitente exista y este activo en la tabla `usuario`. Si no, se responde con error de autorizacion.
