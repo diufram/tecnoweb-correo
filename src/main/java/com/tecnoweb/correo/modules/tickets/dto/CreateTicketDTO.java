@@ -2,9 +2,6 @@ package com.tecnoweb.correo.modules.tickets.dto;
 
 import java.util.List;
 
-/**
- * Input DTO for creating a new support ticket via {@code TicketService}.
- */
 public class CreateTicketDTO {
 
     private Long solicitanteId;

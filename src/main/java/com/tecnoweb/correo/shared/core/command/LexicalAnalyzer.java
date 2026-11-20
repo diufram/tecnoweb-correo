@@ -1,9 +1,11 @@
 package com.tecnoweb.correo.shared.core.command;
 
+import com.tecnoweb.correo.modules.assignments.services.AssignmentService;
 import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.conversations.services.ConversationService;
 import com.tecnoweb.correo.modules.faq.services.BotService;
 import com.tecnoweb.correo.modules.faq.services.FaqService;
+import com.tecnoweb.correo.modules.notifications.services.NotificationService;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
 import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.tickets.services.TicketService;
@@ -35,9 +37,11 @@ public class LexicalAnalyzer {
     private final RoleService roleService;
     private final UserService userService;
     private final TicketService ticketService;
+    private final AssignmentService assignmentService;
     private final BotService botService;
     private final FaqService faqService;
     private final ConversationService conversationService;
+    private final NotificationService notificationService;
     private final SMTPService smtpService;
     private final Supplier<EntityManager> entityManagerSupplier;
     private final Map<String, Function<CommandDTO, ResponseDTO>> commandHandlers;
@@ -134,14 +138,60 @@ public class LexicalAnalyzer {
             ConversationService conversationService,
             SMTPService smtpService,
             Supplier<EntityManager> entityManagerSupplier) {
+        this(categoryService, priorityService, roleService, userService, ticketService, new AssignmentService(),
+                botService, faqService, conversationService, smtpService, entityManagerSupplier);
+    }
+
+    public LexicalAnalyzer(
+            CategoryService categoryService,
+            PriorityService priorityService,
+            RoleService roleService,
+            UserService userService,
+            TicketService ticketService,
+            AssignmentService assignmentService,
+            BotService botService,
+            FaqService faqService,
+            ConversationService conversationService,
+            SMTPService smtpService,
+            Supplier<EntityManager> entityManagerSupplier) {
+        this(
+                categoryService,
+                priorityService,
+                roleService,
+                userService,
+                ticketService,
+                assignmentService,
+                botService,
+                faqService,
+                conversationService,
+                new NotificationService(),
+                smtpService,
+                entityManagerSupplier);
+    }
+
+    public LexicalAnalyzer(
+            CategoryService categoryService,
+            PriorityService priorityService,
+            RoleService roleService,
+            UserService userService,
+            TicketService ticketService,
+            AssignmentService assignmentService,
+            BotService botService,
+            FaqService faqService,
+            ConversationService conversationService,
+            NotificationService notificationService,
+            SMTPService smtpService,
+            Supplier<EntityManager> entityManagerSupplier) {
         this.categoryService = categoryService;
         this.priorityService = priorityService;
         this.roleService = roleService;
         this.userService = userService;
         this.ticketService = ticketService;
+        this.assignmentService = assignmentService;
         this.botService = botService;
         this.faqService = faqService;
         this.conversationService = conversationService;
+        this.notificationService = notificationService != null ? notificationService : new NotificationService();
         this.smtpService = smtpService;
         this.entityManagerSupplier = entityManagerSupplier;
         this.commandHandlers = Map.ofEntries(
@@ -164,6 +214,14 @@ public class LexicalAnalyzer {
                 Map.entry("LIST_TICKET", ticketService::list),
                 Map.entry("SHOW_TICKET", ticketService::show),
                 Map.entry("INSERT_TICKET", ticketService::createFromCommand),
+                Map.entry("TICKET_RESPONSE", ticketService::respondFromCommand),
+                Map.entry("RESOLVER_TICKET", ticketService::resolveFromCommand),
+                Map.entry("CERRAR_TICKET", ticketService::closeFromCommand),
+                Map.entry("SOLICITAR_REASIGNACION", assignmentService::requestReassignment),
+                Map.entry("ASIGNAR_TICKET", assignmentService::assignDirect),
+                Map.entry("RESOLVER_REASIGNACION", assignmentService::resolveRequest),
+                Map.entry("LIST_ASIGNACION", assignmentService::list),
+                Map.entry("LIST_NOTIFICACION", this.notificationService::list),
                 Map.entry("BOT_PREGUNTAR", botService::ask),
                 Map.entry("BOT_RESUELTO", botService::markResolved),
                 Map.entry("LIST_FAQ", faqService::list),
@@ -391,36 +449,44 @@ public class LexicalAnalyzer {
                             UserService.UPDATE_SIGNATURE
                     );
                     CommandInputValidator.requirePositiveLong(command, "id", UserService.UPDATE_SIGNATURE);
-                    CommandInputValidator.requireString(
-                            command,
-                            "nombre",
-                            UserService.MAX_NAME_LENGTH,
-                            UserService.UPDATE_SIGNATURE
-                    );
-                    CommandInputValidator.requireString(
-                            command,
-                            "apellido",
-                            UserService.MAX_LAST_NAME_LENGTH,
-                            UserService.UPDATE_SIGNATURE
-                    );
-                    CommandInputValidator.requireEmail(
-                            command,
-                            "correo",
-                            UserService.MAX_EMAIL_LENGTH,
-                            UserService.UPDATE_SIGNATURE
-                    );
-                    CommandInputValidator.requireBooleanAlias(
+                    if (command.hasParam("nombre")) {
+                        CommandInputValidator.requireString(
+                                command,
+                                "nombre",
+                                UserService.MAX_NAME_LENGTH,
+                                UserService.UPDATE_SIGNATURE
+                        );
+                    }
+                    if (command.hasParam("apellido")) {
+                        CommandInputValidator.requireString(
+                                command,
+                                "apellido",
+                                UserService.MAX_LAST_NAME_LENGTH,
+                                UserService.UPDATE_SIGNATURE
+                        );
+                    }
+                    if (command.hasParam("correo")) {
+                        CommandInputValidator.requireEmail(
+                                command,
+                                "correo",
+                                UserService.MAX_EMAIL_LENGTH,
+                                UserService.UPDATE_SIGNATURE
+                        );
+                    }
+                    CommandInputValidator.optionalBooleanAlias(
                             command,
                             "sesion",
                             "session",
                             UserService.UPDATE_SIGNATURE
                     );
-                    CommandInputValidator.requireString(
-                            command,
-                            "rol",
-                            UserService.MAX_ROLE_NAME_LENGTH,
-                            UserService.UPDATE_SIGNATURE
-                    );
+                    if (command.hasParam("rol")) {
+                        CommandInputValidator.requireString(
+                                command,
+                                "rol",
+                                UserService.MAX_ROLE_NAME_LENGTH,
+                                UserService.UPDATE_SIGNATURE
+                        );
+                    }
                     CommandInputValidator.optionalPositiveLong(command, "moodle_user_id", UserService.UPDATE_SIGNATURE);
                     CommandInputValidator.optionalPositiveLongListAlias(
                             command,
@@ -557,7 +623,7 @@ public class LexicalAnalyzer {
                 case "INSERT_TICKET" -> {
                     CommandInputValidator.rejectUnknownKeys(
                             command,
-                            Set.of("asunto", "descripcion", "categoria", "prioridad"),
+                            TicketService.INSERT_ALLOWED_KEYS,
                             TicketService.INSERT_SIGNATURE
                     );
                     CommandInputValidator.requireString(
@@ -572,8 +638,92 @@ public class LexicalAnalyzer {
                             TicketService.MAX_DESCRIPTION_LENGTH,
                             TicketService.INSERT_SIGNATURE
                     );
-                    CommandInputValidator.requirePositiveLong(command, "categoria", TicketService.INSERT_SIGNATURE);
+                    CommandInputValidator.requirePositiveLongListAlias(
+                            command,
+                            "categoria",
+                            "categorias",
+                            TicketService.INSERT_SIGNATURE
+                    );
                     CommandInputValidator.requirePositiveLong(command, "prioridad", TicketService.INSERT_SIGNATURE);
+                    CommandInputValidator.optionalPositiveLong(command, "conversacion", TicketService.INSERT_SIGNATURE);
+                }
+                case "TICKET_RESPONSE" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command,
+                            TicketService.RESPONSE_ALLOWED_KEYS,
+                            TicketService.RESPONSE_SIGNATURE
+                    );
+                    CommandInputValidator.requirePositiveLong(command, "id", TicketService.RESPONSE_SIGNATURE);
+                    CommandInputValidator.requireString(
+                            command,
+                            "response",
+                            TicketService.MAX_RESPONSE_LENGTH,
+                            TicketService.RESPONSE_SIGNATURE
+                    );
+                }
+                case "RESOLVER_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), TicketService.RESOLVE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "id", TicketService.RESOLVE_SIGNATURE);
+                }
+                case "CERRAR_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), TicketService.CLOSE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "id", TicketService.CLOSE_SIGNATURE);
+                }
+                case "SOLICITAR_REASIGNACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.REQUEST_ALLOWED_KEYS, AssignmentService.REQUEST_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "ticket", AssignmentService.REQUEST_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "tecnico", AssignmentService.REQUEST_SIGNATURE);
+                    CommandInputValidator.requireString(
+                            command, "motivo", AssignmentService.MAX_REASON_LENGTH, AssignmentService.REQUEST_SIGNATURE);
+                }
+                case "ASIGNAR_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.ASSIGN_ALLOWED_KEYS, AssignmentService.ASSIGN_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "ticket", AssignmentService.ASSIGN_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "tecnico", AssignmentService.ASSIGN_SIGNATURE);
+                    String reason = CommandInputValidator.optionalString(
+                            command, "motivo", AssignmentService.ASSIGN_SIGNATURE);
+                    if (reason != null && reason.length() > AssignmentService.MAX_REASON_LENGTH) {
+                        throw new IllegalArgumentException(
+                                "Parameter 'motivo' exceeds maximum length of "
+                                        + AssignmentService.MAX_REASON_LENGTH + " characters.");
+                    }
+                }
+                case "RESOLVER_REASIGNACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.RESOLVE_ALLOWED_KEYS, AssignmentService.RESOLVE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "id", AssignmentService.RESOLVE_SIGNATURE);
+                    CommandInputValidator.requireBoolean(command, "aprobada", AssignmentService.RESOLVE_SIGNATURE);
+                    String reason = CommandInputValidator.optionalString(
+                            command, "motivo", AssignmentService.RESOLVE_SIGNATURE);
+                    if (reason != null && reason.length() > AssignmentService.MAX_REASON_LENGTH) {
+                        throw new IllegalArgumentException(
+                                "Parameter 'motivo' exceeds maximum length of "
+                                        + AssignmentService.MAX_REASON_LENGTH + " characters.");
+                    }
+                }
+                case "LIST_ASIGNACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.LIST_ALLOWED_KEYS, AssignmentService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalString(command, "estado", AssignmentService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalPositiveLong(command, "ticket", AssignmentService.LIST_SIGNATURE);
+                }
+                case "LIST_NOTIFICACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, NotificationService.LIST_ALLOWED_KEYS, NotificationService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalPositiveInt(
+                            command,
+                            "page",
+                            NotificationService.DEFAULT_PAGE,
+                            Integer.MAX_VALUE,
+                            NotificationService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalPositiveInt(
+                            command,
+                            "limit",
+                            NotificationService.DEFAULT_LIMIT,
+                            NotificationService.MAX_LIMIT,
+                            NotificationService.LIST_SIGNATURE);
                 }
                 case "BOT_PREGUNTAR" -> {
                     CommandInputValidator.rejectUnknownKeys(

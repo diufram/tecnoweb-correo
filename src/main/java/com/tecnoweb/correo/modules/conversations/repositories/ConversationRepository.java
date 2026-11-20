@@ -17,10 +17,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for {@link Conversation} and {@link ConversationMessage}
- * (tables {@code conversacion} and {@code mensaje}).
- */
 public class ConversationRepository {
 
     private final Supplier<EntityManager> entityManagerSupplier;
@@ -37,6 +33,19 @@ public class ConversationRepository {
         return executeRead(em -> Optional.ofNullable(em.find(Conversation.class, id)));
     }
 
+    public Optional<Conversation> findByIdWithUserAndTicket(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return executeRead(em -> em.createQuery(
+                        "SELECT c FROM Conversation c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.ticket WHERE c.id = :id",
+                        Conversation.class)
+                .setParameter("id", id)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst());
+    }
+
     public Optional<Conversation> findLatestByUserId(Long userId) {
         return executeRead(em -> em.createQuery(
                         "SELECT c FROM Conversation c WHERE c.user.id = :userId ORDER BY c.id DESC",
@@ -47,9 +56,6 @@ public class ConversationRepository {
                 .findFirst());
     }
 
-    /**
-     * The {@code limit} most recent messages of the conversation, in chronological order.
-     */
     public List<ConversationMessage> findRecentMessages(Long conversationId, int limit) {
         List<ConversationMessage> latestFirst = executeRead(em -> em.createQuery(
                         "SELECT m FROM ConversationMessage m WHERE m.conversation.id = :id "
@@ -63,9 +69,6 @@ public class ConversationRepository {
         return chronological;
     }
 
-    /**
-     * Number of messages the user sent (with the given origin) since {@code since}.
-     */
     public long countUserMessagesSince(Long userId, String origin, LocalDateTime since) {
         return executeRead(em -> em.createQuery(
                         "SELECT COUNT(m) FROM ConversationMessage m "
@@ -78,21 +81,6 @@ public class ConversationRepository {
                 .getSingleResult());
     }
 
-    public Optional<User> findActiveUserWithRole(String email) {
-        return executeRead(em -> em.createQuery(
-                        "SELECT u FROM User u LEFT JOIN FETCH u.role "
-                                + "WHERE LOWER(u.email) = LOWER(:email) AND u.active = true",
-                        User.class)
-                .setParameter("email", email)
-                .setMaxResults(1)
-                .getResultStream()
-                .findFirst());
-    }
-
-    /**
-     * Conversations (newest first) with their user and ticket loaded. Every filter is optional:
-     * {@code resolved}, {@code hasTicket} and {@code userId} (only that user's conversations).
-     */
     public List<Conversation> findAllWithDetails(Boolean resolved, Boolean hasTicket, Long userId) {
         return executeRead(em -> {
             StringBuilder jpql = new StringBuilder(
@@ -120,9 +108,6 @@ public class ConversationRepository {
         });
     }
 
-    /**
-     * Message count of every conversation, keyed by conversation id.
-     */
     public Map<Long, Long> countMessagesByConversation() {
         return executeRead(em -> {
             Map<Long, Long> counts = new HashMap<>();
@@ -145,9 +130,6 @@ public class ConversationRepository {
         });
     }
 
-    /**
-     * Latest conversation of the user that is not yet linked to a ticket.
-     */
     public Optional<Conversation> findLatestWithoutTicketByUserId(Long userId) {
         return executeRead(em -> em.createQuery(
                         "SELECT c FROM Conversation c WHERE c.user.id = :userId "
@@ -160,10 +142,6 @@ public class ConversationRepository {
                 .findFirst());
     }
 
-    /**
-     * Appends the user message and the bot reply to a conversation, creating it when
-     * {@code conversationId} is {@code null}. Returns the conversation id.
-     */
     public Long saveExchange(
             Long conversationId,
             User user,

@@ -9,10 +9,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Business service handling CRUD and logical deactivation operations for
- * {@link Priority}.
- */
 public class PriorityService {
 
     public static final int MAX_NAME_LENGTH = 50;
@@ -35,6 +31,14 @@ public class PriorityService {
 
     public PriorityService(PriorityRepository priorityRepository) {
         this.priorityRepository = priorityRepository;
+    }
+
+    public Optional<Priority> findById(Long id) {
+        return priorityRepository.findById(id);
+    }
+
+    public List<Priority> findByIds(List<Long> ids) {
+        return priorityRepository.findByIds(ids);
     }
 
     public ResponseDTO list(CommandDTO command) {

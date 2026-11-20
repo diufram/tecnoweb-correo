@@ -1,11 +1,15 @@
 package com.tecnoweb.correo.modules.tickets.services;
 
-import com.tecnoweb.correo.modules.conversations.repositories.ConversationRepository;
+import com.tecnoweb.correo.modules.categories.services.CategoryService;
+import com.tecnoweb.correo.modules.conversations.services.ConversationService;
+import com.tecnoweb.correo.modules.notifications.services.NotificationService;
+import com.tecnoweb.correo.modules.priorities.services.PriorityService;
 import com.tecnoweb.correo.modules.tickets.dto.CreateTicketDTO;
 import com.tecnoweb.correo.modules.tickets.repositories.TicketRepository;
 import com.tecnoweb.correo.modules.tickets.services.TicketAttachmentStorageService.StoredAttachmentResult;
 import com.tecnoweb.correo.modules.tickets.state.TicketStateContext;
 import com.tecnoweb.correo.modules.tickets.validation.TicketValidator;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
@@ -16,6 +20,7 @@ import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import com.tecnoweb.correo.shared.infra.db.models.TicketAttachment;
 import com.tecnoweb.correo.shared.infra.db.models.TicketMessage;
 import com.tecnoweb.correo.shared.infra.db.models.User;
+import com.tecnoweb.correo.shared.infra.email.EmailReplyCleaner;
 import com.tecnoweb.correo.shared.infra.email.IncomingAttachment;
 import com.tecnoweb.correo.shared.infra.email.IncomingMailMessage;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
@@ -42,15 +47,24 @@ public class TicketService {
     public static final String LIST_SIGNATURE = "LIST_TICKET[]";
     public static final String SHOW_SIGNATURE = "SHOW_TICKET[id: int, page?: int, limit?: int]";
     public static final int MAX_DESCRIPTION_LENGTH = 1000;
+    public static final int MAX_RESPONSE_LENGTH = 2000;
+    public static final Set<String> INSERT_ALLOWED_KEYS = Set.of(
+            "asunto", "descripcion", "categoria", "categorias", "prioridad", "conversacion");
     public static final String INSERT_SIGNATURE =
-            "INSERT_TICKET[asunto: string, descripcion: string, categoria: int, prioridad: int]";
+            "INSERT_TICKET[asunto: string, descripcion: string, categoria: int[], prioridad: int, conversacion?: int]";
+    public static final Set<String> RESPONSE_ALLOWED_KEYS = Set.of("id", "response");
+    public static final String RESPONSE_SIGNATURE = "TICKET_RESPONSE[id: int, response: string]";
+    public static final String RESOLVE_SIGNATURE = "RESOLVER_TICKET[id: int]";
+    public static final String CLOSE_SIGNATURE = "CERRAR_TICKET[id: int]";
     public static final int DEFAULT_MESSAGES_PAGE = 1;
     public static final int DEFAULT_MESSAGES_LIMIT = 10;
     public static final int MAX_MESSAGES_LIMIT = 50;
     public static final Set<String> ALLOWED_REQUESTER_ROLES = Set.of("DOCENTE", "ESTUDIANTE", "VISITANTE");
     private static final Set<String> SUPPORT_ROLES = Set.of("DIRECTOR", "TECNICO");
     private static final String ASSIGNED_DIRECTOR_ROLE = "DIRECTOR";
+    private static final String ASSIGNED_TECHNICIAN_ROLE = "TECNICO";
     private static final Pattern TICKET_CODE_PATTERN = Pattern.compile("\\b(TCK-\\d+)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXPLICIT_COMMAND_PATTERN = Pattern.compile("^\\s*[A-Z][A-Z0-9_]*\\s*\\[", Pattern.CASE_INSENSITIVE);
     private static final int MAX_SENDER_TEXT_LENGTH = 150;
     private static final int MAX_EMAIL_MESSAGE_ID_LENGTH = 255;
 
@@ -90,32 +104,66 @@ public class TicketService {
     private final TicketRepository ticketRepository;
     private final SMTPService smtpService;
     private final TicketAttachmentStorageService attachmentStorageService;
-    private final ConversationRepository conversationRepository;
+    private final UserService userService;
+    private final PriorityService priorityService;
+    private final CategoryService categoryService;
+    private final ConversationService conversationService;
+    private final NotificationService notificationService;
 
     public TicketService() {
-        this(new TicketRepository(), new SMTPService(), new TicketAttachmentStorageService());
-    }
-
-    public TicketService(TicketRepository ticketRepository, SMTPService smtpService) {
-        this(ticketRepository, smtpService, new TicketAttachmentStorageService());
+        this(
+                new TicketRepository(),
+                new SMTPService(),
+                new TicketAttachmentStorageService(),
+                new UserService(),
+                new PriorityService(),
+                new CategoryService(),
+                new ConversationService(),
+                new NotificationService());
     }
 
     public TicketService(
             TicketRepository ticketRepository,
             SMTPService smtpService,
-            TicketAttachmentStorageService attachmentStorageService) {
-        this(ticketRepository, smtpService, attachmentStorageService, new ConversationRepository());
+            UserService userService,
+            PriorityService priorityService,
+            CategoryService categoryService) {
+        this(
+                ticketRepository,
+                smtpService,
+                new TicketAttachmentStorageService(),
+                userService,
+                priorityService,
+                categoryService,
+                new ConversationService(),
+                null);
     }
 
     public TicketService(
             TicketRepository ticketRepository,
             SMTPService smtpService,
             TicketAttachmentStorageService attachmentStorageService,
-            ConversationRepository conversationRepository) {
+            UserService userService,
+            PriorityService priorityService,
+            CategoryService categoryService,
+            ConversationService conversationService,
+            NotificationService notificationService) {
         this.ticketRepository = ticketRepository;
         this.smtpService = smtpService;
         this.attachmentStorageService = attachmentStorageService;
-        this.conversationRepository = conversationRepository;
+        this.userService = userService;
+        this.priorityService = priorityService;
+        this.categoryService = categoryService;
+        this.conversationService = conversationService;
+        this.notificationService = notificationService;
+    }
+
+    public Optional<Ticket> findByIdWithDetails(Long id) {
+        return ticketRepository.findByIdWithDetails(id);
+    }
+
+    public Ticket assignTechnician(Long ticketId, User technician) {
+        return ticketRepository.updateAssignedTechnician(ticketId, technician);
     }
 
     public Ticket create(CreateTicketDTO dto) {
@@ -124,7 +172,9 @@ public class TicketService {
         User requester = resolveActiveRequester(dto.getSolicitanteId());
         Priority priority = resolveActivePriority(dto.getPrioridadId());
         Set<Category> categories = resolveActiveCategories(dto.getCategoriaIds());
-        User technician = resolveDirectorForTicket(priority.getId(), categories);
+        List<User> supportParticipants = resolveSupportParticipants(priority.getId(), categories);
+        User assignedTechnician = supportParticipants.get(0);
+        Conversation conversation = resolveOptionalConversation(dto.getConversacionId(), requester.getId());
 
         int correlative = ticketRepository.findNextCorrelative();
         String code = String.format("TCK-%05d", correlative);
@@ -132,7 +182,7 @@ public class TicketService {
         Ticket ticket = new Ticket();
         ticket.setCode(code);
         ticket.setRequester(requester);
-        ticket.setAssignedTechnician(technician);
+        ticket.setAssignedTechnician(assignedTechnician);
         ticket.setPriority(priority);
         ticket.setCategories(categories);
         ticket.setSubject(dto.getAsunto().trim());
@@ -141,14 +191,19 @@ public class TicketService {
         ticket.setRespondedAt(null);
         ticket.setResolvedAt(null);
         ticket.setClosedAt(null);
-        if (dto.getConversacionId() != null) {
-            conversationRepository.findById(dto.getConversacionId()).ifPresent(ticket::setConversation);
+        if (conversation != null) {
+            ticket.setConversation(conversation);
         }
 
         Ticket created = ticketRepository.create(ticket);
+        if (notificationService != null) {
+            notificationService.notifyTicketAssigned(created, assignedTechnician, requester);
+        }
 
+        List<String> observerEmails = extractObserverEmails(supportParticipants, requester.getEmail());
         String messageId = smtpService.sendTicketThreadOpened(
                 requester.getEmail(),
+                observerEmails,
                 created.getCode(),
                 created.getSubject());
         if (messageId != null && !messageId.isBlank()) {
@@ -159,29 +214,31 @@ public class TicketService {
         return created;
     }
 
-    /**
-     * Handles {@code INSERT_TICKET}: opens a ticket for the sender and links their latest
-     * bot conversation (if it is not already linked to another ticket).
-     */
     public ResponseDTO createFromCommand(CommandDTO command) {
         try {
-            CommandInputValidator.rejectUnknownKeys(
-                    command, Set.of("asunto", "descripcion", "categoria", "prioridad"), INSERT_SIGNATURE);
+            CommandInputValidator.rejectUnknownKeys(command, INSERT_ALLOWED_KEYS, INSERT_SIGNATURE);
             String subject = CommandInputValidator.requireString(
                     command, "asunto", MAX_SUBJECT_LENGTH, INSERT_SIGNATURE);
             String description = CommandInputValidator.requireString(
                     command, "descripcion", MAX_DESCRIPTION_LENGTH, INSERT_SIGNATURE);
-            long categoryId = CommandInputValidator.requirePositiveLong(command, "categoria", INSERT_SIGNATURE);
+            List<Long> categoryIds = CommandInputValidator.requirePositiveLongListAlias(
+                    command, "categoria", "categorias", INSERT_SIGNATURE);
             long priorityId = CommandInputValidator.requirePositiveLong(command, "prioridad", INSERT_SIGNATURE);
+            Long explicitConversationId = CommandInputValidator.optionalPositiveLong(
+                    command, "conversacion", INSERT_SIGNATURE);
 
-            User requester = ticketRepository.findActiveUserByEmail(command.getSender())
+            User requester = userService.findActiveByEmail(command.getSender())
                     .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + command.getSender()));
-            Long conversationId = conversationRepository.findLatestWithoutTicketByUserId(requester.getId())
-                    .map(Conversation::getId)
-                    .orElse(null);
+            Long conversationId = explicitConversationId != null
+                    ? explicitConversationId
+                    : (conversationService == null
+                            ? null
+                            : conversationService.findLatestWithoutTicketByUserId(requester.getId())
+                                    .map(Conversation::getId)
+                                    .orElse(null));
 
             CreateTicketDTO dto = new CreateTicketDTO(
-                    requester.getId(), null, priorityId, List.of(categoryId), subject, description);
+                    requester.getId(), null, priorityId, categoryIds, subject, description);
             dto.setConversacionId(conversationId);
             Ticket created = create(dto);
 
@@ -190,6 +247,195 @@ public class TicketService {
         } catch (IllegalArgumentException ex) {
             return CommandInputValidator.errorResponse(ex.getMessage());
         }
+    }
+
+    public ResponseDTO respondFromCommand(CommandDTO command) {
+        try {
+            CommandInputValidator.rejectUnknownKeys(command, RESPONSE_ALLOWED_KEYS, RESPONSE_SIGNATURE);
+            long ticketId = CommandInputValidator.requirePositiveLong(command, "id", RESPONSE_SIGNATURE);
+            String responseBody = CommandInputValidator.requireString(
+                    command, "response", MAX_RESPONSE_LENGTH, RESPONSE_SIGNATURE);
+
+            User supportUser = userService.findActiveByEmail(command.getSender())
+                    .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + command.getSender()));
+            String senderRole = supportUser.getRole() != null && supportUser.getRole().getName() != null
+                    ? supportUser.getRole().getName().trim().toUpperCase(Locale.ROOT)
+                    : "";
+            if (!SUPPORT_ROLES.contains(senderRole) || !Boolean.TRUE.equals(supportUser.getRole().getInternal())) {
+                return CommandInputValidator.errorResponse(
+                        "Only active DIRECTOR or TECNICO users can execute TICKET_RESPONSE.");
+            }
+
+            Optional<Ticket> ticketOpt = ticketRepository.findByIdWithDetails(ticketId);
+            if (ticketOpt.isEmpty()) {
+                return CommandInputValidator.errorResponse("Ticket not found with id: " + ticketId);
+            }
+
+            Ticket ticket = ticketOpt.get();
+            if (!ASSIGNED_DIRECTOR_ROLE.equals(senderRole)) {
+                Long assignedId = ticket.getAssignedTechnician() == null ? null : ticket.getAssignedTechnician().getId();
+                if (assignedId == null || !assignedId.equals(supportUser.getId())) {
+                    return CommandInputValidator.errorResponse(
+                            "Only a DIRECTOR or the assigned TECNICO can respond to ticket " + ticket.getCode() + ".");
+                }
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            try {
+                TicketStateContext stateContext = TicketStateContext.fromTicket(ticket);
+                stateContext.onSupportReply(now);
+            } catch (IllegalStateException ex) {
+                return CommandInputValidator.errorResponse("Ticket " + ticket.getCode() + ": " + ex.getMessage());
+            }
+
+            String supportName = resolveSenderName(null, supportUser);
+            List<String> observerEmails = resolveReplyObserverEmails(ticket, supportUser.getEmail());
+            String sentMessageId = null;
+            if (ticket.getRequester() != null && ticket.getRequester().getEmail() != null
+                    && !ticket.getRequester().getEmail().isBlank()) {
+                sentMessageId = smtpService.sendTicketSupportReply(
+                        ticket.getRequester().getEmail(),
+                        observerEmails,
+                        ticket.getCode(),
+                        ticket.getSubject(),
+                        ticket.getEmailThread(),
+                        supportName,
+                        responseBody);
+            }
+
+            TicketMessage reply = new TicketMessage();
+            reply.setTicket(ticket);
+            reply.setUser(supportUser);
+            reply.setSenderType(SENDER_TYPE_SUPPORT);
+            reply.setSourceChannel(CHANNEL_EMAIL);
+            reply.setSenderEmail(truncate(supportUser.getEmail(), MAX_SENDER_TEXT_LENGTH));
+            reply.setSenderName(supportName);
+            reply.setMessageBody(responseBody);
+            reply.setEmailMessageId(normalizeMessageId(sentMessageId));
+            reply.setAttachments(new ArrayList<>());
+
+            TicketMessage saved = ticketRepository.saveReply(ticket, reply);
+            if (notificationService != null) {
+                notificationService.notifySupportReply(ticket, supportName);
+            }
+            String senderLabel = saved.getSenderName() != null && !saved.getSenderName().isBlank()
+                    ? saved.getSenderName() + " <" + saved.getSenderEmail() + ">"
+                    : saved.getSenderEmail();
+
+            String[][] rows = new String[][] {
+                    REPLY_HEADERS,
+                    new String[] {
+                            CommandInputValidator.nullSafe(ticket.getCode()),
+                            CommandInputValidator.nullSafe(ticket.getStatus()),
+                            SENDER_TYPE_SUPPORT,
+                            senderLabel,
+                            "0",
+                            CommandInputValidator.formatTimestamp(saved.getCreatedAt() == null ? now : saved.getCreatedAt())
+                    }
+            };
+            return new ResponseDTO("Respuesta registrada en Ticket " + ticket.getCode(), rows, null);
+        } catch (IllegalArgumentException ex) {
+            return CommandInputValidator.errorResponse(ex.getMessage());
+        }
+    }
+
+    public ResponseDTO resolveFromCommand(CommandDTO command) {
+        return transitionStateFromCommand(command, RESOLVE_SIGNATURE, true);
+    }
+
+    public ResponseDTO closeFromCommand(CommandDTO command) {
+        return transitionStateFromCommand(command, CLOSE_SIGNATURE, false);
+    }
+
+    private ResponseDTO transitionStateFromCommand(CommandDTO command, String signature, boolean isResolve) {
+        try {
+            CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), signature);
+            long ticketId = CommandInputValidator.requirePositiveLong(command, "id", signature);
+
+            User actor = userService.findActiveByEmail(command.getSender())
+                    .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + command.getSender()));
+            if (actor.getRole() == null || !Boolean.TRUE.equals(actor.getRole().getInternal())) {
+                return CommandInputValidator.errorResponse(
+                        "Only active internal users (rol.es_interno=true) can execute "
+                                + (isResolve ? "RESOLVER_TICKET" : "CERRAR_TICKET") + ".");
+            }
+
+            Optional<Ticket> ticketOpt = ticketRepository.findByIdWithDetails(ticketId);
+            if (ticketOpt.isEmpty()) {
+                return CommandInputValidator.errorResponse("Ticket not found with id: " + ticketId);
+            }
+
+            Ticket ticket = ticketOpt.get();
+            String previousStatus = ticket.getStatus();
+            LocalDateTime now = LocalDateTime.now();
+            try {
+                TicketStateContext stateContext = TicketStateContext.fromTicket(ticket);
+                if (isResolve) {
+                    stateContext.resolve(now);
+                } else {
+                    stateContext.close(now);
+                }
+            } catch (IllegalStateException ex) {
+                return CommandInputValidator.errorResponse("Ticket " + ticket.getCode() + ": " + ex.getMessage());
+            }
+
+            ticketRepository.updateLifecycleState(ticket);
+
+            boolean statusChanged = previousStatus == null || !previousStatus.equalsIgnoreCase(ticket.getStatus());
+            String actorName = resolveSenderName(null, actor);
+            if (statusChanged && notificationService != null) {
+                notificationService.notifyTicketStatusChanged(ticket, previousStatus, actor, actorName);
+            }
+            if (statusChanged
+                    && ticket.getRequester() != null
+                    && ticket.getRequester().getEmail() != null
+                    && !ticket.getRequester().getEmail().isBlank()) {
+                smtpService.sendTicketStatusChanged(
+                        ticket.getRequester().getEmail(),
+                        ticket.getCode(),
+                        ticket.getSubject(),
+                        ticket.getEmailThread(),
+                        ticket.getStatus(),
+                        actorName);
+            }
+
+            Ticket detailed = ticketRepository.findByIdWithDetails(ticket.getId()).orElse(ticket);
+            String title = isResolve ? "Ticket Resuelto" : "Ticket Cerrado";
+            return new ResponseDTO(title, toTable(List.of(detailed)), null);
+        } catch (IllegalArgumentException ex) {
+            return CommandInputValidator.errorResponse(ex.getMessage());
+        }
+    }
+
+    private List<String> resolveReplyObserverEmails(Ticket ticket, String senderEmail) {
+        if (ticket.getPriority() == null || ticket.getCategories() == null || ticket.getCategories().isEmpty()) {
+            return List.of();
+        }
+        String requesterEmail = ticket.getRequester() == null ? "" : CommandInputValidator.nullSafe(ticket.getRequester().getEmail());
+        String requesterNormalized = requesterEmail.trim().toLowerCase(Locale.ROOT);
+        String senderNormalized = senderEmail == null ? "" : senderEmail.trim().toLowerCase(Locale.ROOT);
+
+        Set<Long> requiredCategoryIds = ticket.getCategories().stream()
+                .map(Category::getId)
+                .collect(Collectors.toSet());
+        List<User> candidates = userService.findActiveSupportUsersWithCompetencies();
+        Set<String> seen = new LinkedHashSet<>();
+        List<String> ccEmails = new ArrayList<>();
+        for (User candidate : candidates) {
+            if (!Boolean.TRUE.equals(candidate.getActive()) || candidate.getEmail() == null
+                    || candidate.getEmail().isBlank()) {
+                continue;
+            }
+            if (!matchesTicketCompetencies(candidate, ticket.getPriority().getId(), requiredCategoryIds)) {
+                continue;
+            }
+            String trimmed = candidate.getEmail().trim();
+            String normalized = trimmed.toLowerCase(Locale.ROOT);
+            if (!normalized.equals(requesterNormalized) && !normalized.equals(senderNormalized) && seen.add(normalized)) {
+                ccEmails.add(trimmed);
+            }
+        }
+        return ccEmails;
     }
 
     public ResponseDTO list(CommandDTO command) {
@@ -253,7 +499,7 @@ public class TicketService {
                     "Duplicate email reply ignored for ticket " + ticket.getCode() + "."));
         }
 
-        Optional<User> registeredUser = ticketRepository.findActiveUserByEmail(mail.senderEmail());
+        Optional<User> registeredUser = userService.findActiveByEmail(mail.senderEmail());
         String senderType = resolveSenderType(registeredUser.orElse(null));
 
         LocalDateTime now = LocalDateTime.now();
@@ -275,6 +521,17 @@ public class TicketService {
         reply.setAttachments(attachments);
 
         TicketMessage saved = ticketRepository.saveReply(ticket, reply);
+        if (notificationService != null) {
+            if (SENDER_TYPE_SUPPORT.equals(senderType)) {
+                notificationService.notifySupportReply(
+                        ticket,
+                        saved.getSenderName() != null ? saved.getSenderName() : saved.getSenderEmail());
+            } else {
+                notificationService.notifyClientReply(
+                        ticket,
+                        saved.getSenderName() != null ? saved.getSenderName() : saved.getSenderEmail());
+            }
+        }
         String senderLabel = saved.getSenderName() != null && !saved.getSenderName().isBlank()
                 ? saved.getSenderName() + " <" + saved.getSenderEmail() + ">"
                 : saved.getSenderEmail();
@@ -294,13 +551,16 @@ public class TicketService {
     }
 
     private Optional<Ticket> findMatchingTicket(IncomingMailMessage mail) {
+        String subject = mail.subject();
+        if (subject != null && EXPLICIT_COMMAND_PATTERN.matcher(subject).find()) {
+            return Optional.empty();
+        }
         if (!mail.replyReferenceIds().isEmpty()) {
             Optional<Ticket> byThread = ticketRepository.findByThreadOrMessageIds(mail.replyReferenceIds());
             if (byThread.isPresent()) {
                 return byThread;
             }
         }
-        String subject = mail.subject();
         if (subject != null && !subject.isBlank()) {
             Matcher matcher = TICKET_CODE_PATTERN.matcher(subject);
             if (matcher.find()) {
@@ -369,7 +629,10 @@ public class TicketService {
 
     private String resolveBodyText(IncomingMailMessage mail) {
         if (mail.bodyText() != null && !mail.bodyText().isBlank()) {
-            return mail.bodyText().trim();
+            String cleaned = EmailReplyCleaner.extractCleanReplyText(mail.bodyText());
+            if (!cleaned.isBlank()) {
+                return cleaned;
+            }
         }
         if (!mail.attachments().isEmpty()) {
             return "[Adjunto enviado por correo]";
@@ -393,53 +656,119 @@ public class TicketService {
     }
 
     private User resolveActiveRequester(Long userId) {
-        User user = ticketRepository.findUserById(userId)
+        User user = userService.findById(userId)
                 .orElseThrow(
                         () -> new IllegalArgumentException("User not found for solicitante with id: " + userId));
         if (!Boolean.TRUE.equals(user.getActive())) {
             throw new IllegalArgumentException("User for solicitante is inactive with id: " + userId);
         }
-        String roleName = user.getRole() != null && user.getRole().getName() != null
-                ? user.getRole().getName().trim().toUpperCase(Locale.ROOT)
-                : "";
-        if (!ALLOWED_REQUESTER_ROLES.contains(roleName)) {
+        if (user.getRole() == null) {
+            throw new IllegalArgumentException("User for solicitante has no role assigned with id: " + userId);
+        }
+        if (!Boolean.FALSE.equals(user.getRole().getInternal())) {
+            String roleName = user.getRole().getName() != null
+                    ? user.getRole().getName().trim().toUpperCase(Locale.ROOT)
+                    : "";
             throw new IllegalArgumentException(
-                    "Solicitante role '" + roleName + "' is not allowed. Allowed roles: " + ALLOWED_REQUESTER_ROLES);
+                    "Solicitante role '" + roleName
+                            + "' is internal (es_interno=true) and cannot open a ticket. Allowed roles must have es_interno=false.");
         }
         return user;
     }
 
-    private User resolveDirectorForTicket(Long priorityId, Set<Category> categories) {
+    private Conversation resolveOptionalConversation(Long conversationId, Long requesterId) {
+        if (conversationId == null || conversationService == null) {
+            return null;
+        }
+        Conversation conversation = conversationService.findByIdWithUserAndTicket(conversationId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Conversation not found with id: " + conversationId));
+        if (conversation.getTicket() != null) {
+            throw new IllegalArgumentException(
+                    "Conversation " + conversationId + " is already linked to a ticket.");
+        }
+        if (conversation.getUser() != null && conversation.getUser().getId() != null
+                && !conversation.getUser().getId().equals(requesterId)) {
+            throw new IllegalArgumentException(
+                    "Conversation " + conversationId + " does not belong to requester with id: " + requesterId);
+        }
+        return conversation;
+    }
+
+    private List<User> resolveSupportParticipants(Long priorityId, Set<Category> categories) {
         Set<Long> requiredCategoryIds = categories.stream()
                 .map(Category::getId)
                 .collect(Collectors.toSet());
 
-        List<User> directors = ticketRepository.findActiveDirectorsWithCompetencies();
-        for (User director : directors) {
-            if (!Boolean.TRUE.equals(director.getActive()) || director.getRole() == null
-                    || director.getRole().getName() == null
-                    || !ASSIGNED_DIRECTOR_ROLE.equalsIgnoreCase(director.getRole().getName().trim())) {
+        List<User> candidates = userService.findActiveSupportUsersWithCompetencies();
+        List<User> matchingDirectors = new ArrayList<>();
+        List<User> matchingTechnicians = new ArrayList<>();
+
+        for (User candidate : candidates) {
+            if (!Boolean.TRUE.equals(candidate.getActive())
+                    || candidate.getRole() == null
+                    || candidate.getRole().getName() == null) {
                 continue;
             }
-            boolean hasPriority = director.getPriorities() != null
-                    && director.getPriorities().stream().anyMatch(p -> priorityId.equals(p.getId()));
-            if (!hasPriority) {
+            String roleName = candidate.getRole().getName().trim().toUpperCase(Locale.ROOT);
+            boolean isDirector = ASSIGNED_DIRECTOR_ROLE.equals(roleName);
+            boolean isTechnician = ASSIGNED_TECHNICIAN_ROLE.equals(roleName);
+            if (!isDirector && !isTechnician) {
                 continue;
             }
-            Set<Long> directorCategoryIds = director.getCategories() == null
-                    ? Set.of()
-                    : director.getCategories().stream().map(Category::getId).collect(Collectors.toSet());
-            if (directorCategoryIds.containsAll(requiredCategoryIds)) {
-                return director;
+            if (!matchesTicketCompetencies(candidate, priorityId, requiredCategoryIds)) {
+                continue;
+            }
+            if (isDirector) {
+                matchingDirectors.add(candidate);
+            } else {
+                matchingTechnicians.add(candidate);
             }
         }
-        throw new IllegalArgumentException(
-                "No active DIRECTOR found assigned to priority id " + priorityId
-                        + " and categories " + requiredCategoryIds);
+
+        List<User> ordered = new ArrayList<>(matchingDirectors.size() + matchingTechnicians.size());
+        ordered.addAll(matchingDirectors);
+        ordered.addAll(matchingTechnicians);
+
+        if (ordered.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No active DIRECTOR or TECNICO found assigned to priority id " + priorityId
+                            + " and categories " + requiredCategoryIds);
+        }
+        return ordered;
+    }
+
+    private boolean matchesTicketCompetencies(User user, Long priorityId, Set<Long> requiredCategoryIds) {
+        boolean hasPriority = user.getPriorities() != null
+                && user.getPriorities().stream().anyMatch(p -> priorityId.equals(p.getId()));
+        if (!hasPriority) {
+            return false;
+        }
+        Set<Long> userCategoryIds = user.getCategories() == null
+                ? Set.of()
+                : user.getCategories().stream().map(Category::getId).collect(Collectors.toSet());
+        return userCategoryIds.containsAll(requiredCategoryIds);
+    }
+
+    private List<String> extractObserverEmails(List<User> supportParticipants, String requesterEmail) {
+        String requesterNormalized = requesterEmail == null ? "" : requesterEmail.trim().toLowerCase(Locale.ROOT);
+        Set<String> seen = new LinkedHashSet<>();
+        List<String> emails = new ArrayList<>();
+        for (User participant : supportParticipants) {
+            if (participant == null || participant.getEmail() == null || participant.getEmail().isBlank()) {
+                continue;
+            }
+            String trimmed = participant.getEmail().trim();
+            String normalized = trimmed.toLowerCase(Locale.ROOT);
+            if (!normalized.equals(requesterNormalized) && seen.add(normalized)) {
+                emails.add(trimmed);
+            }
+        }
+        return emails;
     }
 
     private Priority resolveActivePriority(Long priorityId) {
-        Priority priority = ticketRepository.findPriorityById(priorityId)
+        Priority priority = priorityService.findById(priorityId)
                 .orElseThrow(() -> new IllegalArgumentException("Priority not found with id: " + priorityId));
         if (!Boolean.TRUE.equals(priority.getActive())) {
             throw new IllegalArgumentException("Priority is inactive with id: " + priorityId);
@@ -449,7 +778,7 @@ public class TicketService {
 
     private Set<Category> resolveActiveCategories(List<Long> rawIds) {
         List<Long> uniqueIds = new ArrayList<>(new LinkedHashSet<>(rawIds));
-        List<Category> found = ticketRepository.findCategoriesByIds(uniqueIds);
+        List<Category> found = categoryService.findByIds(uniqueIds);
         if (found.size() != uniqueIds.size()) {
             Set<Long> foundIds = found.stream().map(Category::getId).collect(Collectors.toSet());
             List<Long> missing = uniqueIds.stream().filter(id -> !foundIds.contains(id)).toList();
@@ -542,7 +871,7 @@ public class TicketService {
                     formatMessageSenderOutlook(msg),
                     CommandInputValidator.nullSafe(msg.getSenderType()),
                     CommandInputValidator.nullSafe(msg.getSourceChannel()),
-                    CommandInputValidator.nullSafe(msg.getMessageBody()),
+                    formatCleanMessageBody(msg.getMessageBody()),
                     formatAttachmentOriginalNames(msg.getAttachments())
             };
         }
@@ -613,5 +942,11 @@ public class TicketService {
     private String formatTimestampOrDash(LocalDateTime timestamp) {
         String formatted = CommandInputValidator.formatTimestamp(timestamp);
         return formatted.isEmpty() ? "-" : formatted;
+    }
+
+    private String formatCleanMessageBody(String rawBody) {
+        String safe = CommandInputValidator.nullSafe(rawBody);
+        String cleaned = EmailReplyCleaner.extractCleanReplyText(safe);
+        return cleaned.isBlank() ? safe.trim() : cleaned;
     }
 }

@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.modules.conversations.repositories.ConversationRepository;
+import com.tecnoweb.correo.modules.conversations.services.ConversationService;
 import com.tecnoweb.correo.modules.faq.repositories.FaqRepository;
 import com.tecnoweb.correo.modules.users.repositories.UserRepository;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.command.Lexer;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.infra.db.models.Conversation;
@@ -36,27 +38,33 @@ class BotServiceTest {
         User user = new User();
         user.setId(1L);
         user.setEmail(EMAIL);
+        user.setActive(true);
 
         Faq password = buildFaq("Olvide mi contrasena", "Usa el enlace de recuperacion.");
         Faq classroom = buildFaq("No puedo ingresar al aula virtual", "Revisa tu usuario y limpia la cache.");
 
         conversations = new FakeConversationRepo();
         asistente = new FakeAsistente();
-        bot = new BotService(
-                new FaqRepository(() -> null) {
-                    @Override
-                    public List<Faq> findAll(Boolean activeFilter) {
-                        return List.of(password, classroom);
-                    }
-                },
-                conversations,
+        UserService userService = new UserService(
                 new UserRepository(() -> null) {
                     @Override
                     public Optional<User> findByEmailIgnoreCase(String email) {
                         return Optional.of(user);
                     }
                 },
-                asistente);
+                null,
+                null,
+                null);
+        FaqService faqService = new FaqService(
+                new FaqRepository(() -> null) {
+                    @Override
+                    public List<Faq> findAll(Boolean activeFilter) {
+                        return List.of(password, classroom);
+                    }
+                },
+                userService);
+        ConversationService conversationService = new ConversationService(conversations, userService);
+        bot = new BotService(faqService, conversationService, userService, asistente);
     }
 
     @Test

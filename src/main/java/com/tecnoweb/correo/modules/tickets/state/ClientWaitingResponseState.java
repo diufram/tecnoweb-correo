@@ -2,9 +2,6 @@ package com.tecnoweb.correo.modules.tickets.state;
 
 import java.time.LocalDateTime;
 
-/**
- * State ({@code CLIENTE_ESPERANDO_RESPUESTA}) after a client or external sender replies on the thread.
- */
 public class ClientWaitingResponseState implements TicketState {
 
     public static final String STATUS = "CLIENTE_ESPERANDO_RESPUESTA";
@@ -16,7 +13,6 @@ public class ClientWaitingResponseState implements TicketState {
 
     @Override
     public void onClientReply(TicketStateContext context) {
-        // Remains in CLIENTE_ESPERANDO_RESPUESTA when the client sends consecutive replies.
     }
 
     @Override
