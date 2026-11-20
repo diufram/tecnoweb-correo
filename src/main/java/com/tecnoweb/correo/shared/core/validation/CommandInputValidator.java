@@ -181,6 +181,50 @@ public final class CommandInputValidator {
         return Boolean.parseBoolean(param.getRawValue());
     }
 
+    public static Boolean optionalBooleanAlias(
+            CommandDTO command,
+            String primaryKey,
+            String aliasKey,
+            String signatureHint) {
+        if (command.hasParam(primaryKey) && command.hasParam(aliasKey)) {
+            throw new IllegalArgumentException(
+                    "Do not provide both '" + primaryKey + "' and '" + aliasKey + "'. Expected format: "
+                            + signatureHint);
+        }
+        if (command.hasParam(aliasKey)) {
+            return optionalBoolean(command, aliasKey, signatureHint);
+        }
+        return optionalBoolean(command, primaryKey, signatureHint);
+    }
+
+    public static List<Long> requirePositiveLongListAlias(
+            CommandDTO command,
+            String primaryKey,
+            String aliasKey,
+            String signatureHint) {
+        if (command.hasParam(primaryKey) && command.hasParam(aliasKey)) {
+            throw new IllegalArgumentException(
+                    "Do not provide both '" + primaryKey + "' and '" + aliasKey + "'. Expected format: "
+                            + signatureHint);
+        }
+        String effectiveKey = command.hasParam(aliasKey) ? aliasKey : primaryKey;
+        CommandParamValue param = command.getParam(effectiveKey);
+        if (param == null) {
+            throw new IllegalArgumentException(
+                    "Missing required parameter '" + primaryKey + "'. Expected format: " + signatureHint);
+        }
+        if (param.getType() != ParamType.INT_ARRAY) {
+            throw new IllegalArgumentException(
+                    "Parameter '" + effectiveKey + "' must be a non-empty integer array [1,2,...], received "
+                            + param.getType() + ". Expected format: " + signatureHint);
+        }
+        List<Long> values = new ArrayList<>(param.getListValues().size());
+        for (String item : param.getListValues()) {
+            values.add(parsePositiveLong(item, effectiveKey));
+        }
+        return values;
+    }
+
     public static List<Long> optionalPositiveLongList(CommandDTO command, String key, String signatureHint) {
         CommandParamValue param = command.getParam(key);
         if (param == null) {

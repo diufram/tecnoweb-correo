@@ -3,7 +3,7 @@ package com.tecnoweb.correo.shared.infra.db.seeders;
 import com.tecnoweb.correo.shared.infra.logging.AppLogger;
 
 /**
- * Coordinates database seeders for initial roles and authorized system user.
+ * Coordinates database seeders for initial roles, system user, FAQs, categories, and priorities.
  */
 public final class DataSeeder {
 
@@ -25,8 +25,10 @@ public final class DataSeeder {
                 RoleSeeder.seedIfEmpty();
                 UserSeeder.seedIfEmpty();
                 FaqSeeder.seedIfEmpty();
+                CategorySeeder.seedIfEmpty();
+                PrioritySeeder.seedIfEmpty();
                 seeded = true;
-                AppLogger.boxEnd("SUCCESS", "Seeders completed (Role, User, Faq)");
+                AppLogger.boxEnd("SUCCESS", "Seeders completed (Role, User, Faq, Category, Priority)");
             } catch (RuntimeException ex) {
                 AppLogger.error("DATABASE", "Seeder error: " + ex.getMessage());
                 throw ex;

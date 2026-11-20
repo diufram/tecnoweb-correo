@@ -166,6 +166,24 @@ class LexicalAnalyzerTest {
         assertEquals("Problemas de red", updated.getData()[1][7]);
         assertEquals("Alta", updated.getData()[1][8]);
 
+        ResponseDTO partialUpdated = analyzer.dispatch(Lexer.parse(
+                "UPDATE_USUARIO[id=1, categoria=[1,2], prioridad=[1]]"
+        ));
+        assertNull(partialUpdated.getError());
+        assertEquals("User Updated", partialUpdated.getTitle());
+        assertEquals("Carlos", partialUpdated.getData()[1][1]);
+        assertEquals("Rojas", partialUpdated.getData()[1][2]);
+        assertEquals("carlos@uagrm.edu.bo", partialUpdated.getData()[1][3]);
+        assertEquals("ESTUDIANTE", partialUpdated.getData()[1][4]);
+        assertEquals("false", partialUpdated.getData()[1][5]);
+        assertEquals("Subir examenes, Problemas de red", partialUpdated.getData()[1][7]);
+        assertEquals("Baja", partialUpdated.getData()[1][8]);
+
+        ResponseDTO restored = analyzer.dispatch(Lexer.parse(
+                "UPDATE_USUARIO[id=1, categoria=[2], prioridad=[2]]"
+        ));
+        assertNull(restored.getError());
+
         ResponseDTO shown = analyzer.dispatch(Lexer.parse("SHOW_USUARIO[id=1]"));
         assertNull(shown.getError());
         assertEquals("Problemas de red", shown.getData()[1][7]);

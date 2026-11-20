@@ -1,9 +1,11 @@
 package com.tecnoweb.correo.shared.infra.email;
 
-import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+
+import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 
 /**
  * Formats and sends HTML system responses, help guides, and errors via SMTP
@@ -89,6 +91,18 @@ public class SMTPService {
      * the generated RFC 5322 {@code Message-ID} if delivery succeeded.
      */
     public String sendTicketThreadOpened(String recipientEmail, String ticketCode, String ticketSubject) {
+        return sendTicketThreadOpened(recipientEmail, List.of(), ticketCode, ticketSubject);
+    }
+
+    /**
+     * Sends the initial thread-opening email to the ticket requester (To) and observing
+     * technical/director users (Cc) sharing a single RFC 5322 {@code Message-ID}.
+     */
+    public String sendTicketThreadOpened(
+            String recipientEmail,
+            List<String> ccEmails,
+            String ticketCode,
+            String ticketSubject) {
         String safeCode = ticketCode == null ? "TCK" : ticketCode.trim().toLowerCase(Locale.ROOT);
         String messageId = "<" + safeCode + "." + UUID.randomUUID() + "@" + mailHost + ">";
         String emailSubject = ticketCode + ":" + ticketSubject;
@@ -114,7 +128,100 @@ public class SMTPService {
                 body
         );
 
-        boolean sent = smtpSocketClient.sendEmailWithMessageId(recipientEmail, emailSubject, html, messageId);
+        boolean sent = smtpSocketClient.sendEmailWithMessageId(recipientEmail, ccEmails, emailSubject, html, messageId);
+        return sent ? messageId : null;
+    }
+
+    /**
+     * Sends a support reply chained to an existing ticket email thread (using
+     * {@code In-Reply-To} and {@code References}) and returns the newly generated
+     * RFC 5322 {@code Message-ID} if delivery succeeded.
+     */
+    public String sendTicketSupportReply(
+            String recipientEmail,
+            List<String> ccEmails,
+            String ticketCode,
+            String ticketSubject,
+            String threadMessageId,
+            String supportName,
+            String responseBody) {
+        String safeCode = ticketCode == null ? "TCK" : ticketCode.trim().toLowerCase(Locale.ROOT);
+        String messageId = "<" + safeCode + ".reply." + UUID.randomUUID() + "@" + mailHost + ">";
+        String emailSubject = "Re: " + ticketCode + ":" + ticketSubject;
+        String safeSupportName = (supportName == null || supportName.isBlank()) ? "Equipo de Soporte" : supportName.trim();
+
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                + ";font-size:18px;'>Respuesta de soporte - " + escape(ticketCode) + "</h2>"
+                + "<div style='margin:0 0 14px;padding:14px 16px;background:" + SLATE_50 + ";border:1px solid " + SLATE_200
+                + ";border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:" + SLATE_900
+                + ";line-height:1.6;white-space:pre-line;'>"
+                + escape(responseBody)
+                + "</div>"
+                + "<p style='margin:0 0 8px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                + ";font-size:13px;'><strong>Respondido por:</strong> " + escape(safeSupportName)
+                + " &nbsp;|&nbsp; <strong>Estado actual:</strong> ESPERANDO_POR_CLIENTE</p>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_600
+                + ";font-size:13px;'>Puede responder directamente a este correo para continuar en el mismo hilo.</p>";
+
+        String html = wrap(
+                SYSTEM_TITLE,
+                "Seguimiento de ticket " + ticketCode,
+                PRIMARY_600,
+                PRIMARY_700,
+                PRIMARY_100,
+                body
+        );
+
+        boolean sent = smtpSocketClient.sendEmailInThread(
+                recipientEmail, ccEmails, emailSubject, html, messageId, threadMessageId);
+        return sent ? messageId : null;
+    }
+
+    /**
+     * Notifies the requester in the existing ticket thread when an internal user
+     * transitions the ticket to {@code RESUELTO} or {@code CERRADO}.
+     */
+    public String sendTicketStatusChanged(
+            String recipientEmail,
+            String ticketCode,
+            String ticketSubject,
+            String threadMessageId,
+            String newStatus,
+            String changedByName) {
+        String safeCode = ticketCode == null ? "TCK" : ticketCode.trim().toLowerCase(Locale.ROOT);
+        String normalizedStatus = newStatus == null ? "" : newStatus.trim().toUpperCase(Locale.ROOT);
+        String messageId = "<" + safeCode + ".status." + UUID.randomUUID() + "@" + mailHost + ">";
+        String emailSubject = "Re: " + ticketCode + ":" + ticketSubject;
+        String safeActor = (changedByName == null || changedByName.isBlank()) ? "Equipo de Soporte" : changedByName.trim();
+
+        boolean isClosed = "CERRADO".equals(normalizedStatus);
+        String detailText = isClosed
+                ? "Su ticket ha sido cerrado definitivamente y ya no admite nuevas respuestas. "
+                        + "Si el problema persiste o necesita mas ayuda, por favor abra un nuevo ticket enviando "
+                        + "INSERT_TICKET[asunto=&quot;...&quot;, descripcion=&quot;...&quot;, categoria=[1], prioridad=1] en el asunto."
+                : "Su ticket ha sido marcado como resuelto. Si el problema persiste, puede responder directamente a este correo para reabrirlo.";
+
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                + ";font-size:18px;'>Actualizacion de estado - " + escape(ticketCode) + "</h2>"
+                + "<div style='margin:0 0 14px;padding:12px 14px;background:" + SLATE_50 + ";border:1px solid " + SLATE_200
+                + ";border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:" + SLATE_700 + ";'>"
+                + "<strong>Nuevo estado:</strong> " + escape(normalizedStatus) + "<br/>"
+                + "<strong>Actualizado por:</strong> " + escape(safeActor)
+                + "</div>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                + ";font-size:14px;line-height:1.55;'>" + detailText + "</p>";
+
+        String html = wrap(
+                SYSTEM_TITLE,
+                "Estado actualizado en ticket " + ticketCode,
+                PRIMARY_600,
+                PRIMARY_700,
+                PRIMARY_100,
+                body
+        );
+
+        boolean sent = smtpSocketClient.sendEmailInThread(
+                recipientEmail, List.of(), emailSubject, html, messageId, threadMessageId);
         return sent ? messageId : null;
     }
 
@@ -184,8 +291,8 @@ public class SMTPService {
                                         "BOT_RESUELTO[]",
                                         "3) Si el bot resolvio tu problema, marca tu ultima conversacion como resuelta.")
                                 + commandItem(
-                                        "INSERT_TICKET[asunto=\"No puedo entrar al aula\", descripcion=\"Al ingresar me aparece un error de acceso\", categoria=1, prioridad=1]",
-                                        "4) Si el bot no resolvio tu problema, abre un ticket (se vincula tu ultima conversacion). Parametros: asunto: string (<= 200), descripcion: string (<= 1000), categoria: int, prioridad: int."))
+                                        "INSERT_TICKET[asunto=\"No puedo entrar al aula\", descripcion=\"Al ingresar me aparece un error de acceso\", categoria=[1,2], prioridad=1]",
+                                        "4) Si el bot no resolvio tu problema, abre un ticket (se vincula tu ultima conversacion si existe). Parametros: asunto: string (<= 200), descripcion: string (<= 1000), categoria: int[], prioridad: int, conversacion?: int."))
                 + helpSection("Conversaciones y auditoria del bot",
                         commandItem(
                                 "LIST_CONVERSACION[]",
@@ -207,7 +314,19 @@ public class SMTPService {
                         commandItem("LIST_TICKET[]", "Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas.")
                                 + commandItem(
                                         "SHOW_TICKET[id=1, page=1, limit=10]",
-                                        "Muestra el detalle completo de un ticket y sus mensajes paginados (mas recientes primero). Parametros: id: int, page?: int (defecto 1), limit?: int (defecto 10, max 50)."))
+                                        "Muestra el detalle completo de un ticket y sus mensajes paginados (mas recientes primero). Parametros: id: int, page?: int (defecto 1), limit?: int (defecto 10, max 50).")
+                                + commandItem(
+                                        "INSERT_TICKET[asunto=\"Error al subir examen\", descripcion=\"Al adjuntar el PDF aparece error 500\", categoria=[1,2], prioridad=1]",
+                                        "Abre un ticket para el remitente (debe tener rol con es_interno=false), asigna al primer DIRECTOR o TECNICO competente y abre el hilo compartido. Parametros: asunto: string (<= 200), descripcion: string (<= 1000), categoria: int[], prioridad: int, conversacion?: int (opcional).")
+                                + commandItem(
+                                        "TICKET_RESPONSE[id=1, response=\"Ya revisamos el laboratorio, por favor verifica el acceso.\"]",
+                                        "Responde un ticket como soporte (DIRECTOR o TECNICO asignado), actualiza estado a ESPERANDO_POR_CLIENTE, registra el mensaje y envia la respuesta en el hilo del solicitante. Parametros: id: int, response: string (<= 2000).")
+                                + commandItem(
+                                        "RESOLVER_TICKET[id=1]",
+                                        "Marca un ticket como RESUELTO y registra fecha_resuelto (solo usuarios con rol es_interno=true). Parametros: id: int.")
+                                + commandItem(
+                                        "CERRAR_TICKET[id=1]",
+                                        "Cierra definitivamente un ticket (estado CERRADO) y registra fecha_cierre (solo usuarios con rol es_interno=true). Parametros: id: int."))
                 + helpSection("Roles (rol)",
                         commandItem("LIST_ROLES[]", "Lista los roles del sistema. Filtro opcional: [es_interno=true] o [es_interno=false]."))
                 + helpSection("Usuarios (usuario)",

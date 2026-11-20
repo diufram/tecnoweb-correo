@@ -6,7 +6,7 @@ Este documento desglosa la estructura completa de la base de datos definida en l
 
 ## 1. Visión Estructural del Esquema
 
-La base de datos está compuesta por **15 tablas** relacionales orientadas a la gestión de **Tickets de Soporte / Mesa de Ayuda multicanal (Correo, Bot y Web) integrada con Moodle**, organizadas en cuatro grupos estructurales:
+La base de datos está compuesta por **16 tablas** relacionales orientadas a la gestión de **Tickets de Soporte / Mesa de Ayuda multicanal (Correo, Bot y Web) integrada con Moodle**, organizadas en cuatro grupos estructurales:
 
 1. **Tablas Maestras y de Catálogo (4 tablas):**
    - `rol`: Define los perfiles del sistema y la frontera entre personal interno de plataforma y solicitantes externos.
@@ -21,12 +21,13 @@ La base de datos está compuesta por **15 tablas** relacionales orientadas a la 
    - `ticket_categoria`: Tabla intermedia (N:M) que asocia 1 o N categorías a un ticket.
    - `ticket_mensaje`: Historial cronológico de respuestas dentro de la conversación del ticket (`SOPORTE` vs `CLIENTE`, vía `WEB` o `EMAIL`).
    - `ticket_adjuntos`: Archivos adjuntos asociados a cada mensaje individual del hilo.
-4. **Tablas de Bot/Conversación, FAQ, Notificaciones y Reasignaciones (5 tablas):**
+4. **Tablas de Bot/Conversación, FAQ, Notificaciones y Asignaciones (6 tablas):**
    - `conversacion`: Sesión o hilo conversacional previo a la apertura de un ticket.
    - `mensaje`: Mensajes secuenciales intercambiados dentro de una `conversacion`.
    - `faq`: Preguntas frecuentes y respuestas rápidas creadas por usuarios del sistema.
    - `notificaciones`: Alertas internas en plataforma dirigidas a los usuarios (vinculadas opcionalmente a un `ticket`).
-   - `ticket_reasignaciones`: Solicitudes de cambio de técnico asignado con flujo de aprobación/rechazo por parte de Dirección.
+   - `asignacion`: Cabecera de trámites de asignación o solicitudes de cambio de técnico sobre un ticket (`SOLICITUD_TECNICO` o `ASIGNACION_DIRECTA`) con flujo de aprobación/rechazo.
+   - `usuario_asignacion`: Participantes involucrados en cada trámite de asignación según su rol (`SOLICITANTE`, `TECNICO_ASIGNADO`, `APROBADOR`) y marca temporal de acción.
 
 ---
 
@@ -58,12 +59,13 @@ erDiagram
     USUARIO ||--o{ FAQ : "crea (1 a 0..*)"
     USUARIO ||--o{ NOTIFICACIONES : "recibe (1 a 0..*)"
     TICKET |o--o{ NOTIFICACIONES : "genera (0..1 a 0..*)"
-    TICKET ||--o{ TICKET_REASIGNACIONES : "solicita cambio (1 a 0..*)"
-    USUARIO ||--o{ TICKET_REASIGNACIONES : "participa (solicitante/tecnico/revisor)"
+    TICKET ||--o{ ASIGNACION : "registra tramite (1 a 0..*)"
+    ASIGNACION ||--|{ USUARIO_ASIGNACION : "involucra (1 a 1..*)"
+    USUARIO ||--o{ USUARIO_ASIGNACION : "participa (1 a 0..*)"
 
     ROL {
         SERIAL id PK "4 bytes"
-        VARCHAR(50) nombre "NOT NULL"
+        VARCHAR(50) nombre UK "NOT NULL"
         TEXT descripcion "NOT NULL"
         BOOLEAN es_interno "1 byte, NOT NULL"
         TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
@@ -75,7 +77,7 @@ erDiagram
         INT rol_id FK "4 bytes, NOT NULL"
         VARCHAR(100) nombre "NOT NULL"
         VARCHAR(100) apellido "NULL"
-        VARCHAR(150) correo "NOT NULL"
+        VARCHAR(150) correo UK "NOT NULL"
         VARCHAR(255) contrasenia "NULL"
         BOOLEAN sesion "1 byte, NOT NULL"
         INT moodle_user_id "4 bytes, NULL"
@@ -96,7 +98,7 @@ erDiagram
     PRIORIDAD {
         SERIAL id PK "4 bytes"
         VARCHAR(50) nombre "NOT NULL"
-        VARCHAR(20) codigo "NOT NULL"
+        VARCHAR(20) codigo UK "NOT NULL"
         INT peso_nivel "4 bytes, NOT NULL"
         INT sla_horas_resolucion "4 bytes, NOT NULL"
         BOOLEAN activo "1 byte, NOT NULL"
@@ -107,18 +109,16 @@ erDiagram
     USUARIO_CATEGORIA {
         INT usuario_id PK, FK "4 bytes, NOT NULL"
         INT categoria_id PK, FK "4 bytes, NOT NULL"
-        TIMESTAMPTZ fecha_asignacion "8 bytes, NOT NULL"
     }
 
     USUARIO_PRIORIDAD {
         INT usuario_id PK, FK "4 bytes, NOT NULL"
         INT prioridad_id PK, FK "4 bytes, NOT NULL"
-        TIMESTAMPTZ fecha_asignacion "8 bytes, NOT NULL"
     }
 
     TICKET {
         SERIAL id PK "4 bytes"
-        VARCHAR(20) codigo "NOT NULL"
+        VARCHAR(20) codigo UK "NOT NULL"
         INT conversacion_id UK, FK "4 bytes, NOT NULL"
         INT solicitante_id FK "4 bytes, NOT NULL"
         INT tecnico_asignado_id FK "4 bytes, NULL"
@@ -137,7 +137,6 @@ erDiagram
     TICKET_CATEGORIA {
         INT ticket_id PK, FK "4 bytes, NOT NULL"
         INT categoria_id PK, FK "4 bytes, NOT NULL"
-        TIMESTAMPTZ fecha_asignacion "8 bytes, NOT NULL"
     }
 
     TICKET_MENSAJE {
@@ -199,18 +198,23 @@ erDiagram
         TIMESTAMPTZ fecha_actualizacion "8 bytes, NOT NULL"
     }
 
-    TICKET_REASIGNACIONES {
+    ASIGNACION {
         SERIAL id PK "4 bytes"
         BIGINT ticket_id FK "8 bytes, NOT NULL"
-        BIGINT solicitante_id FK "8 bytes, NOT NULL"
-        BIGINT tecnico_anterior_id FK "8 bytes, NULL"
-        BIGINT tecnico_propuesto_id FK "8 bytes, NOT NULL"
-        TEXT motivo "NOT NULL"
-        VARCHAR(30) estado "NOT NULL"
-        BIGINT revisado_por FK "8 bytes, NULL"
+        VARCHAR(20) estado "NOT NULL"
+        VARCHAR(30) tipo_origen "NOT NULL"
+        TEXT motivo_solicitud "NULL"
         TEXT motivo_resolucion "NULL"
-        TIMESTAMPTZ fecha_solicitud "8 bytes, NOT NULL"
+        TIMESTAMPTZ fecha_creacion "8 bytes, NOT NULL"
         TIMESTAMPTZ fecha_resolucion "8 bytes, NULL"
+    }
+
+    USUARIO_ASIGNACION {
+        SERIAL id PK "4 bytes"
+        BIGINT asignacion_id FK "8 bytes, NOT NULL"
+        BIGINT usuario_id FK "8 bytes, NOT NULL"
+        VARCHAR(30) rol_participacion "NOT NULL"
+        TIMESTAMPTZ fecha_accion "8 bytes, NOT NULL"
     }
 ```
 
@@ -224,7 +228,7 @@ Define los perfiles de usuario dentro de la institución y establece qué roles 
 | Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador numérico autoincremental del rol. |
-| `nombre` | `VARCHAR` | 50 | - | No | Nombre único del rol (`DIRECTOR`, `TECNICO`, `DOCENTE`, `ESTUDIANTE`, `VISITANTE`). |
+| `nombre` | `VARCHAR` | 50 | **UNIQUE** | No | Nombre único del rol (`DIRECTOR`, `TECNICO`, `DOCENTE`, `ESTUDIANTE`, `VISITANTE`). |
 | `descripcion` | `TEXT` | Variable | - | No | Detalle sobre el alcance funcional de dicho rol en la institución. |
 | `es_interno` | `BOOLEAN` | 1 byte | - | No | Marca de frontera: `TRUE` para personal de PLATAFORMA, `FALSE` para usuarios de Moodle o anónimos. |
 | `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora de inserción del registro en el sistema. |
@@ -241,7 +245,7 @@ Centraliza todos los actores que interactúan con el sistema (personal de soport
 | `rol_id` | `INT` | 4 bytes | **FK** (`rol.id`) | No | Referencia al rol asignado. Determina si es administrativo o solicitante. |
 | `nombre` | `VARCHAR` | 100 | - | No | Primer nombre o nombres del usuario. |
 | `apellido` | `VARCHAR` | 100 | - | Sí | Apellidos del usuario (puede ser nulo en visitantes no registrados). |
-| `correo` | `VARCHAR` | 150 | - | No | Correo institucional o personal único para notificaciones y trazabilidad de tickets. |
+| `correo` | `VARCHAR` | 150 | **UNIQUE** | No | Correo institucional o personal único para notificaciones y trazabilidad de tickets. |
 | `contrasenia` | `VARCHAR` | 255 | - | Sí | Hash cifrado obligatorio para internos; nulo para docentes, alumnos y visitantes. |
 | `sesion` | `BOOLEAN` | 1 byte | - | No | Bandera de seguridad. `TRUE` solo para Director y Técnico; `FALSE` para los demás. |
 | `moodle_user_id` | `INT` | 4 bytes | - | Sí | ID original del usuario dentro de la base de Moodle (`mdl_user.id`). Nulo para visitantes. |
@@ -272,7 +276,7 @@ Parametriza los niveles de urgencia, el orden de prioridad en las colas de atenc
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador numérico de la prioridad. |
 | `nombre` | `VARCHAR` | 50 | - | No | Etiqueta visual de la prioridad. |
-| `codigo` | `VARCHAR` | 20 | - | No | Código estándar único de negocio para reglas internas. |
+| `codigo` | `VARCHAR` | 20 | **UNIQUE** | No | Código estándar único de negocio para reglas internas. |
 | `peso_nivel` | `INT` | 4 bytes | - | No | Valor numérico ordinal (`1`, `2`, `3`, `4`) para ordenar colas de atención por severidad. |
 | `sla_horas_resolucion` | `INT` | 4 bytes | - | No | Tiempo máximo de resolución comprometido (en horas), base para el cálculo del MTTR. |
 | `activo` | `BOOLEAN` | 1 byte | - | No | Define si la prioridad está disponible para nuevas asignaciones. |
@@ -288,7 +292,6 @@ Resuelve la relación muchos a muchos (`0..*` a `1..*`) entre `usuario` (técnic
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `usuario_id` | `INT` | 4 bytes | **PK, FK** (`usuario.id`) | No | Referencia al técnico autorizado (`usuarios.id`). |
 | `categoria_id` | `INT` | 4 bytes | **PK, FK** (`categoria.id`) | No | Referencia a la categoría que el técnico tiene asignada para resolver (`categorias.id`). |
-| `fecha_asignacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha en la que se le asignó esta competencia al usuario para fines de auditoría. |
 
 ---
 
@@ -299,7 +302,6 @@ Resuelve la relación muchos a muchos (`0..*` a `0..*`) entre `usuario` (técnic
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `usuario_id` | `INT` | 4 bytes | **PK, FK** (`usuario.id`) | No | Referencia al técnico autorizado (`usuarios.id`). |
 | `prioridad_id` | `INT` | 4 bytes | **PK, FK** (`prioridad.id`) | No | Referencia al nivel de prioridad que el técnico puede atender (`prioridades.id`). |
-| `fecha_asignacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha en la que se le habilitó dicho rango de prioridad al técnico. |
 
 ---
 
@@ -309,7 +311,7 @@ Entidad nuclear del esquema. Registra el ciclo de vida completo de un incidente,
 | Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador numérico del ticket. |
-| `codigo` | `VARCHAR` | 20 | - | No | Código visible autogenerado (ej. `TCK-105`) para insertar en el asunto del correo y facilitar el parseo. |
+| `codigo` | `VARCHAR` | 20 | **UNIQUE** | No | Código visible autogenerado (ej. `TCK-105`) para insertar en el asunto del correo y facilitar el parseo. |
 | `conversacion_id` | `INT` | 4 bytes | **UNIQUE, FK** (`conversacion.id`) | No | Referencia 1:1 a la conversación (`conversacion.id`) de la cual se levantó el ticket. |
 | `solicitante_id` | `INT` | 4 bytes | **FK** (`usuario.id`) | No | Referencia al usuario (`usuarios.id`) Docente, Estudiante o Visitante que levantó el ticket desde el bot. |
 | `tecnico_asignado_id` | `INT` | 4 bytes | **FK** (`usuario.id`) | Sí | Referencia al técnico responsable principal (`usuarios.id`). Puede iniciar nulo si aún no hay técnico disponible. |
@@ -333,7 +335,6 @@ Resuelve la relación muchos a muchos (`0..*` a `1..*`) entre `ticket` y `catego
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `ticket_id` | `INT` | 4 bytes | **PK, FK** (`ticket.id`) | No | Referencia al ticket (`tickets.id`). |
 | `categoria_id` | `INT` | 4 bytes | **PK, FK** (`categoria.id`) | No | Referencia a cada categoría asociada al problema (`categorias.id`). Permite 1 o N categorías por ticket. |
-| `fecha_asignacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha en la que se le asignó la categoría al ticket. |
 
 ---
 
@@ -348,7 +349,8 @@ Almacena cada interacción o respuesta dentro del hilo de conversación de un ti
 | `tipo_emisor` | `VARCHAR` | 20 | - | No | Diferenciador estricto: `'SOPORTE'` (equipo técnico/director) o `'CLIENTE'` (solicitante o tercero externo). |
 | `canal_origen` | `VARCHAR` | 20 | - | No | Vía por la que entró el mensaje: `'WEB'` o `'EMAIL'` (parseado desde correo entrante). |
 | `remitente_email` | `VARCHAR` | 150 | - | No | Correo electrónico de quien emite el mensaje. Garantiza saber quién respondió aunque `usuario_id` sea `NULL`. |
-| `remitente_nombre` | `VARCHAR` | 150 | - | Sí | Nombre visible del remitHeader `identificador` único del protocolo de correo para evitar duplicar correos al parsear.erpo_mensaje` | `TEXT` | Variable | - | No | Contenido limpio de la respuesta (texto o HTML sanitizado sin el historial repetido del correo). |
+| `remitente_nombre` | `VARCHAR` | 150 | - | Sí | Nombre visible del remitente (extraído de la sesión web del técnico o de la cabecera `From:` del correo). |
+| `cuerpo_mensaje` | `TEXT` | Variable | - | No | Contenido limpio de la respuesta (texto o HTML sanitizado sin el historial repetido del correo). |
 | `correo_message_id` | `VARCHAR` | 255 | - | Sí | Header `Message-ID` único del protocolo de correo para evitar duplicar correos al parsear. |
 | `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora exacta en que se registró la respuesta en el hilo. |
 
@@ -427,22 +429,32 @@ Gestiona las alertas internas mostradas en la interfaz para notificar eventos so
 
 ---
 
-### 3.15. Tabla `ticket_reasignaciones`
-Registra las solicitudes de reasignación de un ticket de un técnico a otro y su resolución por parte de Dirección.
+### 3.15. Tabla `asignacion`
+Registra la cabecera de cada trámite de asignación o solicitud de cambio de técnico sobre un ticket (`SOLICITUD_TECNICO` o `ASIGNACION_DIRECTA`) y su resolución por parte de Dirección.
 
 | Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único autoincremental de la solicitud de reasignación. |
-| `ticket_id` | `BIGINT` | 8 bytes | **FK** (`ticket.id`) | No | Identificador del ticket sujeto a reasignación (cascada). |
-| `solicitante_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | No | Identificador del técnico de soporte que solicita la reasignación. |
-| `tecnico_anterior_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | Sí | Identificador del técnico previamente asignado al ticket. |
-| `tecnico_propuesto_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | No | Identificador del técnico propuesto para asumir la atención del ticket. |
-| `motivo` | `TEXT` | Variable | - | No | Justificación técnica y motivos expuestos por el solicitante para solicitar el cambio. |
-| `estado` | `VARCHAR` | 30 | - | No | Estado de la solicitud: `'PENDIENTE'`, `'APROBADA'` o `'RECHAZADA'` (default: `'PENDIENTE'`). |
-| `revisado_por` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | Sí | Identificador del Administrador (Director) que evaluó y resolvió la solicitud. |
-| `motivo_resolucion` | `TEXT` | Variable | - | Sí | Observaciones o motivo del rechazo/aprobación emitido por la Dirección. |
-| `fecha_solicitud` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora exacta de emisión de la solicitud de reasignación. |
-| `fecha_resolucion` | `TIMESTAMPTZ` | 8 bytes | - | Sí | Fecha y hora en la que la solicitud fue aprobada o rechazada. |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único autoincremental del trámite o solicitud de asignación. |
+| `ticket_id` | `BIGINT` | 8 bytes | **FK** (`ticket.id`) | No | Identificador del ticket asociado al trámite de asignación. |
+| `estado` | `VARCHAR` | 20 | - | No | Estado actual de la solicitud: `'PENDIENTE'`, `'APROBADA'` o `'RECHAZADA'`. |
+| `tipo_origen` | `VARCHAR` | 30 | - | No | Origen del movimiento: `'SOLICITUD_TECNICO'` o `'ASIGNACION_DIRECTA'`. |
+| `motivo_solicitud` | `TEXT` | Variable | - | Sí | Justificación técnica emitida por el solicitante o director al iniciar la asignación. |
+| `motivo_resolucion` | `TEXT` | Variable | - | Sí | Fundamentación u observación emitida por la Dirección al aprobar o rechazar la solicitud. |
+| `fecha_creacion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora exacta en que se registró la solicitud o asignación directa. |
+| `fecha_resolucion` | `TIMESTAMPTZ` | 8 bytes | - | Sí | Fecha y hora en que el director aprobó o rechazó el trámite. |
+
+---
+
+### 3.16. Tabla `usuario_asignacion`
+Registra los usuarios que participan en cada trámite de `asignacion` según el rol que desempeñan (`SOLICITANTE`, `TECNICO_ASIGNADO` o `APROBADOR`) y el momento exacto de su intervención.
+
+| Nombre del Campo | Tipo de Dato | Tamaño | Llave | Nulo | Descripción |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `id` | `SERIAL (INT4)` | 4 bytes | **PK** | No | Identificador único autoincremental de la participación en el trámite. |
+| `asignacion_id` | `BIGINT` | 8 bytes | **FK** (`asignacion.id`) | No | Identificador de la cabecera de asignación a la que pertenece. |
+| `usuario_id` | `BIGINT` | 8 bytes | **FK** (`usuario.id`) | No | Identificador del usuario involucrado en el trámite. |
+| `rol_participacion` | `VARCHAR` | 30 | - | No | Papel que cumple el usuario: `'SOLICITANTE'`, `'TECNICO_ASIGNADO'` o `'APROBADOR'`. |
+| `fecha_accion` | `TIMESTAMPTZ` | 8 bytes | - | No | Fecha y hora exacta en que el usuario ejecutó su intervención dentro del trámite. |
 
 ---
 
@@ -465,8 +477,9 @@ Registra las solicitudes de reasignación de un ticket de un técnico a otro y s
 | `faq` | `usuario_id` | `usuario(id)` | `0..*` → `1` | **crea:** Usuario que registró la pregunta frecuente. |
 | `notificaciones` | `usuario_id` | `usuario(id)` | `0..*` → `1` | **recibe:** Usuario destinatario de la notificación. |
 | `notificaciones` | `ticket_id` | `ticket(id)` | `0..*` → `0..1` (nullable) | **genera:** Ticket asociado opcionalmente a la alerta. |
-| `ticket_reasignaciones` | `ticket_id` | `ticket(id)` | `0..*` → `1` | **sujeto:** Ticket para el cual se solicita reasignación. |
-| `ticket_reasignaciones` | `solicitante_id`, `tecnico_anterior_id`, `tecnico_propuesto_id`, `revisado_por` | `usuario(id)` | `0..*` → `1` / `0..1` | **participa:** Técnico solicitante, técnico previo (nullable), técnico propuesto y revisor (nullable). |
+| `asignacion` | `ticket_id` | `ticket(id)` | `0..*` → `1` | **registra trámite:** Ticket asociado al trámite de asignación o reasignación. |
+| `usuario_asignacion` | `asignacion_id` | `asignacion(id)` | `1..*` → `1` | **involucra:** Participantes vinculados a una cabecera de asignación. |
+| `usuario_asignacion` | `usuario_id` | `usuario(id)` | `0..*` → `1` | **participa:** Usuario que interviene como `SOLICITANTE`, `TECNICO_ASIGNADO` o `APROBADOR`. |
 
 ---
 
@@ -480,14 +493,15 @@ A partir de las especificaciones de bytes del archivo **Volumen de datos.xlsx**,
 | 2 | `usuario` | 11 | 30 bytes | 605 B | 0 | **635 bytes** |
 | 3 | `categoria` | 6 | 21 bytes | 100 B | 1 (`descripcion`) | **121 bytes** + `TEXT` |
 | 4 | `prioridad` | 8 | 29 bytes | 70 B | 0 | **99 bytes** |
-| 5 | `usuario_categoria` | 3 | 16 bytes | 0 B | 0 | **16 bytes** |
-| 6 | `usuario_prioridad` | 3 | 16 bytes | 0 B | 0 | **16 bytes** |
+| 5 | `usuario_categoria` | 2 | 8 bytes | 0 B | 0 | **8 bytes** |
+| 6 | `usuario_prioridad` | 2 | 8 bytes | 0 B | 0 | **8 bytes** |
 | 7 | `ticket` | 15 | 60 bytes | 515 B | 1 (`descripcion`) | **575 bytes** + `TEXT` |
-| 8 | `ticket_categoria` | 3 | 16 bytes | 0 B | 0 | **16 bytes** |
+| 8 | `ticket_categoria` | 2 | 8 bytes | 0 B | 0 | **8 bytes** |
 | 9 | `ticket_mensaje` | 10 | 20 bytes | 595 B | 1 (`cuerpo_mensaje`) | **615 bytes** + `TEXT` |
 | 10 | `ticket_adjuntos` | 7 | 16 bytes | 530 B | 1 (`ruta_almacenado`) | **546 bytes** + `TEXT` |
 | 11 | `conversacion` | 2 | 12 bytes | 0 B | 0 | **12 bytes** |
 | 12 | `mensaje` | 6 | 20 bytes | 290 B | 0 | **310 bytes** |
 | 13 | `faq` | 5 | 16 bytes | 510 B | 0 | **526 bytes** |
 | 14 | `notificaciones` | 11 | 45 bytes | 506 B | 1 (`mensaje`) | **551 bytes** + `TEXT` |
-| 15 | `ticket_reasignaciones` | 11 | 60 bytes | 30 B | 2 (`motivo`, `motivo_resolucion`) | **90 bytes** + `TEXT` |
+| 15 | `asignacion` | 8 | 28 bytes | 50 B | 2 (`motivo_solicitud`, `motivo_resolucion`) | **78 bytes** + `TEXT` |
+| 16 | `usuario_asignacion` | 5 | 28 bytes | 30 B | 0 | **58 bytes** |

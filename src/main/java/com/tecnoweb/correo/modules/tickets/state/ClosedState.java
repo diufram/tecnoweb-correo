@@ -16,7 +16,11 @@ public class ClosedState implements TicketState {
 
     @Override
     public void onClientReply(TicketStateContext context) {
-        throw new IllegalStateException("Ticket is closed (CERRADO) and cannot receive new replies.");
+        throw new IllegalStateException(
+                "El ticket esta CERRADO y ya no admite nuevas respuestas. "
+                        + "Por favor abre un nuevo ticket enviando "
+                        + "INSERT_TICKET[asunto=\"...\", descripcion=\"...\", categoria=[1], prioridad=1] "
+                        + "para atender tu problema.");
     }
 
     @Override
