@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * State-machine lexical analyzer for mail Subject commands formatted as
@@ -54,6 +56,7 @@ public final class Lexer {
 
         pos = skipWhitespace(rawSubject, pos);
         Map<String, CommandParamValue> parameters = new LinkedHashMap<>();
+        Set<String> seenKeys = new HashSet<>();
 
         if (pos < len && rawSubject.charAt(pos) == ']') {
             pos++; // consume ']'
@@ -76,7 +79,7 @@ public final class Lexer {
                 pos++;
             }
             String key = rawSubject.substring(keyStart, pos).toLowerCase(Locale.ROOT);
-            if (parameters.containsKey(key)) {
+            if (!seenKeys.add(key)) {
                 throw new LexerException("Duplicate parameter '" + key + "' in command '" + command + "'.");
             }
 
@@ -91,9 +94,16 @@ public final class Lexer {
                 throw new LexerException("Missing value after '" + key + "='.");
             }
 
-            ParseToken valueToken = parseValue(rawSubject, pos, key, true);
-            parameters.put(key, valueToken.value());
-            pos = skipWhitespace(rawSubject, valueToken.nextPos());
+            // An empty value (key= or key="") means "not sent": the parameter is left out.
+            int valueEnd = pos;
+            if (!isDelimiter(rawSubject.charAt(pos))) {
+                ParseToken valueToken = parseValue(rawSubject, pos, key, true);
+                if (!isBlankText(valueToken.value())) {
+                    parameters.put(key, valueToken.value());
+                }
+                valueEnd = valueToken.nextPos();
+            }
+            pos = skipWhitespace(rawSubject, valueEnd);
 
             if (pos >= len) {
                 throw new LexerException("Expected ',' or ']' after parameter '" + key + "'.");
@@ -119,6 +129,14 @@ public final class Lexer {
 
         validateTrailing(rawSubject, pos);
         return new CommandDTO(command, parameters);
+    }
+
+    private static boolean isDelimiter(char ch) {
+        return ch == ',' || ch == ']';
+    }
+
+    private static boolean isBlankText(CommandParamValue value) {
+        return value.getType() == ParamType.STRING && value.getRawValue().isBlank();
     }
 
     private static ParseToken parseValue(String input, int pos, String key, boolean allowArraysAndBooleans) {

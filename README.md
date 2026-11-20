@@ -56,12 +56,9 @@ Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
 
 ## Logs
 
-Ademas de la consola, la app escribe archivos de log en la carpeta `logs/` (configurable con `APP_LOG_DIR` en `.env`):
+Ademas de la consola, la app guarda todo lo que muestra en `logs/app.log` (carpeta configurable con `APP_LOG_DIR` en `.env`): correos recibidos, comandos ejecutados, advertencias y excepciones capturadas, estas ultimas con su stack trace.
 
-- `logs/access.log`: correos recibidos, comandos ejecutados y demas eventos normales (INFO, SUCCESS, DEBUG).
-- `logs/error.log`: advertencias (remitentes rechazados, comandos invalidos) y excepciones capturadas, estas ultimas con su stack trace (WARNING, ERROR).
-
-Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Al llegar a 5 MB el archivo pasa a `.log.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
+Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Para ver solo los errores: `grep "\[ERROR\]" logs/app.log`. Al llegar a 5 MB el archivo pasa a `app.log.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
 
 ## Seguridad
 
@@ -76,6 +73,7 @@ Roles: `DIRECTOR`, `TECNICO` (internos) y `DOCENTE`, `ESTUDIANTE`, `VISITANTE` (
 Se envian en el **Asunto**. Formato: `COMANDO[param=valor, ...]`.
 Tipos: `string` entre comillas (`"..."`), `int` sin comillas, `boolean` (`true`/`false`) y arreglos (`[1,2,3]`).
 Envia `HELP[]` para ver la guia completa.
+Un parametro enviado vacio (`clave=` o `clave=""`) se trata como no enviado: en los opcionales no da error y en los requeridos se informa que falta.
 
 ### General
 

@@ -242,6 +242,7 @@ public class LexicalAnalyzer {
 
         if ("HELP".equals(parsed.getCommand())) {
             if (parsed.getParameterCount() != 0) {
+                AppLogger.warning(LOG_SOURCE, "Command HELP from " + senderEmail + " failed: parameters not accepted");
                 smtpService.sendErrorText(senderEmail, "HELP[] does not accept parameters.");
                 return;
             }
@@ -269,12 +270,21 @@ public class LexicalAnalyzer {
             }
 
             ResponseDTO response = dispatch(parsed.withSender(senderEmail));
-            AppLogger.info(LOG_SOURCE, "Executed command " + parsed.getCommand() + " for " + senderEmail);
+            logCommandOutcome(parsed, senderEmail, response);
             smtpService.sendResponse(senderEmail, response);
         } catch (Exception ex) {
             AppLogger.error(LOG_SOURCE, "Unexpected error running " + parsed.getCommand() + ": " + ex.getMessage(), ex);
             smtpService.sendErrorText(senderEmail, "Unexpected system error: " + ex.getMessage());
         }
+    }
+
+    static void logCommandOutcome(CommandDTO command, String senderEmail, ResponseDTO response) {
+        if (response.getError() != null) {
+            AppLogger.warning(LOG_SOURCE,
+                    "Command " + command.getCommand() + " from " + senderEmail + " failed: " + response.getError());
+            return;
+        }
+        AppLogger.info(LOG_SOURCE, "Executed command " + command.getCommand() + " for " + senderEmail);
     }
 
     /** {@code HELP[]} is public: it is answered even to senders not registered in {@code usuario}. */

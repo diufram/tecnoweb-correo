@@ -28,28 +28,26 @@ class AppLoggerFileTest {
     }
 
     @Test
-    void writesNormalEventsToAccessLogAndProblemsToErrorLog() throws IOException {
+    void writesEveryLevelToTheSingleLogFile() throws IOException {
         AppLogger.info("ANALYZER", "Executed command LIST_TICKET for ana@uagrm.edu.bo");
         AppLogger.success("POP3", "Mail processed");
         AppLogger.warning("ANALYZER", "Unauthorized sender rejected: x@y.com");
         AppLogger.error("ANALYZER", "Unexpected error running INSERT_FAQ");
 
-        String access = Files.readString(logDir.resolve("access.log"));
-        String error = Files.readString(logDir.resolve("error.log"));
+        String log = Files.readString(logDir.resolve("app.log"));
 
-        assertTrue(access.contains("[INFO] ANALYZER - Executed command LIST_TICKET for ana@uagrm.edu.bo"));
-        assertTrue(access.contains("[SUCCESS] POP3 - Mail processed"));
-        assertFalse(access.contains("WARNING"));
-        assertTrue(error.contains("[WARNING] ANALYZER - Unauthorized sender rejected: x@y.com"));
-        assertTrue(error.contains("[ERROR] ANALYZER - Unexpected error running INSERT_FAQ"));
-        assertFalse(error.contains("[INFO]"));
+        assertTrue(log.contains("[INFO] ANALYZER - Executed command LIST_TICKET for ana@uagrm.edu.bo"));
+        assertTrue(log.contains("[SUCCESS] POP3 - Mail processed"));
+        assertTrue(log.contains("[WARNING] ANALYZER - Unauthorized sender rejected: x@y.com"));
+        assertTrue(log.contains("[ERROR] ANALYZER - Unexpected error running INSERT_FAQ"));
+        assertEquals(4, log.lines().count());
     }
 
     @Test
     void errorWithCauseWritesTheStackTrace() throws IOException {
         AppLogger.error("POP3", "Failed to process message: boom", new IllegalStateException("boom"));
 
-        String error = Files.readString(logDir.resolve("error.log"));
+        String error = Files.readString(logDir.resolve("app.log"));
 
         assertTrue(error.contains("java.lang.IllegalStateException: boom"));
         assertTrue(error.contains("at com.tecnoweb.correo.shared.infra.logging.AppLoggerFileTest"));
@@ -59,7 +57,7 @@ class AppLoggerFileTest {
     void lineBreaksInMessagesCannotForgeLogEntries() throws IOException {
         AppLogger.warning("ANALYZER", "Syntax error: bad\n2026-01-01 [INFO] FAKE - injected");
 
-        String error = Files.readString(logDir.resolve("error.log"));
+        String error = Files.readString(logDir.resolve("app.log"));
 
         assertEquals(1, error.lines().count());
     }
@@ -70,6 +68,6 @@ class AppLoggerFileTest {
 
         AppLogger.info("SYSTEM", "console only");
 
-        assertFalse(Files.exists(logDir.resolve("access.log")));
+        assertFalse(Files.exists(logDir.resolve("app.log")));
     }
 }

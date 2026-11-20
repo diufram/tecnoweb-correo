@@ -41,14 +41,6 @@ public final class FaqSeeder {
                             + "minutos no llega, abre un ticket para que un tecnico verifique tu correo registrado.")
     );
 
-    /** FAQs from earlier seeder versions that must no longer exist. */
-    private static final List<String> OBSOLETE_QUESTIONS = List.of(
-            "no puedo ingresar al aula virtual",
-            "no veo mis notas",
-            "cuando se publican mis notas",
-            "como me matriculo en una materia",
-            "como contacto a un tecnico de soporte");
-
     private FaqSeeder() {
     }
 
@@ -57,7 +49,6 @@ public final class FaqSeeder {
         EntityManager em = HibernateUtil.getEntityManager();
         EntityTransaction tx = em.getTransaction();
         int created = 0;
-        int removed;
 
         try {
             tx.begin();
@@ -71,10 +62,6 @@ public final class FaqSeeder {
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException(
                             "Admin user not found. Run UserSeeder first."));
-
-            removed = em.createQuery("DELETE FROM Faq f WHERE LOWER(f.question) IN :questions")
-                    .setParameter("questions", OBSOLETE_QUESTIONS)
-                    .executeUpdate();
 
             for (FaqDefinition def : DEFAULT_FAQS) {
                 Long existingCount = em.createQuery(
@@ -93,7 +80,7 @@ public final class FaqSeeder {
                 }
             }
             tx.commit();
-            AppLogger.info(LOG_SOURCE, "FAQs verified. New FAQs inserted: " + created + ", obsolete removed: " + removed);
+            AppLogger.info(LOG_SOURCE, "FAQs verified. New FAQs inserted: " + created);
         } catch (RuntimeException ex) {
             if (tx.isActive()) {
                 tx.rollback();
