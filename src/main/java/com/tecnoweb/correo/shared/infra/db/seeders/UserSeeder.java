@@ -9,57 +9,26 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 
 /**
- * Seeds the initial authorized {@code DIRECTOR} user in table {@code usuario}.
+ * Seeds the initial {@code DIRECTOR} and a test {@code ESTUDIANTE} user in table {@code usuario}.
  */
 public final class UserSeeder {
 
     private static final String LOG_SOURCE = "SEED_USER";
     private static final String DEFAULT_ADMIN_EMAIL = "erickaricari@gmail.com";
+    private static final String STUDENT_EMAIL = "diufram007@gmail.com";
 
     private UserSeeder() {
     }
 
     public static void seedIfEmpty() {
-        String adminEmail = resolveAdminEmail();
         EntityManager em = HibernateUtil.getEntityManager();
         EntityTransaction tx = em.getTransaction();
 
         try {
             tx.begin();
-
-            Long existingCount = em.createQuery(
-                    "SELECT COUNT(u) FROM User u WHERE LOWER(u.email) = LOWER(:email)",
-                    Long.class)
-                    .setParameter("email", adminEmail)
-                    .getSingleResult();
-
-            if (existingCount != null && existingCount > 0L) {
-                tx.commit();
-                AppLogger.info(LOG_SOURCE, "Admin user already exists: " + adminEmail);
-                return;
-            }
-
-            Role directorRole = em.createQuery(
-                    "SELECT r FROM Role r WHERE UPPER(r.name) = 'DIRECTOR'",
-                    Role.class)
-                    .setMaxResults(1)
-                    .getResultStream()
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException(
-                            "Required role DIRECTOR not found. Run RoleSeeder first."));
-
-            User admin = new User();
-            admin.setRole(directorRole);
-            admin.setName("Admin");
-            admin.setLastName("Director");
-            admin.setEmail(adminEmail);
-            admin.setPassword(null);
-            admin.setSession(Boolean.TRUE);
-            admin.setActive(Boolean.TRUE);
-
-            em.persist(admin);
+            seedUserIfMissing(em, resolveAdminEmail(), "DIRECTOR", "Admin", "Director", Boolean.TRUE);
+            seedUserIfMissing(em, STUDENT_EMAIL, "ESTUDIANTE", "Matias", "Franco", Boolean.FALSE);
             tx.commit();
-            AppLogger.success(LOG_SOURCE, "Seeded DIRECTOR user: " + adminEmail);
         } catch (RuntimeException ex) {
             if (tx.isActive()) {
                 tx.rollback();
@@ -70,7 +39,43 @@ public final class UserSeeder {
         }
     }
 
-    private static String resolveAdminEmail() {
+    private static void seedUserIfMissing(
+            EntityManager em, String email, String roleName, String name, String lastName, Boolean session) {
+        Long existingCount = em.createQuery(
+                "SELECT COUNT(u) FROM User u WHERE LOWER(u.email) = LOWER(:email)",
+                Long.class)
+                .setParameter("email", email)
+                .getSingleResult();
+
+        if (existingCount != null && existingCount > 0L) {
+            AppLogger.info(LOG_SOURCE, roleName + " user already exists: " + email);
+            return;
+        }
+
+        Role role = em.createQuery(
+                "SELECT r FROM Role r WHERE UPPER(r.name) = :roleName",
+                Role.class)
+                .setParameter("roleName", roleName)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Required role " + roleName + " not found. Run RoleSeeder first."));
+
+        User user = new User();
+        user.setRole(role);
+        user.setName(name);
+        user.setLastName(lastName);
+        user.setEmail(email);
+        user.setPassword(null);
+        user.setSession(session);
+        user.setActive(Boolean.TRUE);
+
+        em.persist(user);
+        AppLogger.success(LOG_SOURCE, "Seeded " + roleName + " user: " + email);
+    }
+
+    static String resolveAdminEmail() {
         String fromEnv = System.getenv("SEED_ADMIN_EMAIL");
         if (fromEnv != null && !fromEnv.isBlank()) {
             return fromEnv.trim();

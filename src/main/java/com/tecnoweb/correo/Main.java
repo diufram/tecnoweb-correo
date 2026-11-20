@@ -20,6 +20,8 @@ public class Main {
     public static void main(String[] args) {
         LoggingConfigurator.configure();
         AppLogger.configure(true);
+        Thread.setDefaultUncaughtExceptionHandler((thread, ex) ->
+                AppLogger.error("SYSTEM", "Uncaught exception in thread " + thread.getName(), ex));
 
         AppLogger.info("SYSTEM", "Starting Helpdesk Mail System v1.0");
         AppLogger.info("SYSTEM", "POP3 polling every 5s | SMTP on demand (Spring Web disabled)");

@@ -42,6 +42,18 @@ import org.junit.jupiter.api.io.TempDir;
 class TicketServiceTest {
 
     @Test
+    void insertTicketCommandRequiresDescription() {
+        TicketService service = new TicketService(new InMemoryTicketRepository(), new RecordingSmtpService());
+
+        ResponseDTO response = service.createFromCommand(Lexer.parse(
+                "INSERT_TICKET[asunto=\"No puedo entrar\", categoria=1, prioridad=1]")
+                .withSender("ana@uagrm.edu.bo"));
+
+        assertNotNull(response.getError());
+        assertTrue(response.getError().contains("descripcion"));
+    }
+
+    @Test
     void createsTicketAssigningFirstMatchingDirectorAndValidRequesterRole() {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
