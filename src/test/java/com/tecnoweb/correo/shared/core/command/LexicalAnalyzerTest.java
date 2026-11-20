@@ -21,14 +21,45 @@ import com.tecnoweb.correo.shared.infra.db.models.Priority;
 import com.tecnoweb.correo.shared.infra.db.models.Role;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
+import com.tecnoweb.correo.shared.infra.logging.AppLogger;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class LexicalAnalyzerTest {
+
+    @TempDir
+    Path logDir;
+
+    @Test
+    void logsFailedCommandsAsWarningsAndSuccessfulOnesAsInfo() throws IOException {
+        AppLogger.configureFileLogging(logDir);
+        try {
+            LexicalAnalyzer.logCommandOutcome(
+                    Lexer.parse("SHOW_FAQ[id=9]"),
+                    "ana@uagrm.edu.bo",
+                    CommandInputValidator.errorResponse("FAQ not found with id: 9"));
+            LexicalAnalyzer.logCommandOutcome(
+                    Lexer.parse("LIST_FAQ[]"),
+                    "ana@uagrm.edu.bo",
+                    new ResponseDTO("Active FAQs", new String[0][0], null));
+        } finally {
+            AppLogger.configureFileLogging(null);
+        }
+
+        String log = Files.readString(logDir.resolve("app.log"));
+        assertTrue(log.contains(
+                "[WARNING] ANALYZER - Command SHOW_FAQ from ana@uagrm.edu.bo failed: FAQ not found with id: 9"));
+        assertTrue(log.contains("[INFO] ANALYZER - Executed command LIST_FAQ for ana@uagrm.edu.bo"));
+        assertEquals(2, log.lines().count());
+    }
 
     @Test
     void rejectsWrongParameterTypesAndShowsExpectedSignatureWhenMissingFields() {
