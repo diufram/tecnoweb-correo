@@ -1,5 +1,8 @@
 package com.tecnoweb.correo.shared.infra.logging;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -9,8 +12,13 @@ public final class AppLogger {
 
     private static final int BOX_WIDTH = 62;
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final DateTimeFormatter FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+    private static final String ACCESS_LOG_NAME = "access.log";
+    private static final String ERROR_LOG_NAME = "error.log";
 
     private static boolean useColors = true;
+    private static volatile FileLogWriter accessLog;
+    private static volatile FileLogWriter errorLog;
     private static final Map<String, Long> counters = new ConcurrentHashMap<>();
 
     private static final String RESET = "\u001B[0m";
@@ -35,27 +43,47 @@ public final class AppLogger {
         useColors = colors;
     }
 
+    /**
+     * Also writes the logs to files inside {@code directory}: {@code access.log} (INFO, SUCCESS, DEBUG)
+     * and {@code error.log} (WARNING, ERROR). Pass {@code null} to disable file logging.
+     */
+    public static void configureFileLogging(Path directory) {
+        if (directory == null) {
+            accessLog = null;
+            errorLog = null;
+            return;
+        }
+        accessLog = new FileLogWriter(directory.resolve(ACCESS_LOG_NAME));
+        errorLog = new FileLogWriter(directory.resolve(ERROR_LOG_NAME));
+    }
+
     public static void info(String service, String message) {
-        printServiceLog(service, message, BLUE, "INFO");
+        printServiceLog(service, message, BLUE, "INFO", null);
     }
 
     public static void success(String service, String message) {
-        printServiceLog(service, message, GREEN, "SUCCESS");
+        printServiceLog(service, message, GREEN, "SUCCESS", null);
     }
 
     public static void warning(String service, String message) {
-        printServiceLog(service, message, YELLOW, "WARNING");
+        printServiceLog(service, message, YELLOW, "WARNING", null);
     }
 
     public static void error(String service, String message) {
-        printServiceLog(service, message, RED, "ERROR");
+        printServiceLog(service, message, RED, "ERROR", null);
+    }
+
+    /** Like {@link #error(String, String)}; the full stack trace goes to {@code error.log}. */
+    public static void error(String service, String message, Throwable cause) {
+        printServiceLog(service, message, RED, "ERROR", cause);
     }
 
     public static void debug(String service, String message) {
-        printServiceLog(service, message, GRAY, "DEBUG");
+        printServiceLog(service, message, GRAY, "DEBUG", null);
     }
 
-    private static void printServiceLog(String service, String message, String color, String label) {
+    private static void printServiceLog(String service, String message, String color, String label, Throwable cause) {
+        writeToFile(service, message, label, cause);
         if (!useColors) {
             System.out.println("[" + label + "] " + service + " - " + message);
             return;
@@ -66,6 +94,34 @@ public final class AppLogger {
             CYAN + service + " " + RESET +
             GRAY + message + RESET;
         System.out.println(logLine);
+    }
+
+    private static void writeToFile(String service, String message, String label, Throwable cause) {
+        boolean isProblem = "WARNING".equals(label) || "ERROR".equals(label);
+        FileLogWriter target = isProblem ? errorLog : accessLog;
+        if (target == null) {
+            return;
+        }
+        StringBuilder entry = new StringBuilder()
+                .append(LocalDateTime.now().format(FILE_TIME_FORMAT))
+                .append(" [").append(label).append("] ")
+                .append(service).append(" - ")
+                .append(singleLine(message));
+        if (cause != null) {
+            entry.append(System.lineSeparator()).append(stackTraceOf(cause));
+        }
+        target.write(entry.toString());
+    }
+
+    /** Collapses line breaks so text coming from an email cannot forge extra log entries. */
+    private static String singleLine(String text) {
+        return text == null ? "" : text.replaceAll("[\\r\\n]+", " ");
+    }
+
+    private static String stackTraceOf(Throwable cause) {
+        StringWriter writer = new StringWriter();
+        cause.printStackTrace(new PrintWriter(writer));
+        return writer.toString().stripTrailing();
     }
 
     public static void box(String title, Map<String, String> data) {

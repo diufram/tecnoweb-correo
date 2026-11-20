@@ -171,10 +171,40 @@ public class SMTPService {
         String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900 + ";font-size:18px;'>Comandos disponibles (enviar en el Asunto / Subject)</h2>"
                 + "<p style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_600 + ";font-size:13px;'>"
                 + "Tipos de datos: <strong>string</strong> entre comillas (\"...\"), <strong>int</strong> sin comillas (1, 20), <strong>boolean</strong> sin comillas (true/false) y arreglos ([1,2,3] o [\"a\",\"b\"]).</p>"
-                + helpSection("General",
-                        commandItem("HELP[]", "Muestra esta guia de comandos."))
+                + helpSection("General (disponible para cualquier correo)",
+                        commandItem("HELP[]", "Muestra esta guia de comandos. No requiere estar registrado."))
+                + helpSection("Bot de ayuda: como empezar",
+                        commandItem(
+                                "BOT_PREGUNTAR[nueva=true, texto=\"Hola tengo problemas para iniciar sesion\"]",
+                                "1) Cuentale tu problema al bot. nueva: boolean (true inicia una conversacion), texto: string (<= 255).")
+                                + commandItem(
+                                        "BOT_PREGUNTAR[nueva=false, texto=\"No recuerdo mi clave\"]",
+                                        "2) Si el bot te pide mas detalle, responde con nueva=false para seguir la misma conversacion.")
+                                + commandItem(
+                                        "BOT_RESUELTO[]",
+                                        "3) Si el bot resolvio tu problema, marca tu ultima conversacion como resuelta.")
+                                + commandItem(
+                                        "INSERT_TICKET[asunto=\"No puedo entrar al aula\", descripcion=\"Al ingresar me aparece un error de acceso\", categoria=1, prioridad=1]",
+                                        "4) Si el bot no resolvio tu problema, abre un ticket (se vincula tu ultima conversacion). Parametros: asunto: string (<= 200), descripcion: string (<= 1000), categoria: int, prioridad: int."))
+                + helpSection("Conversaciones y auditoria del bot",
+                        commandItem(
+                                "LIST_CONVERSACION[]",
+                                "Bandeja de conversaciones con el bot. Los roles internos ven todas; el resto solo las suyas. Filtros opcionales: [resuelto=true|false], [ticket=true|false].")
+                                + commandItem(
+                                        "AUDITAR_BOT[]",
+                                        "Resumen de resoluciones del bot (total, resueltas por el bot, escaladas a ticket, abiertas y tasa de resolucion). Solo roles internos."))
+                + helpSection("FAQ - preguntas frecuentes del bot (solo roles internos)",
+                        commandItem("LIST_FAQ[]", "Lista las FAQ activas. Filtros opcionales: [activo=true], [activo=false] o [todos=true].")
+                                + commandItem("SHOW_FAQ[id=1]", "Muestra una FAQ por su ID (int > 0).")
+                                + commandItem(
+                                        "INSERT_FAQ[pregunta=\"Olvide mi contrasena\", respuesta=\"Pulsa 'Olvide mi contrasena' en la plataforma.\"]",
+                                        "Crea una FAQ. Parametros: pregunta: string (<= 255, unica), respuesta: string (<= 255).")
+                                + commandItem(
+                                        "UPDATE_FAQ[id=1, pregunta=\"Olvide mi contrasena\", respuesta=\"Nueva respuesta\", activo=true]",
+                                        "Actualiza una FAQ. Parametros: id: int, pregunta: string, respuesta: string, activo?: boolean.")
+                                + commandItem("DELETE_FAQ[id=1]", "Desactiva logicamente una FAQ (activo = false); el bot deja de usarla."))
                 + helpSection("Tickets (ticket)",
-                        commandItem("LIST_TICKET[]", "Lista los tickets registrados.")
+                        commandItem("LIST_TICKET[]", "Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas.")
                                 + commandItem(
                                         "SHOW_TICKET[id=1, page=1, limit=10]",
                                         "Muestra el detalle completo de un ticket y sus mensajes paginados (mas recientes primero). Parametros: id: int, page?: int (defecto 1), limit?: int (defecto 10, max 50)."))
@@ -209,9 +239,7 @@ public class SMTPService {
                                 + commandItem(
                                         "UPDATE_PRIORIDAD[id=1, nombre=\"Alta Urgencia\", codigo=\"ALTA\", peso=2, horas=4, activo=true]",
                                         "Actualiza prioridad. Parametros: id: int, nombre: string, codigo: string, peso: int, horas: int, activo?: boolean.")
-                                + commandItem("DELETE_PRIORIDAD[id=1]", "Desactiva logicamente una prioridad (activo = false)."))
-                + helpSection("Tickets (ticket)",
-                        commandItem("LIST_TICKET[]", "Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas."));
+                                + commandItem("DELETE_PRIORIDAD[id=1]", "Desactiva logicamente una prioridad (activo = false)."));
 
         return wrap(
                 SYSTEM_TITLE + " - Ayuda de Comandos",
@@ -426,7 +454,8 @@ public class SMTPService {
     private String renderUnauthorized() {
         String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + DANGER_800 + ";font-size:18px;'>Acceso denegado</h2>"
                 + "<div style='padding:12px 14px;background:" + DANGER_50 + ";border:1px solid " + DANGER_200 + ";border-radius:8px;color:" + DANGER_800 + ";font-size:14px;line-height:1.55;'>"
-                + "El remitente no esta registrado o no se encuentra activo en el sistema.</div>";
+                + "El remitente no esta registrado o no se encuentra activo en el sistema.<br/>"
+                + "Puedes enviar <strong>HELP[]</strong> en el Asunto para ver la guia de comandos.</div>";
         return wrap(
                 SYSTEM_TITLE + " - Acceso Denegado",
                 "Correo no autorizado",

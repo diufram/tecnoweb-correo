@@ -7,3 +7,4 @@ target/
 *.log
 ARCHITECTURE.md
 credentials.txt
+logs/

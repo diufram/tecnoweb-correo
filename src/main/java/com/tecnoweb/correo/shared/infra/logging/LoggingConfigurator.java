@@ -2,11 +2,14 @@ package com.tecnoweb.correo.shared.infra.logging;
 
 import io.github.cdimascio.dotenv.Dotenv;
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.LogManager;
 import java.util.logging.Logger;
 
 public final class LoggingConfigurator {
+
+    private static final String DEFAULT_LOG_DIR = "logs";
 
     private LoggingConfigurator() {
     }
@@ -28,6 +31,8 @@ public final class LoggingConfigurator {
         Level rootLevel = parseLevel(rootLevelValue, Level.INFO);
         Logger root = Logger.getLogger("");
         root.setLevel(rootLevel);
+
+        AppLogger.configureFileLogging(Path.of(dotenv.get("APP_LOG_DIR", DEFAULT_LOG_DIR)));
     }
 
     private static boolean parseBoolean(String value) {

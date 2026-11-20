@@ -84,7 +84,7 @@ public class Pop3MailListener implements Runnable {
                 processSingleMessage(message);
             }
         } catch (Exception ex) {
-            AppLogger.error(LOG_SOURCE, "POP3 polling error: " + ex.getMessage());
+            AppLogger.error(LOG_SOURCE, "POP3 polling error: " + ex.getMessage(), ex);
         } finally {
             closeQuietly(inbox, store);
             polling.set(false);
@@ -100,7 +100,7 @@ public class Pop3MailListener implements Runnable {
                     + " | Attachments: " + incomingMail.attachments().size());
             lexicalAnalyzer.processIncomingMail(incomingMail);
         } catch (Exception ex) {
-            AppLogger.error(LOG_SOURCE, "Failed to process message: " + ex.getMessage());
+            AppLogger.error(LOG_SOURCE, "Failed to process message: " + ex.getMessage(), ex);
         } finally {
             markAsDeleted(message);
         }

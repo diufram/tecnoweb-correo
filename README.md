@@ -1,264 +1,292 @@
-# TecnoWeb Correo
+# TecnoWeb Correo - Mesa de Ayuda
 
-Sistema de inventario controlado por comandos via email.
-El sistema recibe correos (POP3), interpreta comandos en el asunto y responde resultados en HTML (SMTP).
-
-## Estado actual
-
-- Core nuevo activo en arquitectura modular (`shared/core`, `shared/infra`, `modules/*`).
-- Flujo principal: `ClientPOP3` -> `EmailCommandApplicationService` -> `CommandDispatcher` -> `ClientSMTP`.
-- Compatibilidad incremental: comandos no migrados aun pasan por fallback legacy (`LegacyCommandBridge`).
+Sistema de tickets de soporte controlado por comandos via email.
+Recibe correos (POP3), interpreta el comando del **asunto** y responde en HTML (SMTP).
 
 ## Requisitos
 
 - Java 21
 - PostgreSQL
-- Servidor de correo con POP3/SMTP configurado
+- Servidor de correo con POP3/SMTP
 
 ## Configuracion
 
-### Variables de entorno (`.env`)
+Copia `.env.example` a `.env` y completa los valores (ver comentarios en el archivo).
+Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial.
 
-Copia `.env.example` a `.env` y ajusta valores reales:
+## Ejecucion
 
-```env
-MAIL_HOST=mail.example.com
-MAIL_EMAIL=system@example.com
-MAIL_USER=system_user
-MAIL_PASS=password_example
-MAIL_PORT_POP3=110
-MAIL_PORT_SMTP=25
-MAIL_SMTP_AUTH=false
-
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=user_example
-DB_PASS=password_example
-DB_DATABASE=db_example
-
-HIBERNATE_LOG_LEVEL=WARNING
-HIBERNATE_SHOW_SQL=false
-HIBERNATE_FORMAT_SQL=false
-
-APP_LOG_FORMAT=maven
-APP_LOG_LEVEL=INFO
-APP_LOG_COLORS=true
-```
-
-### Variables de logging
-
-- `HIBERNATE_LOG_LEVEL`: nivel de logs de Hibernate (`SEVERE`, `WARNING`, `INFO`, etc.).
-- `HIBERNATE_SHOW_SQL`: `true/false` para mostrar SQL generado.
-- `HIBERNATE_FORMAT_SQL`: `true/false` para formatear SQL.
-- `APP_LOG_FORMAT`: `maven` (formato `[INFO] ...`) o `jul` (formato Java estandar).
-- `APP_LOG_LEVEL`: nivel global de logs (`INFO`, `WARNING`, `SEVERE`, etc.).
-- `APP_LOG_COLORS`: `true/false` para colorear niveles cuando `APP_LOG_FORMAT=maven`.
-
-## Comandos de ejecucion
-
-### Compilar
+Ejecutar (compilar primero: `exec:java` solo no copia `persistence.xml`):
 
 ```bash
-./mvnw compile
+./mvnw compile exec:java
 ```
 
-### Ejecutar en desarrollo (recomendado)
+Resetear base de datos (borra y recrea el esquema `public`; destructivo, solo pruebas):
 
 ```bash
-./mvnw exec:java
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
 ```
 
-Este comando usa Maven para compilar y ejecutar el proyecto. No necesitas construir el JAR cada vez que haces cambios.
-
-### Ejecutar (alternativo explicito)
+Cargar seeders (roles, usuario admin, usuario estudiante de prueba, FAQ; solo inserta lo que falta):
 
 ```bash
-./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.Main"
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
 ```
 
-### Resetear base de datos de pruebas
+Enviar correo de prueba:
 
 ```bash
-./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
+./mvnw compile exec:java -Dexec.args="--test-email tu-correo@ejemplo.com"
 ```
 
-Este comando borra el esquema `public` completo y lo vuelve a crear. Es destructivo y solo debe usarse en pruebas.
-
-Despues de resetear, al iniciar el proyecto Hibernate crea/actualiza las tablas porque el proyecto usa `hibernate.hbm2ddl.auto=update`.
-
-### Correr seeders manualmente
-
-```bash
-./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
-```
-
-Este comando ejecuta los seeders y termina el proceso. Los seeders insertan datos solo si la tabla correspondiente esta vacia.
-
-Flujo recomendado para pruebas desde cero:
-
-```bash
-./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
-./mvnw exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
-./mvnw exec:java
-```
-
-### Enviar correo de prueba
-
-```bash
-./mvnw exec:java -Dexec.args="--test-email tu-correo@ejemplo.com"
-```
-
-### Construir JAR
+Construir el JAR:
 
 ```bash
 ./mvnw package
 ```
 
-Si cambias codigo Java y quieres ejecutar usando el JAR, debes volver a construirlo.
-
-### Ejecutar JAR
+Ejecutar el JAR:
 
 ```bash
 java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar
 ```
 
-Para usar los comandos de base de datos desde el JAR, indica la clase CLI en el classpath:
+Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
 
-```bash
-java -cp target/tecnoweb-correo-1.0-SNAPSHOT.jar com.tecnoweb.correo.shared.infra.db.DatabaseCli seed
-java -cp target/tecnoweb-correo-1.0-SNAPSHOT.jar com.tecnoweb.correo.shared.infra.db.DatabaseCli reset --confirm
-java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar --test-email tu-correo@ejemplo.com
-```
+## Logs
+
+Ademas de la consola, la app escribe archivos de log en la carpeta `logs/` (configurable con `APP_LOG_DIR` en `.env`):
+
+- `logs/access.log`: correos recibidos, comandos ejecutados y demas eventos normales (INFO, SUCCESS, DEBUG).
+- `logs/error.log`: advertencias (remitentes rechazados, comandos invalidos) y excepciones capturadas, estas ultimas con su stack trace (WARNING, ERROR).
+
+Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Al llegar a 5 MB el archivo pasa a `.log.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
 
 ## Seguridad
 
-Antes de procesar cualquier comando por correo, el sistema valida que el remitente exista en la tabla `usuario`.
+Antes de ejecutar un comando se valida que el remitente exista y este activo en la tabla `usuario`. Si no, se responde con error de autorizacion.
 
-Si el correo no esta registrado, el sistema responde con un error de autorizacion y no ejecuta la accion solicitada.
+Excepcion: `HELP[]` esta abierto a cualquier correo. Para usar el bot y abrir tickets, un usuario activo debe registrarte antes con `INSERT_USUARIO` (para `INSERT_TICKET` el rol debe ser `DOCENTE`, `ESTUDIANTE` o `VISITANTE`).
 
-Luego de esa validacion global, cada modulo puede aplicar reglas adicionales por rol. Por ejemplo:
-
-- Ventas requieren que el remitente sea `cliente`.
-- Compras, inventario y auditoria requieren los roles correspondientes (`propietario` o `proveedor`).
+Roles: `DIRECTOR`, `TECNICO` (internos) y `DOCENTE`, `ESTUDIANTE`, `VISITANTE` (solicitantes).
 
 ## Comandos por email
 
-Formatos soportados (el `;` final es opcional):
+Se envian en el **Asunto**. Formato: `COMANDO[param=valor, ...]`.
+Tipos: `string` entre comillas (`"..."`), `int` sin comillas, `boolean` (`true`/`false`) y arreglos (`[1,2,3]`).
+Envia `HELP[]` para ver la guia completa.
 
-- `HELP[];`
-- `LIST[entidad];`
-- `LIST[entidad:atributo1,atributo2];`
-- `LIST[entidad:campo=valor,campo2=valor2];`
-- `SHOW[entidad:id=1];`
-- `INSERT[entidad:campo=valor];`
-- `UPDATE[entidad:id=1,campo=valor];`
-- `DELETE[entidad:id=1];`
+### General
 
-Los nombres de entidad usados en comandos van en singular, igual que las tablas principales.
+Muestra la guia de comandos.
 
-El orden de los campos no importa. Cada modulo busca los valores por nombre de campo.
+```text
+HELP[]
+```
 
-Reglas del parser:
+### Tickets
 
-- El comando puede ir en el asunto o en el cuerpo del correo.
-- El asunto tiene prioridad sobre el cuerpo.
-- El `;` final es opcional.
-- Los campos se escriben como `campo=valor`.
-- Los campos se separan con coma.
-- Los valores no deben contener comas ni punto y coma.
-- Los nombres de entidad son singulares.
+Lista los tickets.
 
-Entidades aceptadas por comando:
+```text
+LIST_TICKET[]
+```
 
-- `usuario`
-- `producto`
-- `proveedor`
-- `compra`
-- `compra_pendiente`
-- `auditoria`
-- `venta`
+Detalle de un ticket y sus mensajes paginados (limit max 50).
 
-Campos principales por entidad:
+```text
+SHOW_TICKET[id=1, page=1, limit=10]
+```
 
-- `usuario`: `id`, `name`, `email`, `ci_nit`, `direccion`, `telefono`, `linea_credito`, `saldo_actual`.
-- `producto`: `id`, `nombre_comercial`, `stock_actual`.
-- `proveedor`: solo `LIST[proveedor];`.
-- `compra`: `id`, `proveedor_id`, `producto_id`, `cantidad`, `precio_unitario`, `observaciones`, `estado`.
-- `compra_pendiente`: solo `LIST[compra_pendiente];`.
-- `auditoria`: `accion`, `desde`, `hasta`, `email_usuario`.
-- `venta`: `producto_id`, `cantidad`, `tipo_pago`, `cuotas`.
+### Bot de ayuda
 
-Estados validos para `compra`:
+Pregunta al bot. `nueva=true` inicia una conversacion; `nueva=false` continua la ultima. El bot conversa con un LLM (API de Groq, ver `GROQ_API_KEY` en `.env.example`) que usa solo la tabla `faq` como conocimiento y recuerda los ultimos 3 mensajes. Si no puede ayudar, sugiere `INSERT_TICKET`. Sin `GROQ_API_KEY` responde con un mensaje fijo. Solo atiende temas de la mesa de ayuda, responde corto y admite hasta 20 consultas por hora por usuario. Para que recuerde la conversacion usa `nueva=false` (con `nueva=true` cada mensaje empieza de cero). Privacidad: la pregunta, el historial reciente y las FAQ se envian a Groq.
 
-- `CONTRA_OFERTA`
-- `APROBADO`
-- `RECHAZADO`
+```text
+BOT_PREGUNTAR[nueva=true, texto="Olvide mi contrasena"]
+```
 
-Valores validos para `venta.tipo_pago`:
+Continuar la ultima conversacion:
 
-- `CONTADO`
-- `CREDITO`
+```text
+BOT_PREGUNTAR[nueva=false, texto="Sigo sin poder entrar"]
+```
 
-Si `tipo_pago=CREDITO`, el campo `cuotas` es obligatorio.
+Marcar tu ultima conversacion como resuelta por el bot:
 
-Ejemplos:
+```text
+BOT_RESUELTO[]
+```
 
-- `LIST[usuario];`
-- `INSERT[usuario:name=Juan Perez,email=juan@test.com,ci_nit=123];`
-- `UPDATE[usuario:id=1,telefono=77777777];`
-- `DELETE[usuario:id=1];`
-- `LIST[producto];`
-- `INSERT[producto:nombre_comercial=Paracetamol,stock_actual=100];`
-- `UPDATE[producto:id=1,nombre_comercial=Paracetamol 500mg,stock_actual=120];`
-- `LIST[proveedor];`
-- `LIST[compra];` (Actor Propietario: Ver el listado general de compras a proveedores con sus detalles)
-- `LIST[compra:id=1];` (Actor Propietario: Ver el detalle de una compra especifica)
-- `INSERT[compra:proveedor_id=1,producto_id=1,cantidad=10,precio_unitario=25.5,observaciones=Compra urgente];`
-- `UPDATE[compra:id=1,estado=CONTRA_OFERTA,cantidad=12,precio_unitario=24.5,observaciones=Contra oferta];`
-- `UPDATE[compra:id=1,estado=APROBADO];`
-- `UPDATE[compra:id=1,estado=RECHAZADO];`
-- `LIST[compra_pendiente];`
-- `LIST[auditoria];`
-- `LIST[auditoria:accion=CREAR_USUARIO,desde=2026-01-01,hasta=2026-12-31,email_usuario=juan@test.com];`
-- `LIST[venta];` (Actor Cliente: Ver el listado general de sus compras realizadas con sus detalles)
-- `LIST[venta:id=1];` (Actor Cliente: Ver el detalle de una de sus compras especificas)
-- `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CONTADO];`
-- `INSERT[venta:producto_id=1,cantidad=2,tipo_pago=CREDITO,cuotas=3];`
-- `LIST[reporte];`
-- `LIST[reporte:tipo=general];`
-- `LIST[reporte:tipo=ventas];`
-- `LIST[reporte:tipo=compras];`
-- `LIST[reporte:tipo=inventario];`
-- `LIST[reporte:tipo=usuarios];`
-- `LIST[reporte:tipo=productos];`
-- `LIST[reporte:tipo=mas_vendidos];`
-- `LIST[reporte:tipo=stock_minimo];`
-- `LIST[reporte:tipo=stock_minimo,umbral=5];`
-- `LIST[reporte:tipo=por_vencer];`
-- `LIST[reporte:tipo=por_vencer,dias=60];`
-- `LIST[reporte:tipo=valor_inventario];`
+Abrir un ticket (se vincula tu ultima conversacion con el bot):
 
-## Tablas
+```text
+INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=1, prioridad=1]
+```
 
-Nombres fisicos esperados en PostgreSQL:
+### Conversaciones y auditoria del bot
 
-- `auditoria`
-- `cliente`
-- `compra`
-- `cuota`
-- `detalle_compra`
-- `inventario`
-- `lote`
-- `plan_pago`
-- `producto`
-- `propietario`
-- `proveedor`
-- `usuario`
-- `venta`
-- `venta_detalle`
+Bandeja de conversaciones con el bot. Los roles internos ven todas; el resto solo las suyas. Filtros opcionales: `resuelto=true|false` y `ticket=true|false`.
 
-## Notas operativas
+```text
+LIST_CONVERSACION[]
+```
 
-- POP3 funciona por polling periodico (no push).
-- SMTP puede requerir auth, whitelist o relay permitido segun proveedor.
-- El proyecto usa Hibernate con `hbm2ddl.auto=update`.
+Solo las conversaciones que el bot resolvio:
+
+```text
+LIST_CONVERSACION[resuelto=true]
+```
+
+Resumen de resoluciones del bot (total, resueltas por el bot, escaladas a ticket, abiertas y tasa de resolucion). Solo roles internos.
+
+```text
+AUDITAR_BOT[]
+```
+
+### FAQ (solo roles internos)
+
+Preguntas frecuentes que usa el bot. Lista las FAQ (filtros: `activo=true|false`, `todos=true`).
+
+```text
+LIST_FAQ[]
+```
+
+Muestra una FAQ.
+
+```text
+SHOW_FAQ[id=1]
+```
+
+Crea una FAQ (`pregunta` unica; `pregunta` y `respuesta` hasta 255 caracteres).
+
+```text
+INSERT_FAQ[pregunta="Olvide mi contrasena", respuesta="Pulsa 'Olvide mi contrasena' en la plataforma."]
+```
+
+Actualiza una FAQ.
+
+```text
+UPDATE_FAQ[id=1, pregunta="Olvide mi contrasena", respuesta="Nueva respuesta", activo=true]
+```
+
+Desactiva una FAQ (el bot deja de usarla).
+
+```text
+DELETE_FAQ[id=1]
+```
+
+### Roles
+
+Lista roles; filtro opcional `es_interno`.
+
+```text
+LIST_ROLES[es_interno=true]
+```
+
+### Usuarios
+
+Lista usuarios activos (filtros: `activo=true|false`, `todos=true`).
+
+```text
+LIST_USUARIO[]
+```
+
+Muestra un usuario.
+
+```text
+SHOW_USUARIO[id=1]
+```
+
+Crea un usuario (`moodle_user_id`, `categoria` y `prioridad` son opcionales).
+
+```text
+INSERT_USUARIO[nombre="Carlos", apellido="Rojas", correo="carlos@uagrm.edu.bo", sesion=true, rol="TECNICO", moodle_user_id=101, categoria=[1,2], prioridad=[1,2]]
+```
+
+Actualiza un usuario.
+
+```text
+UPDATE_USUARIO[id=1, nombre="Carlos", apellido="Rojas", correo="carlos@uagrm.edu.bo", sesion=false, rol="TECNICO", categoria=[1], prioridad=[1,2], activo=true]
+```
+
+Desactiva un usuario (borrado logico).
+
+```text
+DELETE_USUARIO[id=1]
+```
+
+### Categorias
+
+Lista categorias activas (mismos filtros que usuarios).
+
+```text
+LIST_CATEGORIA[]
+```
+
+Muestra una categoria.
+
+```text
+SHOW_CATEGORIA[id=1]
+```
+
+Crea una categoria (`descripcion` opcional).
+
+```text
+INSERT_CATEGORIA[nombre="Subir examenes", descripcion="Problemas para subir examenes"]
+```
+
+Actualiza una categoria.
+
+```text
+UPDATE_CATEGORIA[id=1, nombre="Acceso Moodle", descripcion="Problemas de matricula", activo=true]
+```
+
+Desactiva una categoria.
+
+```text
+DELETE_CATEGORIA[id=1]
+```
+
+### Prioridades
+
+Lista prioridades activas (mismos filtros que usuarios).
+
+```text
+LIST_PRIORIDAD[]
+```
+
+Muestra una prioridad.
+
+```text
+SHOW_PRIORIDAD[id=1]
+```
+
+Crea una prioridad (`codigo` unico).
+
+```text
+INSERT_PRIORIDAD[nombre="Baja", codigo="LOW", peso=1, horas=20]
+```
+
+Actualiza una prioridad.
+
+```text
+UPDATE_PRIORIDAD[id=1, nombre="Alta Urgencia", codigo="ALTA", peso=2, horas=4, activo=true]
+```
+
+Desactiva una prioridad.
+
+```text
+DELETE_PRIORIDAD[id=1]
+```
+
+## Tickets por correo
+
+Al abrirse un ticket, el sistema envia un correo con asunto `CODIGO:asunto`. Responder a ese hilo agrega el mensaje al ticket.
+
+## Notas
+
+- POP3 funciona por polling (cada 5 s), no por push.
+- SMTP puede requerir auth, whitelist o relay permitido segun el proveedor.
+- Documentacion de diseno en `docs/`.

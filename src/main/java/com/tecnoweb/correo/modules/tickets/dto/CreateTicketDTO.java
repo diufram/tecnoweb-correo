@@ -13,6 +13,7 @@ public class CreateTicketDTO {
     private List<Long> categoriaIds;
     private String asunto;
     private String descripcion;
+    private Long conversacionId;
 
     public CreateTicketDTO() {
     }
@@ -78,5 +79,13 @@ public class CreateTicketDTO {
 
     public void setDescripcion(String descripcion) {
         this.descripcion = descripcion;
+    }
+
+    public Long getConversacionId() {
+        return conversacionId;
+    }
+
+    public void setConversacionId(Long conversacionId) {
+        this.conversacionId = conversacionId;
     }
 }

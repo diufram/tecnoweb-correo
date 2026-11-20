@@ -30,6 +30,9 @@ public class Faq {
     @Column(name = "respuesta", nullable = false, length = 255)
     private String answer;
 
+    @Column(name = "activo", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT TRUE")
+    private Boolean active = Boolean.TRUE;
+
     @Column(
             name = "fecha_creacion",
             nullable = false,
@@ -78,6 +81,14 @@ public class Faq {
 
     public void setAnswer(String answer) {
         this.answer = answer;
+    }
+
+    public Boolean getActive() {
+        return active;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
     }
 
     public LocalDateTime getCreatedAt() {
