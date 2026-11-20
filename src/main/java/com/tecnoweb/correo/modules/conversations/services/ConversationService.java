@@ -1,20 +1,20 @@
 package com.tecnoweb.correo.modules.conversations.services;
 
 import com.tecnoweb.correo.modules.conversations.repositories.ConversationRepository;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.models.Conversation;
+import com.tecnoweb.correo.shared.infra.db.models.ConversationMessage;
 import com.tecnoweb.correo.shared.infra.db.models.User;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
-/**
- * Conversation inbox ({@code LIST_CONVERSACION}) and audit of the bot resolutions
- * ({@code AUDITAR_BOT}). Internal roles see everything; other users only their own conversations.
- */
 public class ConversationService {
 
     public static final String LIST_SIGNATURE =
@@ -26,13 +26,54 @@ public class ConversationService {
     private static final String INTERNAL_ONLY_ERROR = "Only internal roles can audit the bot";
 
     private final ConversationRepository conversationRepository;
+    private final UserService userService;
 
     public ConversationService() {
-        this(new ConversationRepository());
+        this(new ConversationRepository(), new UserService());
     }
 
     public ConversationService(ConversationRepository conversationRepository) {
+        this(conversationRepository, new UserService());
+    }
+
+    public ConversationService(ConversationRepository conversationRepository, UserService userService) {
         this.conversationRepository = conversationRepository;
+        this.userService = userService;
+    }
+
+    public Optional<Conversation> findByIdWithUserAndTicket(Long id) {
+        return conversationRepository.findByIdWithUserAndTicket(id);
+    }
+
+    public Optional<Conversation> findLatestByUserId(Long userId) {
+        return conversationRepository.findLatestByUserId(userId);
+    }
+
+    public Optional<Conversation> findLatestWithoutTicketByUserId(Long userId) {
+        return conversationRepository.findLatestWithoutTicketByUserId(userId);
+    }
+
+    public List<ConversationMessage> findRecentMessages(Long conversationId, int limit) {
+        return conversationRepository.findRecentMessages(conversationId, limit);
+    }
+
+    public long countUserMessagesSince(Long userId, String origin, LocalDateTime since) {
+        return conversationRepository.countUserMessagesSince(userId, origin, since);
+    }
+
+    public void markResolved(Long conversationId) {
+        conversationRepository.markResolved(conversationId);
+    }
+
+    public Long saveExchange(
+            Long conversationId,
+            User user,
+            String userContent,
+            String botContent,
+            String userOrigin,
+            String botOrigin) {
+        return conversationRepository.saveExchange(
+                conversationId, user, userContent, botContent, userOrigin, botOrigin);
     }
 
     public ResponseDTO list(CommandDTO command) {
@@ -86,7 +127,7 @@ public class ConversationService {
     }
 
     private User requireActiveSender(CommandDTO command) {
-        return conversationRepository.findActiveUserWithRole(command.getSender())
+        return userService.findActiveByEmail(command.getSender())
                 .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + command.getSender()));
     }
 

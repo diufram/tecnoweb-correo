@@ -10,10 +10,13 @@ import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.conversations.services.ConversationService;
 import com.tecnoweb.correo.modules.faq.services.BotService;
 import com.tecnoweb.correo.modules.faq.services.FaqService;
+import com.tecnoweb.correo.modules.notifications.repositories.NotificationRepository;
+import com.tecnoweb.correo.modules.notifications.services.NotificationService;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
 import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.tickets.repositories.TicketRepository;
 import com.tecnoweb.correo.modules.tickets.services.TicketService;
+import com.tecnoweb.correo.modules.users.repositories.UserRepository;
 import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.command.Lexer;
 import com.tecnoweb.correo.shared.core.command.LexicalAnalyzer;
@@ -41,7 +44,6 @@ class AssignmentServiceTest {
     void technicianRequestAndDirectorApprovalUpdatesTicketAndNotifies() {
         TestFixture fixture = new TestFixture();
 
-        // 1. TECNICO asignado (pedro, id=2) solicita reasignar ticket 1 a sofia (id=3)
         ResponseDTO reqResp = fixture.analyzer.dispatch(Lexer.parse(
                 "SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo=\"Requiere especialista en redes\"]")
                 .withSender("pedro@uagrm.edu.bo"));
@@ -55,21 +57,18 @@ class AssignmentServiceTest {
         assertEquals("Sofia Redes", reqResp.getData()[1][5]);
         assertEquals("", reqResp.getData()[1][6]);
 
-        // Ticket sigue asignado a Pedro mientras este PENDIENTE
         assertEquals(2L, fixture.ticketRepo.tickets.get(1L).getAssignedTechnician().getId());
-        // Se notifico al director por BD y SMTP
-        assertEquals(1, fixture.assignmentRepo.notifications.size());
+        assertEquals(1, fixture.notificationRepo.notifications.size());
+        assertEquals("{\"ticket_id\":1,\"reasignacion_id\":1}", fixture.notificationRepo.notifications.get(0).getData());
         assertEquals("director@uagrm.edu.bo", fixture.smtp.lastDirectorNotified);
         assertEquals(1L, fixture.smtp.lastRequestedAssignmentId);
 
-        // No permite duplicar solicitud pendiente sobre el mismo ticket
         ResponseDTO duplicate = fixture.analyzer.dispatch(Lexer.parse(
                 "SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo=\"Otro intento\"]")
                 .withSender("pedro@uagrm.edu.bo"));
         assertNotNull(duplicate.getError());
         assertTrue(duplicate.getError().contains("already has a pending reassignment request"));
 
-        // 2. DIRECTOR aprueba usando exactamente 3 parametros (id, aprobada=true, motivo)
         ResponseDTO approveResp = fixture.analyzer.dispatch(Lexer.parse(
                 "RESOLVER_REASIGNACION[id=1, aprobada=true, motivo=\"Aprobado por especialidad\"]")
                 .withSender("director@uagrm.edu.bo"));
@@ -79,12 +78,10 @@ class AssignmentServiceTest {
         assertEquals("Carlos Dir", approveResp.getData()[1][6]);
         assertEquals("Aprobado por especialidad", approveResp.getData()[1][8]);
 
-        // Ticket ahora pertenece a Sofia (id=3)
         assertEquals(3L, fixture.ticketRepo.tickets.get(1L).getAssignedTechnician().getId());
         assertTrue(fixture.smtp.assignedEmails.contains("sofia@uagrm.edu.bo"));
         assertTrue(fixture.smtp.assignedEmails.contains("pedro@uagrm.edu.bo"));
 
-        // No permite volver a resolver una solicitud ya aprobada
         ResponseDTO resolveAgain = fixture.analyzer.dispatch(Lexer.parse(
                 "RESOLVER_REASIGNACION[id=1, aprobada=false]")
                 .withSender("director@uagrm.edu.bo"));
@@ -109,7 +106,6 @@ class AssignmentServiceTest {
         assertEquals("RECHAZADA", rejectResp.getData()[1][3]);
         assertEquals("Sofia esta de vacaciones", rejectResp.getData()[1][8]);
 
-        // Ticket sigue con Pedro (id=2)
         assertEquals(2L, fixture.ticketRepo.tickets.get(1L).getAssignedTechnician().getId());
         assertEquals("pedro@uagrm.edu.bo", fixture.smtp.lastRejectedEmail);
     }
@@ -136,42 +132,36 @@ class AssignmentServiceTest {
     void enforcesRoleRestrictionsSchemaValidationAndListFiltering() {
         TestFixture fixture = new TestFixture();
 
-        // RESOLVER_REASIGNACION rechaza parametro desconocido 'tecnico'
         ResponseDTO unknownKey = fixture.analyzer.dispatch(Lexer.parse(
                 "RESOLVER_REASIGNACION[id=1, aprobada=true, tecnico=3]")
                 .withSender("director@uagrm.edu.bo"));
         assertNotNull(unknownKey.getError());
         assertTrue(unknownKey.getError().contains("Unknown parameter 'tecnico'"));
 
-        // RESOLVER_REASIGNACION rechaza string en 'aprobada'
         ResponseDTO wrongType = fixture.analyzer.dispatch(Lexer.parse(
                 "RESOLVER_REASIGNACION[id=1, aprobada=\"true\"]")
                 .withSender("director@uagrm.edu.bo"));
         assertNotNull(wrongType.getError());
         assertTrue(wrongType.getError().contains("boolean"));
 
-        // TECNICO no puede ejecutar ASIGNAR_TICKET ni RESOLVER_REASIGNACION
         ResponseDTO techDirect = fixture.analyzer.dispatch(Lexer.parse(
                 "ASIGNAR_TICKET[ticket=1, tecnico=3]")
                 .withSender("pedro@uagrm.edu.bo"));
         assertNotNull(techDirect.getError());
         assertTrue(techDirect.getError().contains("Only active DIRECTOR"));
 
-        // DIRECTOR no puede ejecutar SOLICITAR_REASIGNACION
         ResponseDTO dirRequest = fixture.analyzer.dispatch(Lexer.parse(
                 "SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo=\"Prueba\"]")
                 .withSender("director@uagrm.edu.bo"));
         assertNotNull(dirRequest.getError());
         assertTrue(dirRequest.getError().contains("Only active TECNICO"));
 
-        // TECNICO no asignado al ticket no puede solicitar reasignacion
         ResponseDTO wrongTech = fixture.analyzer.dispatch(Lexer.parse(
                 "SOLICITAR_REASIGNACION[ticket=1, tecnico=2, motivo=\"No soy el asignado\"]")
                 .withSender("sofia@uagrm.edu.bo"));
         assertNotNull(wrongTech.getError());
         assertTrue(wrongTech.getError().contains("currently assigned"));
 
-        // Ticket CERRADO no permite reasignacion
         fixture.ticketRepo.tickets.get(2L).setStatus("CERRADO");
         ResponseDTO closedTicket = fixture.analyzer.dispatch(Lexer.parse(
                 "ASIGNAR_TICKET[ticket=2, tecnico=3]")
@@ -179,7 +169,6 @@ class AssignmentServiceTest {
         assertNotNull(closedTicket.getError());
         assertTrue(closedTicket.getError().contains("CERRADO"));
 
-        // LIST_ASIGNACION filtra por rol (DIRECTOR ve todo, TECNICO solo donde participa, externo rechazado)
         fixture.analyzer.dispatch(Lexer.parse(
                 "SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo=\"Escalado\"]")
                 .withSender("pedro@uagrm.edu.bo"));
@@ -201,22 +190,54 @@ class AssignmentServiceTest {
     }
 
     private static class TestFixture {
-        final InMemoryTicketRepo ticketRepo = new InMemoryTicketRepo();
-        final InMemoryAssignmentRepo assignmentRepo = new InMemoryAssignmentRepo(ticketRepo);
+        final InMemoryUserRepo userRepo = new InMemoryUserRepo();
+        final UserService userService = new UserService(userRepo, null, null, null);
+        final InMemoryTicketRepo ticketRepo = new InMemoryTicketRepo(userRepo);
+        final InMemoryAssignmentRepo assignmentRepo = new InMemoryAssignmentRepo(userRepo);
+        final InMemoryNotificationRepo notificationRepo = new InMemoryNotificationRepo();
+        final NotificationService notificationService = new NotificationService(notificationRepo, userService);
         final RecordingSmtpService smtp = new RecordingSmtpService();
-        final AssignmentService assignmentService = new AssignmentService(assignmentRepo, ticketRepo, smtp);
+        final TicketService ticketService = new TicketService(
+                ticketRepo, smtp, userService, new PriorityService(null), new CategoryService(null));
+        final AssignmentService assignmentService = new AssignmentService(
+                assignmentRepo, ticketService, userService, smtp, notificationService);
         final LexicalAnalyzer analyzer = new LexicalAnalyzer(
                 new CategoryService(null),
                 new PriorityService(null),
                 new RoleService(null),
-                new UserService(null),
-                new TicketService(ticketRepo, smtp),
+                userService,
+                ticketService,
                 assignmentService,
                 new BotService(null, null, null, null),
                 new FaqService(null),
                 new ConversationService(null),
+                notificationService,
                 smtp,
                 () -> null);
+    }
+
+    private static class InMemoryNotificationRepo extends NotificationRepository {
+        final List<Notification> notifications = new ArrayList<>();
+
+        InMemoryNotificationRepo() {
+            super(() -> null);
+        }
+
+        @Override
+        public Notification create(Notification notification) {
+            if (notification != null) {
+                notifications.add(notification);
+            }
+            return notification;
+        }
+
+        @Override
+        public List<Notification> createAll(List<Notification> notifs) {
+            if (notifs != null) {
+                notifications.addAll(notifs);
+            }
+            return notifs;
+        }
     }
 
     private static class RecordingSmtpService extends SMTPService {
@@ -266,11 +287,10 @@ class AssignmentServiceTest {
         }
     }
 
-    private static class InMemoryTicketRepo extends TicketRepository {
+    private static class InMemoryUserRepo extends UserRepository {
         final Map<Long, User> users = new LinkedHashMap<>();
-        final Map<Long, Ticket> tickets = new LinkedHashMap<>();
 
-        InMemoryTicketRepo() {
+        InMemoryUserRepo() {
             super(() -> null);
             Role dirRole = role(1L, "DIRECTOR", true);
             Role techRole = role(2L, "TECNICO", true);
@@ -285,24 +305,6 @@ class AssignmentServiceTest {
             users.put(pedro.getId(), pedro);
             users.put(sofia.getId(), sofia);
             users.put(docente.getId(), docente);
-
-            Ticket t1 = new Ticket();
-            t1.setId(1L);
-            t1.setCode("TCK-00001");
-            t1.setSubject("Falla VPN");
-            t1.setStatus("EN_ESPERA");
-            t1.setRequester(docente);
-            t1.setAssignedTechnician(pedro);
-            tickets.put(1L, t1);
-
-            Ticket t2 = new Ticket();
-            t2.setId(2L);
-            t2.setCode("TCK-00002");
-            t2.setSubject("Caso cerrado");
-            t2.setStatus("EN_ESPERA");
-            t2.setRequester(docente);
-            t2.setAssignedTechnician(pedro);
-            tickets.put(2L, t2);
         }
 
         private Role role(Long id, String name, boolean internal) {
@@ -325,17 +327,12 @@ class AssignmentServiceTest {
         }
 
         @Override
-        public Optional<Ticket> findByIdWithDetails(Long id) {
-            return Optional.ofNullable(tickets.get(id));
-        }
-
-        @Override
-        public Optional<User> findUserById(Long id) {
+        public Optional<User> findById(Long id) {
             return Optional.ofNullable(users.get(id));
         }
 
         @Override
-        public Optional<User> findActiveUserByEmail(String email) {
+        public Optional<User> findActiveByEmailIgnoreCase(String email) {
             if (email == null) {
                 return Optional.empty();
             }
@@ -344,17 +341,67 @@ class AssignmentServiceTest {
                             && u.getEmail().equalsIgnoreCase(email.trim()))
                     .findFirst();
         }
+
+        @Override
+        public List<User> findActiveDirectors() {
+            return users.values().stream()
+                    .filter(u -> Boolean.TRUE.equals(u.getActive())
+                            && u.getRole() != null
+                            && "DIRECTOR".equalsIgnoreCase(u.getRole().getName().toUpperCase(Locale.ROOT)))
+                    .toList();
+        }
+    }
+
+    private static class InMemoryTicketRepo extends TicketRepository {
+        final Map<Long, Ticket> tickets = new LinkedHashMap<>();
+
+        InMemoryTicketRepo(InMemoryUserRepo userRepo) {
+            super(() -> null);
+            User pedro = userRepo.users.get(2L);
+            User docente = userRepo.users.get(4L);
+
+            Ticket t1 = new Ticket();
+            t1.setId(1L);
+            t1.setCode("TCK-00001");
+            t1.setSubject("Falla VPN");
+            t1.setStatus("EN_ESPERA");
+            t1.setRequester(docente);
+            t1.setAssignedTechnician(pedro);
+            tickets.put(1L, t1);
+
+            Ticket t2 = new Ticket();
+            t2.setId(2L);
+            t2.setCode("TCK-00002");
+            t2.setSubject("Caso cerrado");
+            t2.setStatus("EN_ESPERA");
+            t2.setRequester(docente);
+            t2.setAssignedTechnician(pedro);
+            tickets.put(2L, t2);
+        }
+
+        @Override
+        public Optional<Ticket> findByIdWithDetails(Long id) {
+            return Optional.ofNullable(tickets.get(id));
+        }
+
+        @Override
+        public Ticket updateAssignedTechnician(Long ticketId, User technician) {
+            Ticket ticket = tickets.get(ticketId);
+            if (ticket != null) {
+                ticket.setAssignedTechnician(technician);
+            }
+            return ticket;
+        }
     }
 
     private static class InMemoryAssignmentRepo extends AssignmentRepository {
-        private final InMemoryTicketRepo ticketRepo;
+        private final InMemoryUserRepo userRepo;
         final Map<Long, Assignment> store = new LinkedHashMap<>();
-        final List<Notification> notifications = new ArrayList<>();
         private long seq = 1L;
 
-        InMemoryAssignmentRepo(InMemoryTicketRepo ticketRepo) {
+        InMemoryAssignmentRepo(InMemoryUserRepo userRepo) {
             super(() -> null);
-            this.ticketRepo = ticketRepo;
+            this.userRepo = userRepo;
         }
 
         @Override
@@ -384,38 +431,16 @@ class AssignmentServiceTest {
         }
 
         @Override
-        public List<User> findActiveDirectors() {
-            return ticketRepo.users.values().stream()
-                    .filter(u -> Boolean.TRUE.equals(u.getActive())
-                            && u.getRole() != null
-                            && "DIRECTOR".equalsIgnoreCase(u.getRole().getName().toUpperCase(Locale.ROOT)))
-                    .toList();
-        }
-
-        @Override
-        public Assignment createRequest(Assignment assignment, List<Notification> notifs) {
+        public Assignment createRequest(Assignment assignment) {
             assignment.setId(seq++);
             store.put(assignment.getId(), assignment);
-            if (notifs != null) {
-                notifications.addAll(notifs);
-            }
             return assignment;
         }
 
         @Override
-        public Assignment createDirectAssignment(
-                Long ticketId,
-                Long newTechnicianId,
-                Assignment assignment,
-                List<Notification> notifs) {
-            Ticket ticket = ticketRepo.tickets.get(ticketId);
-            ticket.setAssignedTechnician(ticketRepo.users.get(newTechnicianId));
+        public Assignment createDirectAssignment(Assignment assignment) {
             assignment.setId(seq++);
-            assignment.setTicket(ticket);
             store.put(assignment.getId(), assignment);
-            if (notifs != null) {
-                notifications.addAll(notifs);
-            }
             return assignment;
         }
 
@@ -425,9 +450,7 @@ class AssignmentServiceTest {
                 boolean approved,
                 String resolutionReason,
                 Long approverUserId,
-                Long targetTechnicianId,
-                LocalDateTime resolvedAt,
-                List<Notification> notifs) {
+                LocalDateTime resolvedAt) {
             Assignment assignment = store.get(assignmentId);
             assignment.setStatus(approved ? "APROBADA" : "RECHAZADA");
             assignment.setResolutionReason(resolutionReason);
@@ -435,17 +458,10 @@ class AssignmentServiceTest {
 
             UserAssignment approver = new UserAssignment();
             approver.setAssignment(assignment);
-            approver.setUser(ticketRepo.users.get(approverUserId));
+            approver.setUser(userRepo.users.get(approverUserId));
             approver.setParticipationRole("APROBADOR");
             approver.setActionAt(resolvedAt);
             assignment.getParticipants().add(approver);
-
-            if (approved && targetTechnicianId != null) {
-                assignment.getTicket().setAssignedTechnician(ticketRepo.users.get(targetTechnicianId));
-            }
-            if (notifs != null) {
-                notifications.addAll(notifs);
-            }
             return assignment;
         }
     }

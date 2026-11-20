@@ -2,10 +2,6 @@ package com.tecnoweb.correo.modules.tickets.state;
 
 import java.time.LocalDateTime;
 
-/**
- * Classic GoF State interface for {@link com.tecnoweb.correo.shared.infra.db.models.Ticket}
- * lifecycle transitions.
- */
 public interface TicketState {
 
     String getName();

@@ -1,8 +1,7 @@
 package com.tecnoweb.correo.modules.faq.services;
 
-import com.tecnoweb.correo.modules.conversations.repositories.ConversationRepository;
-import com.tecnoweb.correo.modules.faq.repositories.FaqRepository;
-import com.tecnoweb.correo.modules.users.repositories.UserRepository;
+import com.tecnoweb.correo.modules.conversations.services.ConversationService;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
@@ -19,10 +18,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * FAQ bot: an LLM holds the conversation using the FAQ table as its only knowledge.
- * Every exchange is stored in a {@link Conversation}.
- */
 public class BotService {
 
     public static final String ASK_SIGNATURE = "BOT_PREGUNTAR[nueva: boolean, texto: string]";
@@ -64,23 +59,23 @@ public class BotService {
     private static final String[] HEADERS = {"Pregunta", "Respuesta"};
     private static final String[] RESOLVED_HEADERS = {"ID", "Creada", "Resuelta"};
 
-    private final FaqRepository faqRepository;
-    private final ConversationRepository conversationRepository;
-    private final UserRepository userRepository;
+    private final FaqService faqService;
+    private final ConversationService conversationService;
+    private final UserService userService;
     private final AsistenteLlm asistente;
 
     public BotService() {
-        this(new FaqRepository(), new ConversationRepository(), new UserRepository(), new GroqClient());
+        this(new FaqService(), new ConversationService(), new UserService(), new GroqClient());
     }
 
     public BotService(
-            FaqRepository faqRepository,
-            ConversationRepository conversationRepository,
-            UserRepository userRepository,
+            FaqService faqService,
+            ConversationService conversationService,
+            UserService userService,
             AsistenteLlm asistente) {
-        this.faqRepository = faqRepository;
-        this.conversationRepository = conversationRepository;
-        this.userRepository = userRepository;
+        this.faqService = faqService;
+        this.conversationService = conversationService;
+        this.userService = userService;
         this.asistente = asistente;
     }
 
@@ -90,7 +85,7 @@ public class BotService {
             boolean isNew = CommandInputValidator.requireBoolean(command, "nueva", ASK_SIGNATURE);
             String text = CommandInputValidator.requireString(command, "texto", MAX_TEXT_LENGTH, ASK_SIGNATURE);
 
-            User user = userRepository.findByEmailIgnoreCase(command.getSender())
+            User user = userService.findByEmail(command.getSender())
                     .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado: " + command.getSender()));
             if (hasReachedHourlyLimit(user)) {
                 return buildResponse(text, RATE_LIMIT_ANSWER);
@@ -99,7 +94,7 @@ public class BotService {
 
             String answer = limitLength(asistente.responder(buildInstructions(), buildMessages(conversationId, text))
                     .orElse(FALLBACK_ANSWER));
-            conversationRepository.saveExchange(
+            conversationService.saveExchange(
                     conversationId, user, text, truncate(answer), ORIGIN_USER, ORIGIN_BOT);
 
             return buildResponse(text, answer);
@@ -108,15 +103,12 @@ public class BotService {
         }
     }
 
-    /**
-     * Handles {@code BOT_RESUELTO}: marks the sender's latest conversation as solved by the bot.
-     */
     public ResponseDTO markResolved(CommandDTO command) {
         try {
             CommandInputValidator.rejectUnknownKeys(command, Set.of(), RESOLVED_SIGNATURE);
-            User user = userRepository.findByEmailIgnoreCase(command.getSender())
+            User user = userService.findByEmail(command.getSender())
                     .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado: " + command.getSender()));
-            Conversation conversation = conversationRepository.findLatestByUserId(user.getId())
+            Conversation conversation = conversationService.findLatestByUserId(user.getId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "No hay una conversacion previa. Usa BOT_PREGUNTAR[nueva=true, texto=\"...\"]."));
             if (conversation.getTicket() != null) {
@@ -124,7 +116,7 @@ public class BotService {
                         "Tu ultima conversacion ya tiene un ticket y no se puede marcar como resuelta.");
             }
             if (!Boolean.TRUE.equals(conversation.getResolved())) {
-                conversationRepository.markResolved(conversation.getId());
+                conversationService.markResolved(conversation.getId());
             }
             return new ResponseDTO(
                     "Conversacion Resuelta",
@@ -147,7 +139,7 @@ public class BotService {
     }
 
     private boolean hasReachedHourlyLimit(User user) {
-        long sent = conversationRepository.countUserMessagesSince(
+        long sent = conversationService.countUserMessagesSince(
                 user.getId(), ORIGIN_USER, LocalDateTime.now().minusHours(1));
         return sent >= MAX_QUERIES_PER_HOUR;
     }
@@ -156,14 +148,14 @@ public class BotService {
         if (isNew) {
             return null;
         }
-        return conversationRepository.findLatestByUserId(user.getId())
+        return conversationService.findLatestByUserId(user.getId())
                 .map(Conversation::getId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No hay una conversacion previa. Usa BOT_PREGUNTAR[nueva=true, texto=\"...\"]."));
     }
 
     private String buildInstructions() {
-        String faqs = faqRepository.findAll(Boolean.TRUE).stream()
+        String faqs = faqService.findAllActive().stream()
                 .map(BotService::formatFaq)
                 .collect(Collectors.joining("\n"));
         return INSTRUCTIONS + faqs;
@@ -176,7 +168,7 @@ public class BotService {
     private List<MensajeChat> buildMessages(Long conversationId, String text) {
         List<MensajeChat> messages = new ArrayList<>();
         if (conversationId != null) {
-            conversationRepository.findRecentMessages(conversationId, MAX_HISTORY_MESSAGES)
+            conversationService.findRecentMessages(conversationId, MAX_HISTORY_MESSAGES)
                     .forEach(message -> messages.add(toChatMessage(message)));
         }
         messages.add(MensajeChat.deUsuario(text));
@@ -189,7 +181,6 @@ public class BotService {
                 : MensajeChat.deAsistente(message.getContent());
     }
 
-    /** Caps the reply to {@value #MAX_ANSWER_LENGTH} characters, cutting at the last full sentence. */
     static String limitLength(String answer) {
         if (answer.length() <= MAX_ANSWER_LENGTH) {
             return answer;

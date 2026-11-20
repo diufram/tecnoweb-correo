@@ -10,9 +10,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for {@link Priority} entities mapped to table {@code prioridad}.
- */
 public class PriorityRepository {
 
     private final Supplier<EntityManager> entityManagerSupplier;
@@ -43,6 +40,17 @@ public class PriorityRepository {
 
     public Optional<Priority> findById(Long id) {
         return executeRead(em -> Optional.ofNullable(em.find(Priority.class, id)));
+    }
+
+    public List<Priority> findByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return executeRead(em -> em.createQuery(
+                        "SELECT p FROM Priority p WHERE p.id IN :ids ORDER BY p.weightLevel ASC, p.id ASC",
+                        Priority.class)
+                .setParameter("ids", ids)
+                .getResultList());
     }
 
     public Optional<Priority> findByCodeIgnoreCase(String code) {
@@ -111,4 +119,3 @@ public class PriorityRepository {
         }
     }
 }
-

@@ -1,13 +1,8 @@
 package com.tecnoweb.correo.modules.users.services;
 
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
+import com.tecnoweb.correo.modules.categories.services.CategoryService;
+import com.tecnoweb.correo.modules.priorities.services.PriorityService;
+import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.users.repositories.UserRepository;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
@@ -16,12 +11,14 @@ import com.tecnoweb.correo.shared.infra.db.models.Category;
 import com.tecnoweb.correo.shared.infra.db.models.Priority;
 import com.tecnoweb.correo.shared.infra.db.models.Role;
 import com.tecnoweb.correo.shared.infra.db.models.User;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
-/**
- * Business service handling CRUD, relational validation, and logical
- * deactivation
- * operations for {@link User} ({@code usuario}).
- */
 public class UserService {
 
     public static final int MAX_NAME_LENGTH = 100;
@@ -59,13 +56,68 @@ public class UserService {
     };
 
     private final UserRepository userRepository;
+    private final RoleService roleService;
+    private final CategoryService categoryService;
+    private final PriorityService priorityService;
 
     public UserService() {
-        this(new UserRepository());
+        this(new UserRepository(), new RoleService(), new CategoryService(), new PriorityService());
     }
 
     public UserService(UserRepository userRepository) {
+        this(userRepository, new RoleService(), new CategoryService(), new PriorityService());
+    }
+
+    public UserService(
+            UserRepository userRepository,
+            RoleService roleService,
+            CategoryService categoryService,
+            PriorityService priorityService) {
         this.userRepository = userRepository;
+        this.roleService = roleService;
+        this.categoryService = categoryService;
+        this.priorityService = priorityService;
+    }
+
+    public Optional<User> findById(Long id) {
+        return userRepository.findById(id);
+    }
+
+    public Optional<User> findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findByEmailIgnoreCase(email.trim());
+    }
+
+    public Optional<User> findActiveByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findActiveByEmailIgnoreCase(email.trim())
+                .filter(u -> Boolean.TRUE.equals(u.getActive()));
+    }
+
+    public Optional<User> findActiveInternalByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findActiveInternalByEmailIgnoreCase(email.trim())
+                .filter(u -> Boolean.TRUE.equals(u.getActive())
+                        && u.getRole() != null
+                        && Boolean.TRUE.equals(u.getRole().getInternal()));
+    }
+
+    public List<User> findActiveDirectors() {
+        return userRepository.findActiveDirectors();
+    }
+
+    public List<User> findActiveDirectorsWithCompetencies() {
+        return userRepository.findActiveDirectorsWithCompetencies();
+    }
+
+    public List<User> findActiveSupportUsersWithCompetencies() {
+        return userRepository.findActiveSupportUsersWithCompetencies();
     }
 
     public ResponseDTO list(CommandDTO command) {
@@ -227,11 +279,11 @@ public class UserService {
     }
 
     private Role resolveRole(String roleName) {
-        Optional<Role> roleOpt = userRepository.findRoleByNameIgnoreCase(roleName);
+        Optional<Role> roleOpt = roleService.findByNameIgnoreCase(roleName);
         if (roleOpt.isPresent()) {
             return roleOpt.get();
         }
-        String availableRoles = userRepository.findAllRoles().stream()
+        String availableRoles = roleService.findAllRoles().stream()
                 .map(Role::getName)
                 .collect(Collectors.joining(", "));
         String suffix = availableRoles.isBlank() ? "" : " Available roles: [" + availableRoles + "].";
@@ -243,7 +295,7 @@ public class UserService {
             return new LinkedHashSet<>();
         }
         List<Long> distinctIds = categoryIds.stream().distinct().toList();
-        List<Category> found = userRepository.findCategoriesByIds(distinctIds);
+        List<Category> found = categoryService.findByIds(distinctIds);
         Map<Long, Category> byId = found.stream()
                 .collect(Collectors.toMap(Category::getId, Function.identity()));
 
@@ -263,7 +315,7 @@ public class UserService {
             return new LinkedHashSet<>();
         }
         List<Long> distinctIds = priorityIds.stream().distinct().toList();
-        List<Priority> found = userRepository.findPrioritiesByIds(distinctIds);
+        List<Priority> found = priorityService.findByIds(distinctIds);
         Map<Long, Priority> byId = found.stream()
                 .collect(Collectors.toMap(Priority::getId, Function.identity()));
 

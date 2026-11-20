@@ -5,11 +5,10 @@ import com.tecnoweb.correo.shared.infra.db.models.Role;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for read operations on {@link Role} entities mapped to table {@code rol}.
- */
 public class RoleRepository {
 
     private final Supplier<EntityManager> entityManagerSupplier;
@@ -23,8 +22,7 @@ public class RoleRepository {
     }
 
     public List<Role> findAll(Boolean internalFilter) {
-        EntityManager em = entityManagerSupplier.get();
-        try {
+        return executeRead(em -> {
             StringBuilder jpql = new StringBuilder("SELECT r FROM Role r");
             if (internalFilter != null) {
                 jpql.append(" WHERE r.internal = :internal");
@@ -36,6 +34,26 @@ public class RoleRepository {
                 query.setParameter("internal", internalFilter);
             }
             return query.getResultList();
+        });
+    }
+
+    public Optional<Role> findByNameIgnoreCase(String roleName) {
+        if (roleName == null || roleName.isBlank()) {
+            return Optional.empty();
+        }
+        return executeRead(em -> em.createQuery(
+                        "SELECT r FROM Role r WHERE LOWER(r.name) = LOWER(:name)",
+                        Role.class)
+                .setParameter("name", roleName.trim())
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst());
+    }
+
+    private <T> T executeRead(Function<EntityManager, T> work) {
+        EntityManager em = entityManagerSupplier.get();
+        try {
+            return work.apply(em);
         } finally {
             em.close();
         }

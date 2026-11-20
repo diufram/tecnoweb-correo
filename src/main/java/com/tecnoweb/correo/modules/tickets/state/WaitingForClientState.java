@@ -2,9 +2,6 @@ package com.tecnoweb.correo.modules.tickets.state;
 
 import java.time.LocalDateTime;
 
-/**
- * State ({@code ESPERANDO_POR_CLIENTE}) after support has replied and awaits client feedback.
- */
 public class WaitingForClientState implements TicketState {
 
     public static final String STATUS = "ESPERANDO_POR_CLIENTE";

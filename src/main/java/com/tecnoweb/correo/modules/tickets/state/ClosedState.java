@@ -2,9 +2,6 @@ package com.tecnoweb.correo.modules.tickets.state;
 
 import java.time.LocalDateTime;
 
-/**
- * Terminal state ({@code CERRADO}); rejects further replies or lifecycle transitions.
- */
 public class ClosedState implements TicketState {
 
     public static final String STATUS = "CERRADO";
@@ -35,6 +32,5 @@ public class ClosedState implements TicketState {
 
     @Override
     public void close(TicketStateContext context, LocalDateTime timestamp) {
-        // Already closed.
     }
 }

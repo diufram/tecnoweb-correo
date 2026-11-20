@@ -3,7 +3,6 @@ package com.tecnoweb.correo.modules.users.repositories;
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
 import com.tecnoweb.correo.shared.infra.db.models.Category;
 import com.tecnoweb.correo.shared.infra.db.models.Priority;
-import com.tecnoweb.correo.shared.infra.db.models.Role;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
@@ -13,11 +12,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for {@link User} entities mapped to table {@code usuario},
- * including their {@link Role}, {@link Category} ({@code usuario_categoria}),
- * and {@link Priority} ({@code usuario_prioridad}) associations.
- */
 public class UserRepository {
 
     private final Supplier<EntityManager> entityManagerSupplier;
@@ -53,6 +47,9 @@ public class UserRepository {
     }
 
     public Optional<User> findById(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
         return executeRead(em -> {
             List<User> results = em.createQuery(
                             "SELECT DISTINCT u FROM User u "
@@ -73,52 +70,87 @@ public class UserRepository {
     }
 
     public Optional<User> findByEmailIgnoreCase(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
         return executeRead(em -> em.createQuery(
-                        "SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email)",
+                        "SELECT u FROM User u LEFT JOIN FETCH u.role WHERE LOWER(u.email) = LOWER(:email)",
                         User.class)
-                .setParameter("email", email)
+                .setParameter("email", email.trim())
                 .setMaxResults(1)
                 .getResultStream()
                 .findFirst());
     }
 
-    public Optional<Role> findRoleByNameIgnoreCase(String roleName) {
+    public Optional<User> findActiveByEmailIgnoreCase(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
         return executeRead(em -> em.createQuery(
-                        "SELECT r FROM Role r WHERE LOWER(r.name) = LOWER(:name)",
-                        Role.class)
-                .setParameter("name", roleName)
+                        "SELECT u FROM User u LEFT JOIN FETCH u.role "
+                                + "WHERE LOWER(u.email) = LOWER(:email) AND u.active = true",
+                        User.class)
+                .setParameter("email", email.trim())
                 .setMaxResults(1)
                 .getResultStream()
                 .findFirst());
     }
 
-    public List<Role> findAllRoles() {
+    public Optional<User> findActiveInternalByEmailIgnoreCase(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
         return executeRead(em -> em.createQuery(
-                        "SELECT r FROM Role r ORDER BY r.id ASC",
-                        Role.class)
+                        "SELECT u FROM User u LEFT JOIN FETCH u.role "
+                                + "WHERE LOWER(u.email) = LOWER(:email) "
+                                + "AND u.active = true AND u.role.internal = true",
+                        User.class)
+                .setParameter("email", email.trim())
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst());
+    }
+
+    public List<User> findActiveDirectors() {
+        return executeRead(em -> em.createQuery(
+                        "SELECT DISTINCT u FROM User u "
+                                + "LEFT JOIN FETCH u.role r "
+                                + "WHERE u.active = true AND UPPER(r.name) = 'DIRECTOR' "
+                                + "ORDER BY u.id ASC",
+                        User.class)
                 .getResultList());
     }
 
-    public List<Category> findCategoriesByIds(List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return List.of();
-        }
-        return executeRead(em -> em.createQuery(
-                        "SELECT c FROM Category c WHERE c.id IN :ids ORDER BY c.id ASC",
-                        Category.class)
-                .setParameter("ids", ids)
-                .getResultList());
+    public List<User> findActiveDirectorsWithCompetencies() {
+        return executeRead(em -> {
+            List<User> directors = em.createQuery(
+                            "SELECT DISTINCT u FROM User u "
+                                    + "LEFT JOIN FETCH u.role r "
+                                    + "LEFT JOIN FETCH u.priorities "
+                                    + "LEFT JOIN FETCH u.categories "
+                                    + "WHERE u.active = true AND UPPER(r.name) = 'DIRECTOR' "
+                                    + "ORDER BY u.id ASC",
+                            User.class)
+                    .getResultList();
+            directors.forEach(this::initializeRelations);
+            return directors;
+        });
     }
 
-    public List<Priority> findPrioritiesByIds(List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return List.of();
-        }
-        return executeRead(em -> em.createQuery(
-                        "SELECT p FROM Priority p WHERE p.id IN :ids ORDER BY p.weightLevel ASC, p.id ASC",
-                        Priority.class)
-                .setParameter("ids", ids)
-                .getResultList());
+    public List<User> findActiveSupportUsersWithCompetencies() {
+        return executeRead(em -> {
+            List<User> supportUsers = em.createQuery(
+                            "SELECT DISTINCT u FROM User u "
+                                    + "LEFT JOIN FETCH u.role r "
+                                    + "LEFT JOIN FETCH u.priorities "
+                                    + "LEFT JOIN FETCH u.categories "
+                                    + "WHERE u.active = true AND UPPER(r.name) IN ('DIRECTOR', 'TECNICO') "
+                                    + "ORDER BY u.id ASC",
+                            User.class)
+                    .getResultList();
+            supportUsers.forEach(this::initializeRelations);
+            return supportUsers;
+        });
     }
 
     public User create(User user) {

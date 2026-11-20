@@ -5,10 +5,6 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Context for the classic {@link TicketState} pattern, delegating lifecycle
- * transitions to the current state implementation and synchronizing {@link Ticket#setStatus(String)}.
- */
 public class TicketStateContext {
 
     private final Ticket ticket;

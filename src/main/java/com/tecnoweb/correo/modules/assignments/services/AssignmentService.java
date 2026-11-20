@@ -1,23 +1,22 @@
 package com.tecnoweb.correo.modules.assignments.services;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
-
 import com.tecnoweb.correo.modules.assignments.repositories.AssignmentRepository;
-import com.tecnoweb.correo.modules.tickets.repositories.TicketRepository;
+import com.tecnoweb.correo.modules.notifications.services.NotificationService;
+import com.tecnoweb.correo.modules.tickets.services.TicketService;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.models.Assignment;
-import com.tecnoweb.correo.shared.infra.db.models.Notification;
 import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import com.tecnoweb.correo.shared.infra.db.models.User;
 import com.tecnoweb.correo.shared.infra.db.models.UserAssignment;
 import com.tecnoweb.correo.shared.infra.email.SMTPService;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 
 public class AssignmentService {
 
@@ -72,20 +71,31 @@ public class AssignmentService {
     };
 
     private final AssignmentRepository assignmentRepository;
-    private final TicketRepository ticketRepository;
+    private final TicketService ticketService;
+    private final UserService userService;
     private final SMTPService smtpService;
+    private final NotificationService notificationService;
 
     public AssignmentService() {
-        this(new AssignmentRepository(), new TicketRepository(), new SMTPService());
+        this(
+                new AssignmentRepository(),
+                new TicketService(),
+                new UserService(),
+                new SMTPService(),
+                new NotificationService());
     }
 
     public AssignmentService(
             AssignmentRepository assignmentRepository,
-            TicketRepository ticketRepository,
-            SMTPService smtpService) {
+            TicketService ticketService,
+            UserService userService,
+            SMTPService smtpService,
+            NotificationService notificationService) {
         this.assignmentRepository = assignmentRepository;
-        this.ticketRepository = ticketRepository;
+        this.ticketService = ticketService;
+        this.userService = userService;
         this.smtpService = smtpService;
+        this.notificationService = notificationService;
     }
 
     public ResponseDTO requestReassignment(CommandDTO command) {
@@ -101,7 +111,7 @@ public class AssignmentService {
                         "Only active TECNICO users can execute SOLICITAR_REASIGNACION.");
             }
 
-            Ticket ticket = ticketRepository.findByIdWithDetails(ticketId)
+            Ticket ticket = ticketService.findByIdWithDetails(ticketId)
                     .orElseThrow(() -> new IllegalArgumentException("Ticket not found with id: " + ticketId));
             validateTicketOpen(ticket);
 
@@ -129,21 +139,18 @@ public class AssignmentService {
             assignment.addParticipant(requester, ROLE_REQUESTER, now);
             assignment.addParticipant(proposedTech, ROLE_ASSIGNED_TECH, now);
 
-            List<User> directors = assignmentRepository.findActiveDirectors();
-            List<Notification> notifications = new ArrayList<>();
-            for (User director : directors) {
-                notifications.add(buildNotification(
-                        director,
-                        "SOLICITUD_REASIGNACION",
-                        "Solicitud de reasignacion en " + ticket.getCode(),
-                        formatUserName(requester) + " solicita reasignar el ticket " + ticket.getCode()
-                                + " a " + formatUserName(proposedTech) + ". Motivo: " + reason,
-                        ticket,
-                        "ticket=" + ticket.getCode() + ";tecnico_propuesto=" + proposedTech.getId()));
-            }
-
-            Assignment created = assignmentRepository.createRequest(assignment, notifications);
+            List<User> directors = userService.findActiveDirectors();
+            Assignment created = assignmentRepository.createRequest(assignment);
             Assignment detailed = assignmentRepository.findByIdWithDetails(created.getId()).orElse(created);
+
+            if (notificationService != null) {
+                notificationService.notifyReassignmentRequested(
+                        detailed,
+                        ticket,
+                        directors,
+                        formatUserName(requester),
+                        formatUserName(proposedTech));
+            }
 
             for (User director : directors) {
                 if (director.getEmail() != null && !director.getEmail().isBlank()) {
@@ -177,7 +184,7 @@ public class AssignmentService {
                         "Only active DIRECTOR users can execute ASIGNAR_TICKET.");
             }
 
-            Ticket ticket = ticketRepository.findByIdWithDetails(ticketId)
+            Ticket ticket = ticketService.findByIdWithDetails(ticketId)
                     .orElseThrow(() -> new IllegalArgumentException("Ticket not found with id: " + ticketId));
             validateTicketOpen(ticket);
 
@@ -197,29 +204,19 @@ public class AssignmentService {
             assignment.addParticipant(director, ROLE_APPROVER, now);
             assignment.addParticipant(targetTech, ROLE_ASSIGNED_TECH, now);
 
-            List<Notification> notifications = new ArrayList<>();
-            notifications.add(buildNotification(
-                    targetTech,
-                    "TICKET_ASIGNADO",
-                    "Ticket asignado: " + ticket.getCode(),
-                    formatUserName(director) + " te ha asignado el ticket " + ticket.getCode()
-                            + ". Motivo: " + effectiveReason,
-                    ticket,
-                    "ticket=" + ticket.getCode() + ";origen=" + ORIGIN_DIRECT_ASSIGNMENT));
-            if (previousTech != null && !previousTech.getId().equals(targetTech.getId())) {
-                notifications.add(buildNotification(
-                        previousTech,
-                        "TICKET_REASIGNADO",
-                        "Ticket reasignado: " + ticket.getCode(),
-                        formatUserName(director) + " reasigno el ticket " + ticket.getCode()
-                                + " a " + formatUserName(targetTech) + ". Motivo: " + effectiveReason,
-                        ticket,
-                        "ticket=" + ticket.getCode() + ";nuevo_tecnico=" + targetTech.getId()));
-            }
-
-            Assignment created = assignmentRepository.createDirectAssignment(
-                    ticketId, targetTechId, assignment, notifications);
+            ticketService.assignTechnician(ticketId, targetTech);
+            Assignment created = assignmentRepository.createDirectAssignment(assignment);
             Assignment detailed = assignmentRepository.findByIdWithDetails(created.getId()).orElse(created);
+
+            if (notificationService != null) {
+                notificationService.notifyReassignmentApproved(
+                        detailed,
+                        ticket,
+                        targetTech,
+                        previousTech,
+                        formatUserName(director),
+                        effectiveReason);
+            }
 
             notifyAssignedParticipants(
                     ticket,
@@ -266,9 +263,10 @@ public class AssignmentService {
                     return CommandInputValidator.errorResponse(
                             "Assignment #" + assignmentId + " does not have a proposed technician.");
                 }
-                User refreshedTech = ticketRepository.findUserById(proposedTech.getId())
+                Long proposedTechId = proposedTech.getId();
+                User refreshedTech = userService.findById(proposedTechId)
                         .orElseThrow(() -> new IllegalArgumentException(
-                                "Proposed technician not found with id: " + proposedTech.getId()));
+                                "Proposed technician not found with id: " + proposedTechId));
                 if (!Boolean.TRUE.equals(refreshedTech.getActive())) {
                     return CommandInputValidator.errorResponse(
                             "Proposed technician with id " + refreshedTech.getId() + " is inactive.");
@@ -280,38 +278,8 @@ public class AssignmentService {
                     ? resolutionReason
                     : (approved ? "Solicitud aprobada por Direccion" : "Solicitud rechazada por Direccion");
 
-            List<Notification> notifications = new ArrayList<>();
             if (approved) {
-                if (proposedTech != null) {
-                    notifications.add(buildNotification(
-                            proposedTech,
-                            "REASIGNACION_APROBADA",
-                            "Ticket asignado: " + ticket.getCode(),
-                            formatUserName(director) + " aprobo la reasignacion del ticket " + ticket.getCode()
-                                    + " a tu cargo. Observacion: " + effectiveReason,
-                            ticket,
-                            "asignacion=" + assignmentId + ";ticket=" + ticket.getCode()));
-                }
-                if (requesterTech != null
-                        && (proposedTech == null || !requesterTech.getId().equals(proposedTech.getId()))) {
-                    notifications.add(buildNotification(
-                            requesterTech,
-                            "REASIGNACION_APROBADA",
-                            "Solicitud aprobada: " + ticket.getCode(),
-                            formatUserName(director) + " aprobo tu solicitud de reasignacion para el ticket "
-                                    + ticket.getCode() + ". Observacion: " + effectiveReason,
-                            ticket,
-                            "asignacion=" + assignmentId + ";ticket=" + ticket.getCode()));
-                }
-            } else if (requesterTech != null) {
-                notifications.add(buildNotification(
-                        requesterTech,
-                        "REASIGNACION_RECHAZADA",
-                        "Solicitud rechazada: " + ticket.getCode(),
-                        formatUserName(director) + " rechazo tu solicitud de reasignacion para el ticket "
-                                + ticket.getCode() + ". Motivo: " + effectiveReason,
-                        ticket,
-                        "asignacion=" + assignmentId + ";ticket=" + ticket.getCode()));
+                ticketService.assignTechnician(ticket.getId(), proposedTech);
             }
 
             assignmentRepository.resolveRequest(
@@ -319,24 +287,39 @@ public class AssignmentService {
                     approved,
                     effectiveReason,
                     director.getId(),
-                    proposedTech == null ? null : proposedTech.getId(),
-                    now,
-                    notifications);
+                    now);
 
             Assignment detailed = assignmentRepository.findByIdWithDetails(assignmentId).orElse(assignment);
 
             if (approved) {
+                if (notificationService != null) {
+                    notificationService.notifyReassignmentApproved(
+                            detailed,
+                            ticket,
+                            proposedTech,
+                            requesterTech,
+                            formatUserName(director),
+                            effectiveReason);
+                }
                 notifyAssignedParticipants(ticket, proposedTech, requesterTech, director, effectiveReason);
-            } else if (requesterTech != null
-                    && requesterTech.getEmail() != null
-                    && !requesterTech.getEmail().isBlank()) {
-                smtpService.sendReassignmentRejected(
-                        requesterTech.getEmail(),
-                        assignmentId,
-                        ticket.getCode(),
-                        ticket.getSubject(),
-                        formatUserName(director),
-                        effectiveReason);
+            } else {
+                if (notificationService != null) {
+                    notificationService.notifyReassignmentRejected(
+                            ticket,
+                            requesterTech,
+                            effectiveReason);
+                }
+                if (requesterTech != null
+                        && requesterTech.getEmail() != null
+                        && !requesterTech.getEmail().isBlank()) {
+                    smtpService.sendReassignmentRejected(
+                            requesterTech.getEmail(),
+                            assignmentId,
+                            ticket.getCode(),
+                            ticket.getSubject(),
+                            formatUserName(director),
+                            effectiveReason);
+                }
             }
 
             String title = approved ? "Reasignacion Aprobada" : "Reasignacion Rechazada";
@@ -380,7 +363,7 @@ public class AssignmentService {
     }
 
     private User resolveActiveSender(String senderEmail) {
-        return ticketRepository.findActiveUserByEmail(senderEmail)
+        return userService.findActiveByEmail(senderEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + senderEmail));
     }
 
@@ -392,7 +375,7 @@ public class AssignmentService {
     }
 
     private User resolveValidTargetTechnician(long targetTechId, User currentTech) {
-        User target = ticketRepository.findUserById(targetTechId)
+        User target = userService.findById(targetTechId)
                 .orElseThrow(() -> new IllegalArgumentException("Technician not found with id: " + targetTechId));
         if (!Boolean.TRUE.equals(target.getActive())) {
             throw new IllegalArgumentException("Target technician is inactive with id: " + targetTechId);
@@ -452,24 +435,6 @@ public class AssignmentService {
         }
     }
 
-    private Notification buildNotification(
-            User recipient,
-            String type,
-            String title,
-            String message,
-            Ticket ticket,
-            String data) {
-        Notification notification = new Notification();
-        notification.setUser(recipient);
-        notification.setType(type);
-        notification.setTitle(truncate(title, 191));
-        notification.setMessage(message);
-        notification.setTicket(ticket);
-        notification.setData(truncate(data, 255));
-        notification.setRead(Boolean.FALSE);
-        return notification;
-    }
-
     private User findParticipantUser(Assignment assignment, String role) {
         if (assignment == null || assignment.getParticipants() == null) {
             return null;
@@ -521,13 +486,5 @@ public class AssignmentService {
         String lastName = CommandInputValidator.nullSafe(user.getLastName()).trim();
         String fullName = (firstName + " " + lastName).trim();
         return fullName.isEmpty() ? CommandInputValidator.nullSafe(user.getEmail()) : fullName;
-    }
-
-    private String truncate(String value, int maxLength) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
     }
 }

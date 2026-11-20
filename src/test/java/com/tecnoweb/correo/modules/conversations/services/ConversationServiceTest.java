@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.modules.conversations.repositories.ConversationRepository;
+import com.tecnoweb.correo.modules.users.repositories.UserRepository;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.command.Lexer;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
@@ -38,7 +40,19 @@ class ConversationServiceTest {
                 buildConversation(2L, student, false, "TCK-00001"),
                 buildConversation(3L, director, false, null),
                 buildConversation(4L, student, false, null)));
-        service = new ConversationService(repository);
+        UserService userService = new UserService(
+                new UserRepository(() -> null) {
+                    @Override
+                    public Optional<User> findActiveByEmailIgnoreCase(String email) {
+                        return List.of(director, student).stream()
+                                .filter(user -> user.getEmail().equalsIgnoreCase(email))
+                                .findFirst();
+                    }
+                },
+                null,
+                null,
+                null);
+        service = new ConversationService(repository, userService);
     }
 
     @Test
@@ -110,6 +124,7 @@ class ConversationServiceTest {
         user.setEmail(email);
         user.setName("Nombre" + id);
         user.setRole(role);
+        user.setActive(true);
         return user;
     }
 
@@ -135,13 +150,6 @@ class ConversationServiceTest {
         FakeRepo(List<Conversation> all) {
             super(() -> null);
             this.all = all;
-        }
-
-        @Override
-        public Optional<User> findActiveUserWithRole(String email) {
-            return List.of(director, student).stream()
-                    .filter(user -> user.getEmail().equalsIgnoreCase(email))
-                    .findFirst();
         }
 
         @Override

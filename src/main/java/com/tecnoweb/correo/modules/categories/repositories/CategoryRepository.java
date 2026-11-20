@@ -10,9 +10,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for {@link Category} entities mapped to table {@code categoria}.
- */
 public class CategoryRepository {
 
     private final Supplier<EntityManager> entityManagerSupplier;
@@ -43,6 +40,17 @@ public class CategoryRepository {
 
     public Optional<Category> findById(Long id) {
         return executeRead(em -> Optional.ofNullable(em.find(Category.class, id)));
+    }
+
+    public List<Category> findByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return executeRead(em -> em.createQuery(
+                        "SELECT c FROM Category c WHERE c.id IN :ids ORDER BY c.id ASC",
+                        Category.class)
+                .setParameter("ids", ids)
+                .getResultList());
     }
 
     public Optional<Category> findByNameIgnoreCase(String name) {
@@ -111,4 +119,3 @@ public class CategoryRepository {
         }
     }
 }
-
