@@ -20,21 +20,139 @@ public class SmtpSocketClient {
 
     private static final int SMTP_TIMEOUT_MS = 10_000;
 
+    public enum DeliveryStatus {
+        SUCCESS,
+        TRANSIENT_ERROR,
+        PERMANENT_ERROR
+    }
+
+    public record DeliveryResult(DeliveryStatus status, String errorMessage) {
+        public static DeliveryResult success() {
+            return new DeliveryResult(DeliveryStatus.SUCCESS, null);
+        }
+
+        public static DeliveryResult transientError(String errorMessage) {
+            return new DeliveryResult(DeliveryStatus.TRANSIENT_ERROR, errorMessage);
+        }
+
+        public static DeliveryResult permanentError(String errorMessage) {
+            return new DeliveryResult(DeliveryStatus.PERMANENT_ERROR, errorMessage);
+        }
+
+        public boolean isSuccess() {
+            return status == DeliveryStatus.SUCCESS;
+        }
+
+        public boolean isPermanentError() {
+            return status == DeliveryStatus.PERMANENT_ERROR;
+        }
+    }
+
+    private static class SmtpPermanentException extends IOException {
+        SmtpPermanentException(String message) {
+            super(message);
+        }
+    }
+
+    private static class SmtpSession implements AutoCloseable {
+        private Socket socket;
+        private BufferedReader reader;
+        private DataOutputStream writer;
+
+        void connect(String host, int port) throws IOException {
+            if (host == null || host.isBlank()) {
+                throw new UnknownHostException("MAIL_HOST no configurado");
+            }
+            socket = new Socket();
+            socket.connect(new InetSocketAddress(host, port), SMTP_TIMEOUT_MS);
+            socket.setSoTimeout(SMTP_TIMEOUT_MS);
+            reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+            writer = new DataOutputStream(socket.getOutputStream());
+            readResponse();
+        }
+
+        void writeCommand(String command) throws IOException {
+            writer.writeBytes(command);
+            readResponse();
+        }
+
+        String readResponse() throws IOException {
+            String response = reader.readLine();
+            if (response == null) {
+                throw new IOException("Conexion cerrada inesperadamente por el servidor SMTP");
+            }
+            if (response.startsWith("550") || response.startsWith("553") || response.startsWith("501")) {
+                throw new SmtpPermanentException("Destinatario rechazado: " + response);
+            }
+            if (response.startsWith("4") || response.startsWith("5")) {
+                throw new IOException("Respuesta de error del servidor SMTP: " + response);
+            }
+            return response;
+        }
+
+        @Override
+        public void close() {
+            try {
+                if (writer != null) {
+                    try {
+                        writer.writeBytes("QUIT\r\n");
+                        if (reader != null) {
+                            reader.readLine();
+                        }
+                    } catch (IOException e) {
+                        AppLogger.warning("SMTP", "No se pudo enviar QUIT: " + e.getMessage());
+                    }
+                    writer.close();
+                }
+                if (reader != null) {
+                    reader.close();
+                }
+                if (socket != null) {
+                    socket.close();
+                }
+            } catch (IOException e) {
+                AppLogger.warning("SMTP", "Error al cerrar conexion: " + e.getMessage());
+            } finally {
+                writer = null;
+                reader = null;
+                socket = null;
+            }
+        }
+    }
+
     private final MailCredentials credentials;
-    private Socket socket;
-    private BufferedReader reader;
-    private DataOutputStream writer;
 
     public SmtpSocketClient(MailCredentials credentials) {
         this.credentials = credentials;
     }
 
+    public DeliveryResult deliver(QueuedEmail email) {
+        if (email == null) {
+            return DeliveryResult.permanentError("QueuedEmail nulo");
+        }
+        if (email.hasInlineImage()) {
+            return deliverWithInlineImage(
+                    email.getRecipientEmail(),
+                    email.getSubject(),
+                    email.getHtmlBody(),
+                    email.getInlineImageBase64(),
+                    email.getInlineContentId());
+        }
+        return deliverStandardOrThread(
+                email.getRecipientEmail(),
+                email.getCcEmails(),
+                email.getSubject(),
+                email.getHtmlBody(),
+                email.getMessageId(),
+                email.getInReplyToMessageId());
+    }
+
     public void sendEmail(String destinatario, String asunto, String cuerpo) {
-        sendEmailInternal(destinatario, List.of(), asunto, cuerpo, null, null);
+        deliverStandardOrThread(destinatario, List.of(), asunto, cuerpo, null, null);
     }
 
     public boolean sendEmailWithMessageId(String destinatario, String asunto, String cuerpo, String messageId) {
-        return sendEmailInternal(destinatario, List.of(), asunto, cuerpo, messageId, null);
+        return deliverStandardOrThread(destinatario, List.of(), asunto, cuerpo, messageId, null).isSuccess();
     }
 
     public boolean sendEmailWithMessageId(
@@ -43,7 +161,7 @@ public class SmtpSocketClient {
             String asunto,
             String cuerpo,
             String messageId) {
-        return sendEmailInternal(destinatario, ccDestinatarios, asunto, cuerpo, messageId, null);
+        return deliverStandardOrThread(destinatario, ccDestinatarios, asunto, cuerpo, messageId, null).isSuccess();
     }
 
     public boolean sendEmailInThread(
@@ -53,38 +171,86 @@ public class SmtpSocketClient {
             String cuerpo,
             String messageId,
             String inReplyToMessageId) {
-        return sendEmailInternal(destinatario, ccDestinatarios, asunto, cuerpo, messageId, inReplyToMessageId);
+        return deliverStandardOrThread(
+                destinatario, ccDestinatarios, asunto, cuerpo, messageId, inReplyToMessageId).isSuccess();
     }
 
-    private boolean sendEmailInternal(
+    public void sendEmailWithInlineImage(
+            String destinatario,
+            String asunto,
+            String cuerpo,
+            String imageBase64,
+            String contentId) {
+        deliverWithInlineImage(destinatario, asunto, cuerpo, imageBase64, contentId);
+    }
+
+    private DeliveryResult deliverStandardOrThread(
             String destinatario,
             List<String> ccDestinatarios,
             String asunto,
             String cuerpo,
             String messageId,
             String inReplyToMessageId) {
+        if (credentials == null) {
+            return DeliveryResult.transientError("Credenciales SMTP no inicializadas");
+        }
         long startedAt = System.currentTimeMillis();
         List<String> cleanCc = sanitizeCcRecipients(destinatario, ccDestinatarios);
-        try {
-            connect();
-            sendHELO();
-            sendMailFrom();
-            sendRcptTo(destinatario);
+        try (SmtpSession session = new SmtpSession()) {
+            session.connect(credentials.getMailHost(), credentials.getPortSmtp());
+            session.writeCommand("HELO " + credentials.getMailHost() + "\r\n");
+            session.writeCommand("MAIL FROM:<" + credentials.getMailEmail() + ">\r\n");
+            session.writeCommand("RCPT TO:<" + destinatario + ">\r\n");
             for (String cc : cleanCc) {
-                sendRcptTo(cc);
+                session.writeCommand("RCPT TO:<" + cc + ">\r\n");
             }
-            sendData(destinatario, cleanCc, asunto, cuerpo, messageId, inReplyToMessageId);
+            sendData(session, destinatario, cleanCc, asunto, cuerpo, messageId, inReplyToMessageId);
             String ccLog = cleanCc.isEmpty() ? "" : " (CC: " + String.join(", ", cleanCc) + ")";
             AppLogger.info("SMTP", "Correo enviado a " + destinatario + ccLog + " en " + elapsed(startedAt) + "ms");
-            return true;
+            return DeliveryResult.success();
+        } catch (SmtpPermanentException e) {
+            AppLogger.error("SMTP", "Error permanente al enviar correo a " + destinatario + ": " + e.getMessage());
+            return DeliveryResult.permanentError(e.getMessage());
         } catch (UnknownHostException e) {
-            AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
-            return false;
+            String msg = "No se pudo conectar con el servidor: " + credentials.getMailHost();
+            AppLogger.error("SMTP", msg);
+            return DeliveryResult.transientError(msg);
         } catch (IOException e) {
-            AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + e.getMessage());
-            return false;
-        } finally {
-            disconnect();
+            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + msg);
+            return DeliveryResult.transientError(msg);
+        }
+    }
+
+    private DeliveryResult deliverWithInlineImage(
+            String destinatario,
+            String asunto,
+            String cuerpo,
+            String imageBase64,
+            String contentId) {
+        if (credentials == null) {
+            return DeliveryResult.transientError("Credenciales SMTP no inicializadas");
+        }
+        long startedAt = System.currentTimeMillis();
+        try (SmtpSession session = new SmtpSession()) {
+            session.connect(credentials.getMailHost(), credentials.getPortSmtp());
+            session.writeCommand("HELO " + credentials.getMailHost() + "\r\n");
+            session.writeCommand("MAIL FROM:<" + credentials.getMailEmail() + ">\r\n");
+            session.writeCommand("RCPT TO:<" + destinatario + ">\r\n");
+            sendDataWithInlineImage(session, asunto, cuerpo, imageBase64, contentId);
+            AppLogger.info("SMTP", "Correo con imagen enviado a " + destinatario + " en " + elapsed(startedAt) + "ms");
+            return DeliveryResult.success();
+        } catch (SmtpPermanentException e) {
+            AppLogger.error("SMTP", "Error permanente al enviar correo a " + destinatario + ": " + e.getMessage());
+            return DeliveryResult.permanentError(e.getMessage());
+        } catch (UnknownHostException e) {
+            String msg = "No se pudo conectar con el servidor: " + credentials.getMailHost();
+            AppLogger.error("SMTP", msg);
+            return DeliveryResult.transientError(msg);
+        } catch (IOException e) {
+            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + msg);
+            return DeliveryResult.transientError(msg);
         }
     }
 
@@ -108,64 +274,15 @@ public class SmtpSocketClient {
         return result;
     }
 
-    public void sendEmailWithInlineImage(String destinatario, String asunto, String cuerpo, String imageBase64, String contentId) {
-        long startedAt = System.currentTimeMillis();
-        try {
-            connect();
-            sendHELO();
-            sendMailFrom();
-            sendRcptTo(destinatario);
-            sendDataWithInlineImage(asunto, cuerpo, imageBase64, contentId);
-            AppLogger.info("SMTP", "Correo con imagen enviado a " + destinatario + " en " + elapsed(startedAt) + "ms");
-        } catch (UnknownHostException e) {
-            AppLogger.error("SMTP", "No se pudo conectar con el servidor: " + credentials.getMailHost());
-        } catch (IOException e) {
-            AppLogger.error("SMTP", "Error al enviar correo a " + destinatario + ": " + e.getMessage());
-        } finally {
-            disconnect();
-        }
-    }
-
-    private void connect() throws UnknownHostException, IOException {
-        socket = new Socket();
-        socket.connect(new InetSocketAddress(credentials.getMailHost(), credentials.getPortSmtp()), SMTP_TIMEOUT_MS);
-        socket.setSoTimeout(SMTP_TIMEOUT_MS);
-        reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-        writer = new DataOutputStream(socket.getOutputStream());
-        readResponse();
-    }
-
-    private void sendHELO() throws IOException {
-        String command = "HELO " + credentials.getMailHost() + "\r\n";
-        writer.writeBytes(command);
-        readResponse();
-    }
-
-    private void sendMailFrom() throws IOException {
-        String command = "MAIL FROM:<" + credentials.getMailEmail() + ">\r\n";
-        writer.writeBytes(command);
-        readResponse();
-    }
-
-    private void sendRcptTo(String destinatario) throws IOException {
-        String command = "RCPT TO:<" + destinatario + ">\r\n";
-        writer.writeBytes(command);
-        String response = readResponse();
-        if (response != null && response.startsWith("550")) {
-            throw new IOException("Destinatario rechazado: " + response);
-        }
-    }
-
     private void sendData(
+            SmtpSession session,
             String destinatario,
             List<String> ccDestinatarios,
             String asunto,
             String cuerpo,
             String messageId,
             String inReplyToMessageId) throws IOException {
-        String command = "DATA\r\n";
-        writer.writeBytes(command);
-        readResponse();
+        session.writeCommand("DATA\r\n");
 
         StringBuilder message = new StringBuilder();
         if (credentials != null && credentials.getMailEmail() != null && !credentials.getMailEmail().isBlank()) {
@@ -199,14 +316,16 @@ public class SmtpSocketClient {
         message.append(encodeMimeBase64(cuerpo.getBytes(StandardCharsets.UTF_8)));
         message.append("\r\n.\r\n");
 
-        writer.writeBytes(message.toString());
-        readResponse();
+        session.writeCommand(message.toString());
     }
 
-    private void sendDataWithInlineImage(String asunto, String cuerpo, String imageBase64, String contentId) throws IOException {
-        String command = "DATA\r\n";
-        writer.writeBytes(command);
-        readResponse();
+    private void sendDataWithInlineImage(
+            SmtpSession session,
+            String asunto,
+            String cuerpo,
+            String imageBase64,
+            String contentId) throws IOException {
+        session.writeCommand("DATA\r\n");
 
         String boundary = "----=_TecnoWebCorreo_" + System.currentTimeMillis();
         String cleanBase64 = imageBase64 == null ? "" : imageBase64.replaceAll("\\s", "");
@@ -235,46 +354,11 @@ public class SmtpSocketClient {
         message.append("--").append(boundary).append("--\r\n");
         message.append(".\r\n");
 
-        writer.writeBytes(message.toString());
-        readResponse();
-    }
-
-    private String readResponse() throws IOException {
-        String response = reader.readLine();
-        if (response != null && (response.startsWith("550") || response.startsWith("553"))) {
-            throw new IOException("Destinatario rechazado: " + response);
-        }
-        return response;
+        session.writeCommand(message.toString());
     }
 
     private String encodeMimeBase64(byte[] bytes) {
         return Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(bytes);
-    }
-
-    private void disconnect() {
-        try {
-            if (writer != null) {
-                try {
-                    writer.writeBytes("QUIT\r\n");
-                    readResponse();
-                } catch (IOException e) {
-                    AppLogger.warning("SMTP", "No se pudo enviar QUIT: " + e.getMessage());
-                }
-                writer.close();
-            }
-            if (reader != null) {
-                reader.close();
-            }
-            if (socket != null) {
-                socket.close();
-            }
-        } catch (IOException e) {
-            AppLogger.warning("SMTP", "Error al cerrar conexion: " + e.getMessage());
-        } finally {
-            writer = null;
-            reader = null;
-            socket = null;
-        }
     }
 
     private long elapsed(long startedAt) {

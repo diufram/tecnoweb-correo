@@ -45,17 +45,27 @@ public class SMTPService {
     private static final String DANGER_700 = "#b91c1c";
     private static final String DANGER_800 = "#991b1b";
 
-    private final SmtpSocketClient smtpSocketClient;
+    private final SmtpFifoQueue smtpFifoQueue;
     private final String mailHost;
 
     public SMTPService() {
-        this(new MailCredentials());
+        this(new MailCredentials(), SmtpFifoQueue.getInstance());
     }
 
     public SMTPService(MailCredentials credentials) {
-        this.smtpSocketClient = new SmtpSocketClient(credentials);
+        this(credentials, new SmtpFifoQueue(new SmtpSocketClient(credentials)));
+    }
+
+    public SMTPService(MailCredentials credentials, SmtpFifoQueue smtpFifoQueue) {
+        this.smtpFifoQueue = smtpFifoQueue != null
+                ? smtpFifoQueue
+                : new SmtpFifoQueue(new SmtpSocketClient(credentials));
         String host = credentials != null ? credentials.getMailHost() : null;
         this.mailHost = (host == null || host.isBlank()) ? "helpdesk.local" : host.trim();
+    }
+
+    public SmtpFifoQueue getMailQueue() {
+        return smtpFifoQueue;
     }
 
     public void sendResponse(String email, ResponseDTO content) {
@@ -67,35 +77,50 @@ public class SMTPService {
             sendErrorText(email, content.getError());
             return;
         }
-        smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Respuesta del sistema", renderResponse(content));
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                email,
+                SYSTEM_TITLE + " - Respuesta del sistema",
+                renderResponse(content)));
     }
 
     public void sendErrorText(String email, String errorMessage) {
-        smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Error", renderError(errorMessage));
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                email,
+                SYSTEM_TITLE + " - Error",
+                renderError(errorMessage)));
     }
 
     public void sendUnauthorized(String email) {
-        smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Acceso denegado", renderUnauthorized());
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                email,
+                SYSTEM_TITLE + " - Acceso denegado",
+                renderUnauthorized()));
     }
 
     public void sendHelp(String email) {
-        smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Ayuda de Comandos", renderHelp());
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                email,
+                SYSTEM_TITLE + " - Ayuda de Comandos",
+                renderHelp()));
     }
 
     public void sendInvalidCommand(String email, String rawSubject, String detail) {
-        smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Comando invalido", renderInvalidCommand(rawSubject, detail));
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                email,
+                SYSTEM_TITLE + " - Comando invalido",
+                renderInvalidCommand(rawSubject, detail)));
     }
 
     /**
-     * Sends the initial thread-opening email to the ticket requester and returns
-     * the generated RFC 5322 {@code Message-ID} if delivery succeeded.
+     * Enqueues the initial thread-opening email to the ticket requester in the FIFO queue and returns
+     * the generated RFC 5322 {@code Message-ID}.
      */
     public String sendTicketThreadOpened(String recipientEmail, String ticketCode, String ticketSubject) {
         return sendTicketThreadOpened(recipientEmail, List.of(), ticketCode, ticketSubject);
     }
 
     /**
-     * Sends the initial thread-opening email to the ticket requester (To) and observing
+     * Enqueues the initial thread-opening email to the ticket requester (To) and observing
      * technical/director users (Cc) sharing a single RFC 5322 {@code Message-ID}.
      */
     public String sendTicketThreadOpened(
@@ -128,14 +153,14 @@ public class SMTPService {
                 body
         );
 
-        boolean sent = smtpSocketClient.sendEmailWithMessageId(recipientEmail, ccEmails, emailSubject, html, messageId);
-        return sent ? messageId : null;
+        smtpFifoQueue.enqueue(QueuedEmail.withMessageId(recipientEmail, ccEmails, emailSubject, html, messageId));
+        return messageId;
     }
 
     /**
-     * Sends a support reply chained to an existing ticket email thread (using
+     * Enqueues a support reply chained to an existing ticket email thread (using
      * {@code In-Reply-To} and {@code References}) and returns the newly generated
-     * RFC 5322 {@code Message-ID} if delivery succeeded.
+     * RFC 5322 {@code Message-ID}.
      */
     public String sendTicketSupportReply(
             String recipientEmail,
@@ -172,9 +197,9 @@ public class SMTPService {
                 body
         );
 
-        boolean sent = smtpSocketClient.sendEmailInThread(
-                recipientEmail, ccEmails, emailSubject, html, messageId, threadMessageId);
-        return sent ? messageId : null;
+        smtpFifoQueue.enqueue(QueuedEmail.inThread(
+                recipientEmail, ccEmails, emailSubject, html, messageId, threadMessageId));
+        return messageId;
     }
 
     /**
@@ -220,9 +245,9 @@ public class SMTPService {
                 body
         );
 
-        boolean sent = smtpSocketClient.sendEmailInThread(
-                recipientEmail, List.of(), emailSubject, html, messageId, threadMessageId);
-        return sent ? messageId : null;
+        smtpFifoQueue.enqueue(QueuedEmail.inThread(
+                recipientEmail, List.of(), emailSubject, html, messageId, threadMessageId));
+        return messageId;
     }
 
     /**
@@ -259,7 +284,10 @@ public class SMTPService {
                 WARNING_700,
                 WARNING_100,
                 body);
-        smtpSocketClient.sendEmail(directorEmail, SYSTEM_TITLE + " - Solicitud de reasignacion " + ticketCode, html);
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                directorEmail,
+                SYSTEM_TITLE + " - Solicitud de reasignacion " + ticketCode,
+                html));
     }
 
     /**
@@ -299,7 +327,10 @@ public class SMTPService {
                 PRIMARY_700,
                 PRIMARY_100,
                 body);
-        smtpSocketClient.sendEmail(recipientEmail, SYSTEM_TITLE + " - Asignacion de ticket " + ticketCode, html);
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                recipientEmail,
+                SYSTEM_TITLE + " - Asignacion de ticket " + ticketCode,
+                html));
     }
 
     /**
@@ -331,7 +362,10 @@ public class SMTPService {
                 DANGER_700,
                 DANGER_100,
                 body);
-        smtpSocketClient.sendEmail(requesterEmail, SYSTEM_TITLE + " - Reasignacion rechazada " + ticketCode, html);
+        smtpFifoQueue.enqueue(QueuedEmail.standard(
+                requesterEmail,
+                SYSTEM_TITLE + " - Reasignacion rechazada " + ticketCode,
+                html));
     }
 
     public void sendTestMessage(String email) {
@@ -345,7 +379,7 @@ public class SMTPService {
                 PRIMARY_100,
                 body
         );
-        smtpSocketClient.sendEmail(email, SYSTEM_TITLE + " - Prueba de correo", html);
+        smtpFifoQueue.enqueue(QueuedEmail.standard(email, SYSTEM_TITLE + " - Prueba de correo", html));
     }
 
     private String wrap(
