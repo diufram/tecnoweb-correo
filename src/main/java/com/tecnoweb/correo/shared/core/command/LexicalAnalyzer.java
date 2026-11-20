@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.shared.core.command;
 
+import com.tecnoweb.correo.modules.assignments.services.AssignmentService;
 import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.conversations.services.ConversationService;
 import com.tecnoweb.correo.modules.faq.services.BotService;
@@ -35,6 +36,7 @@ public class LexicalAnalyzer {
     private final RoleService roleService;
     private final UserService userService;
     private final TicketService ticketService;
+    private final AssignmentService assignmentService;
     private final BotService botService;
     private final FaqService faqService;
     private final ConversationService conversationService;
@@ -134,11 +136,28 @@ public class LexicalAnalyzer {
             ConversationService conversationService,
             SMTPService smtpService,
             Supplier<EntityManager> entityManagerSupplier) {
+        this(categoryService, priorityService, roleService, userService, ticketService, new AssignmentService(),
+                botService, faqService, conversationService, smtpService, entityManagerSupplier);
+    }
+
+    public LexicalAnalyzer(
+            CategoryService categoryService,
+            PriorityService priorityService,
+            RoleService roleService,
+            UserService userService,
+            TicketService ticketService,
+            AssignmentService assignmentService,
+            BotService botService,
+            FaqService faqService,
+            ConversationService conversationService,
+            SMTPService smtpService,
+            Supplier<EntityManager> entityManagerSupplier) {
         this.categoryService = categoryService;
         this.priorityService = priorityService;
         this.roleService = roleService;
         this.userService = userService;
         this.ticketService = ticketService;
+        this.assignmentService = assignmentService;
         this.botService = botService;
         this.faqService = faqService;
         this.conversationService = conversationService;
@@ -167,6 +186,10 @@ public class LexicalAnalyzer {
                 Map.entry("TICKET_RESPONSE", ticketService::respondFromCommand),
                 Map.entry("RESOLVER_TICKET", ticketService::resolveFromCommand),
                 Map.entry("CERRAR_TICKET", ticketService::closeFromCommand),
+                Map.entry("SOLICITAR_REASIGNACION", assignmentService::requestReassignment),
+                Map.entry("ASIGNAR_TICKET", assignmentService::assignDirect),
+                Map.entry("RESOLVER_REASIGNACION", assignmentService::resolveRequest),
+                Map.entry("LIST_ASIGNACION", assignmentService::list),
                 Map.entry("BOT_PREGUNTAR", botService::ask),
                 Map.entry("BOT_RESUELTO", botService::markResolved),
                 Map.entry("LIST_FAQ", faqService::list),
@@ -603,6 +626,46 @@ public class LexicalAnalyzer {
                 case "CERRAR_TICKET" -> {
                     CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), TicketService.CLOSE_SIGNATURE);
                     CommandInputValidator.requirePositiveLong(command, "id", TicketService.CLOSE_SIGNATURE);
+                }
+                case "SOLICITAR_REASIGNACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.REQUEST_ALLOWED_KEYS, AssignmentService.REQUEST_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "ticket", AssignmentService.REQUEST_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "tecnico", AssignmentService.REQUEST_SIGNATURE);
+                    CommandInputValidator.requireString(
+                            command, "motivo", AssignmentService.MAX_REASON_LENGTH, AssignmentService.REQUEST_SIGNATURE);
+                }
+                case "ASIGNAR_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.ASSIGN_ALLOWED_KEYS, AssignmentService.ASSIGN_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "ticket", AssignmentService.ASSIGN_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "tecnico", AssignmentService.ASSIGN_SIGNATURE);
+                    String reason = CommandInputValidator.optionalString(
+                            command, "motivo", AssignmentService.ASSIGN_SIGNATURE);
+                    if (reason != null && reason.length() > AssignmentService.MAX_REASON_LENGTH) {
+                        throw new IllegalArgumentException(
+                                "Parameter 'motivo' exceeds maximum length of "
+                                        + AssignmentService.MAX_REASON_LENGTH + " characters.");
+                    }
+                }
+                case "RESOLVER_REASIGNACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.RESOLVE_ALLOWED_KEYS, AssignmentService.RESOLVE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "id", AssignmentService.RESOLVE_SIGNATURE);
+                    CommandInputValidator.requireBoolean(command, "aprobada", AssignmentService.RESOLVE_SIGNATURE);
+                    String reason = CommandInputValidator.optionalString(
+                            command, "motivo", AssignmentService.RESOLVE_SIGNATURE);
+                    if (reason != null && reason.length() > AssignmentService.MAX_REASON_LENGTH) {
+                        throw new IllegalArgumentException(
+                                "Parameter 'motivo' exceeds maximum length of "
+                                        + AssignmentService.MAX_REASON_LENGTH + " characters.");
+                    }
+                }
+                case "LIST_ASIGNACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, AssignmentService.LIST_ALLOWED_KEYS, AssignmentService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalString(command, "estado", AssignmentService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalPositiveLong(command, "ticket", AssignmentService.LIST_SIGNATURE);
                 }
                 case "BOT_PREGUNTAR" -> {
                     CommandInputValidator.rejectUnknownKeys(

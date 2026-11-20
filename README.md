@@ -87,16 +87,70 @@ HELP[]
 
 ### Tickets
 
-Lista los tickets.
+Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas.
 
 ```text
 LIST_TICKET[]
 ```
 
-Detalle de un ticket y sus mensajes paginados (limit max 50).
+Detalle de un ticket y sus mensajes paginados (`page` defecto 1, `limit` defecto 10, max 50).
 
 ```text
 SHOW_TICKET[id=1, page=1, limit=10]
+```
+
+Abre un ticket para el remitente (debe tener rol externo `es_interno=false`), asigna al primer `DIRECTOR` o `TECNICO` competente, abre el hilo de correo compartido y vincula automaticamente la ultima conversacion del bot si existe (`conversacion` opcional; acepta `categoria` o `categorias` como arreglo `int[]`).
+
+```text
+INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=[1,2], prioridad=1]
+```
+
+Responde un ticket como soporte (`DIRECTOR` o `TECNICO` asignado), cambia el estado a `ESPERANDO_POR_CLIENTE`, registra el mensaje y responde en el hilo de correo del solicitante (`response` hasta 2000 caracteres).
+
+```text
+TICKET_RESPONSE[id=1, response="Ya revisamos el laboratorio, por favor verifica el acceso."]
+```
+
+Marca un ticket como `RESUELTO` y registra `fecha_resuelto` (solo usuarios internos `es_interno=true`).
+
+```text
+RESOLVER_TICKET[id=1]
+```
+
+Cierra definitivamente un ticket (`CERRADO`) y registra `fecha_cierre` (solo usuarios internos `es_interno=true`).
+
+```text
+CERRAR_TICKET[id=1]
+```
+
+### Asignaciones y reasignaciones de tickets
+
+Solicita la reasignacion de un ticket a otro tecnico (solo el `TECNICO` actualmente asignado al ticket). Crea un tramite `SOLICITUD_TECNICO` en estado `PENDIENTE` y notifica a los `DIRECTOR` activos.
+
+```text
+SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo="Requiere especialista en redes"]
+```
+
+Asigna o reasigna directamente un ticket a un tecnico (solo `DIRECTOR`). Crea un tramite `ASIGNACION_DIRECTA` en estado `APROBADA`, actualiza el tecnico asignado de inmediato y notifica a los tecnicos involucrados (`motivo` opcional).
+
+```text
+ASIGNAR_TICKET[ticket=1, tecnico=3, motivo="Redistribucion de carga"]
+```
+
+Aprueba (`aprobada=true`) o rechaza (`aprobada=false`) una solicitud pendiente de reasignacion (solo `DIRECTOR`, `motivo` opcional). Si se aprueba, reasigna el ticket al tecnico propuesto.
+
+```text
+RESOLVER_REASIGNACION[id=5, aprobada=true, motivo="Aprobado por especialidad"]
+```
+
+Lista los tramites de asignacion/reasignacion (solo roles internos: `DIRECTOR` ve todos; `TECNICO` solo donde participa). Filtros opcionales: `estado="PENDIENTE"|"APROBADA"|"RECHAZADA"` y `ticket=1`.
+
+```text
+LIST_ASIGNACION[]
+```
+
+```text
+LIST_ASIGNACION[estado="PENDIENTE", ticket=1]
 ```
 
 ### Bot de ayuda
@@ -119,10 +173,10 @@ Marcar tu ultima conversacion como resuelta por el bot:
 BOT_RESUELTO[]
 ```
 
-Abrir un ticket (se vincula tu ultima conversacion con el bot):
+Abrir un ticket si el bot no resolvio tu problema (se vincula tu ultima conversacion si existe):
 
 ```text
-INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=1, prioridad=1]
+INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=[1,2], prioridad=1]
 ```
 
 ### Conversaciones y auditoria del bot

@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.shared.infra.db.models;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -8,13 +9,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
-@Table(name = "ticket_reasignaciones")
-public class TicketReassignment {
+@Table(name = "asignacion")
+public class Assignment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,53 +28,52 @@ public class TicketReassignment {
     @JoinColumn(name = "ticket_id", nullable = false)
     private Ticket ticket;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "solicitante_id", nullable = false)
-    private User requester;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "tecnico_anterior_id")
-    private User previousTechnician;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "tecnico_propuesto_id", nullable = false)
-    private User proposedTechnician;
-
-    @Column(name = "motivo", nullable = false, columnDefinition = "TEXT")
-    private String reason;
-
-    @Column(name = "estado", nullable = false, length = 30)
+    @Column(name = "estado", nullable = false, length = 20)
     private String status = "PENDIENTE";
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "revisado_por")
-    private User reviewedBy;
+    @Column(name = "tipo_origen", nullable = false, length = 30)
+    private String originType;
+
+    @Column(name = "motivo_solicitud", columnDefinition = "TEXT")
+    private String requestReason;
 
     @Column(name = "motivo_resolucion", columnDefinition = "TEXT")
     private String resolutionReason;
 
     @Column(
-            name = "fecha_solicitud",
+            name = "fecha_creacion",
             nullable = false,
             updatable = false,
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
     )
-    private LocalDateTime requestedAt;
+    private LocalDateTime createdAt;
 
     @Column(name = "fecha_resolucion", columnDefinition = "TIMESTAMP")
     private LocalDateTime resolvedAt;
 
-    public TicketReassignment() {
+    @OneToMany(mappedBy = "assignment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<UserAssignment> participants = new ArrayList<>();
+
+    public Assignment() {
     }
 
     @PrePersist
     protected void onCreate() {
-        if (this.requestedAt == null) {
-            this.requestedAt = LocalDateTime.now();
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
         }
         if (this.status == null || this.status.isBlank()) {
             this.status = "PENDIENTE";
         }
+    }
+
+    public void addParticipant(User user, String participationRole, LocalDateTime actionAt) {
+        UserAssignment participant = new UserAssignment();
+        participant.setAssignment(this);
+        participant.setUser(user);
+        participant.setParticipationRole(participationRole);
+        participant.setActionAt(actionAt == null ? LocalDateTime.now() : actionAt);
+        this.participants.add(participant);
     }
 
     public Long getId() {
@@ -89,38 +92,6 @@ public class TicketReassignment {
         this.ticket = ticket;
     }
 
-    public User getRequester() {
-        return requester;
-    }
-
-    public void setRequester(User requester) {
-        this.requester = requester;
-    }
-
-    public User getPreviousTechnician() {
-        return previousTechnician;
-    }
-
-    public void setPreviousTechnician(User previousTechnician) {
-        this.previousTechnician = previousTechnician;
-    }
-
-    public User getProposedTechnician() {
-        return proposedTechnician;
-    }
-
-    public void setProposedTechnician(User proposedTechnician) {
-        this.proposedTechnician = proposedTechnician;
-    }
-
-    public String getReason() {
-        return reason;
-    }
-
-    public void setReason(String reason) {
-        this.reason = reason;
-    }
-
     public String getStatus() {
         return status;
     }
@@ -129,12 +100,20 @@ public class TicketReassignment {
         this.status = status;
     }
 
-    public User getReviewedBy() {
-        return reviewedBy;
+    public String getOriginType() {
+        return originType;
     }
 
-    public void setReviewedBy(User reviewedBy) {
-        this.reviewedBy = reviewedBy;
+    public void setOriginType(String originType) {
+        this.originType = originType;
+    }
+
+    public String getRequestReason() {
+        return requestReason;
+    }
+
+    public void setRequestReason(String requestReason) {
+        this.requestReason = requestReason;
     }
 
     public String getResolutionReason() {
@@ -145,12 +124,12 @@ public class TicketReassignment {
         this.resolutionReason = resolutionReason;
     }
 
-    public LocalDateTime getRequestedAt() {
-        return requestedAt;
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
 
-    public void setRequestedAt(LocalDateTime requestedAt) {
-        this.requestedAt = requestedAt;
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 
     public LocalDateTime getResolvedAt() {
@@ -159,5 +138,13 @@ public class TicketReassignment {
 
     public void setResolvedAt(LocalDateTime resolvedAt) {
         this.resolvedAt = resolvedAt;
+    }
+
+    public List<UserAssignment> getParticipants() {
+        return participants;
+    }
+
+    public void setParticipants(List<UserAssignment> participants) {
+        this.participants = participants;
     }
 }
