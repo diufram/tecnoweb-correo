@@ -1,8 +1,6 @@
 package com.tecnoweb.correo.modules.tickets.repositories;
 
 import com.tecnoweb.correo.shared.infra.db.HibernateUtil;
-import com.tecnoweb.correo.shared.infra.db.models.Category;
-import com.tecnoweb.correo.shared.infra.db.models.Priority;
 import com.tecnoweb.correo.shared.infra.db.models.Ticket;
 import com.tecnoweb.correo.shared.infra.db.models.TicketMessage;
 import com.tecnoweb.correo.shared.infra.db.models.User;
@@ -15,9 +13,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Persistence repository for {@link Ticket} entities mapped to table {@code ticket}.
- */
 public class TicketRepository {
 
     private static final String CODE_PREFIX = "TCK-";
@@ -143,74 +138,10 @@ public class TicketRepository {
                         max = number;
                     }
                 } catch (NumberFormatException ignored) {
-                    // Ignore non-numeric legacy codes when computing next correlative.
                 }
             }
             return max + 1;
         });
-    }
-
-    public Optional<User> findUserById(Long id) {
-        return executeRead(em -> em.createQuery(
-                        "SELECT u FROM User u LEFT JOIN FETCH u.role WHERE u.id = :id",
-                        User.class)
-                .setParameter("id", id)
-                .setMaxResults(1)
-                .getResultStream()
-                .findFirst());
-    }
-
-    public List<User> findActiveDirectorsWithCompetencies() {
-        return executeRead(em -> {
-            List<User> directors = em.createQuery(
-                            "SELECT DISTINCT u FROM User u "
-                                    + "LEFT JOIN FETCH u.role r "
-                                    + "LEFT JOIN FETCH u.priorities "
-                                    + "LEFT JOIN FETCH u.categories "
-                                    + "WHERE u.active = true AND UPPER(r.name) = 'DIRECTOR' "
-                                    + "ORDER BY u.id ASC",
-                            User.class)
-                    .getResultList();
-            directors.forEach(d -> {
-                d.getPriorities().size();
-                d.getCategories().size();
-            });
-            return directors;
-        });
-    }
-
-    public List<User> findActiveSupportUsersWithCompetencies() {
-        return executeRead(em -> {
-            List<User> supportUsers = em.createQuery(
-                            "SELECT DISTINCT u FROM User u "
-                                    + "LEFT JOIN FETCH u.role r "
-                                    + "LEFT JOIN FETCH u.priorities "
-                                    + "LEFT JOIN FETCH u.categories "
-                                    + "WHERE u.active = true AND UPPER(r.name) IN ('DIRECTOR', 'TECNICO') "
-                                    + "ORDER BY u.id ASC",
-                            User.class)
-                    .getResultList();
-            supportUsers.forEach(u -> {
-                u.getPriorities().size();
-                u.getCategories().size();
-            });
-            return supportUsers;
-        });
-    }
-
-    public Optional<Priority> findPriorityById(Long id) {
-        return executeRead(em -> Optional.ofNullable(em.find(Priority.class, id)));
-    }
-
-    public List<Category> findCategoriesByIds(List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return List.of();
-        }
-        return executeRead(em -> em.createQuery(
-                        "SELECT c FROM Category c WHERE c.id IN :ids ORDER BY c.id ASC",
-                        Category.class)
-                .setParameter("ids", ids)
-                .getResultList());
     }
 
     public Ticket create(Ticket ticket) {
@@ -231,6 +162,22 @@ public class TicketRepository {
             Ticket merged = em.merge(ticket);
             em.flush();
             return Optional.of(merged);
+        });
+    }
+
+    public Ticket updateAssignedTechnician(Long ticketId, User technician) {
+        return executeWrite(em -> {
+            Ticket managedTicket = em.find(Ticket.class, ticketId);
+            if (managedTicket == null) {
+                throw new IllegalArgumentException("Ticket not found with id: " + ticketId);
+            }
+            User managedTechnician = technician == null || technician.getId() == null
+                    ? null
+                    : em.getReference(User.class, technician.getId());
+            managedTicket.setAssignedTechnician(managedTechnician);
+            Ticket merged = em.merge(managedTicket);
+            em.flush();
+            return merged;
         });
     }
 
@@ -309,20 +256,6 @@ public class TicketRepository {
                     .getSingleResult();
             return count != null && count > 0L;
         });
-    }
-
-    public Optional<User> findActiveUserByEmail(String email) {
-        if (email == null || email.isBlank()) {
-            return Optional.empty();
-        }
-        return executeRead(em -> em.createQuery(
-                        "SELECT u FROM User u LEFT JOIN FETCH u.role "
-                                + "WHERE LOWER(u.email) = LOWER(:email) AND u.active = true",
-                        User.class)
-                .setParameter("email", email.trim())
-                .setMaxResults(1)
-                .getResultStream()
-                .findFirst());
     }
 
     public TicketMessage saveReply(Ticket ticket, TicketMessage message) {

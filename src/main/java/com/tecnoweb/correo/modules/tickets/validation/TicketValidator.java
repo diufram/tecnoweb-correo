@@ -3,9 +3,6 @@ package com.tecnoweb.correo.modules.tickets.validation;
 import com.tecnoweb.correo.modules.tickets.dto.CreateTicketDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 
-/**
- * Validates input DTOs for the tickets module.
- */
 public final class TicketValidator {
 
     public static final int MAX_SUBJECT_LENGTH = 200;

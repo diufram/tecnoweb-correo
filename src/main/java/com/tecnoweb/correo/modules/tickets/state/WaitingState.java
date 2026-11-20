@@ -2,9 +2,6 @@ package com.tecnoweb.correo.modules.tickets.state;
 
 import java.time.LocalDateTime;
 
-/**
- * Initial state ({@code EN_ESPERA}) before first support or client interaction.
- */
 public class WaitingState implements TicketState {
 
     public static final String STATUS = "EN_ESPERA";

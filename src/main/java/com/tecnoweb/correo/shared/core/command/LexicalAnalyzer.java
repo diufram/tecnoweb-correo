@@ -5,6 +5,7 @@ import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.conversations.services.ConversationService;
 import com.tecnoweb.correo.modules.faq.services.BotService;
 import com.tecnoweb.correo.modules.faq.services.FaqService;
+import com.tecnoweb.correo.modules.notifications.services.NotificationService;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
 import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.tickets.services.TicketService;
@@ -40,6 +41,7 @@ public class LexicalAnalyzer {
     private final BotService botService;
     private final FaqService faqService;
     private final ConversationService conversationService;
+    private final NotificationService notificationService;
     private final SMTPService smtpService;
     private final Supplier<EntityManager> entityManagerSupplier;
     private final Map<String, Function<CommandDTO, ResponseDTO>> commandHandlers;
@@ -152,6 +154,34 @@ public class LexicalAnalyzer {
             ConversationService conversationService,
             SMTPService smtpService,
             Supplier<EntityManager> entityManagerSupplier) {
+        this(
+                categoryService,
+                priorityService,
+                roleService,
+                userService,
+                ticketService,
+                assignmentService,
+                botService,
+                faqService,
+                conversationService,
+                new NotificationService(),
+                smtpService,
+                entityManagerSupplier);
+    }
+
+    public LexicalAnalyzer(
+            CategoryService categoryService,
+            PriorityService priorityService,
+            RoleService roleService,
+            UserService userService,
+            TicketService ticketService,
+            AssignmentService assignmentService,
+            BotService botService,
+            FaqService faqService,
+            ConversationService conversationService,
+            NotificationService notificationService,
+            SMTPService smtpService,
+            Supplier<EntityManager> entityManagerSupplier) {
         this.categoryService = categoryService;
         this.priorityService = priorityService;
         this.roleService = roleService;
@@ -161,6 +191,7 @@ public class LexicalAnalyzer {
         this.botService = botService;
         this.faqService = faqService;
         this.conversationService = conversationService;
+        this.notificationService = notificationService != null ? notificationService : new NotificationService();
         this.smtpService = smtpService;
         this.entityManagerSupplier = entityManagerSupplier;
         this.commandHandlers = Map.ofEntries(
@@ -190,6 +221,7 @@ public class LexicalAnalyzer {
                 Map.entry("ASIGNAR_TICKET", assignmentService::assignDirect),
                 Map.entry("RESOLVER_REASIGNACION", assignmentService::resolveRequest),
                 Map.entry("LIST_ASIGNACION", assignmentService::list),
+                Map.entry("LIST_NOTIFICACION", this.notificationService::list),
                 Map.entry("BOT_PREGUNTAR", botService::ask),
                 Map.entry("BOT_RESUELTO", botService::markResolved),
                 Map.entry("LIST_FAQ", faqService::list),
@@ -666,6 +698,22 @@ public class LexicalAnalyzer {
                             command, AssignmentService.LIST_ALLOWED_KEYS, AssignmentService.LIST_SIGNATURE);
                     CommandInputValidator.optionalString(command, "estado", AssignmentService.LIST_SIGNATURE);
                     CommandInputValidator.optionalPositiveLong(command, "ticket", AssignmentService.LIST_SIGNATURE);
+                }
+                case "LIST_NOTIFICACION" -> {
+                    CommandInputValidator.rejectUnknownKeys(
+                            command, NotificationService.LIST_ALLOWED_KEYS, NotificationService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalPositiveInt(
+                            command,
+                            "page",
+                            NotificationService.DEFAULT_PAGE,
+                            Integer.MAX_VALUE,
+                            NotificationService.LIST_SIGNATURE);
+                    CommandInputValidator.optionalPositiveInt(
+                            command,
+                            "limit",
+                            NotificationService.DEFAULT_LIMIT,
+                            NotificationService.MAX_LIMIT,
+                            NotificationService.LIST_SIGNATURE);
                 }
                 case "BOT_PREGUNTAR" -> {
                     CommandInputValidator.rejectUnknownKeys(

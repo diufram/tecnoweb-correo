@@ -216,12 +216,18 @@ class LexicalAnalyzerTest {
         InMemoryCategoryRepo categoryRepo = new InMemoryCategoryRepo();
         InMemoryPriorityRepo priorityRepo = new InMemoryPriorityRepo();
         InMemoryRoleRepo roleRepo = new InMemoryRoleRepo();
-        InMemoryUserRepo userRepo = new InMemoryUserRepo(roleRepo, categoryRepo, priorityRepo);
+        InMemoryUserRepo userRepo = new InMemoryUserRepo();
+
+        CategoryService categoryService = new CategoryService(categoryRepo);
+        PriorityService priorityService = new PriorityService(priorityRepo);
+        RoleService roleService = new RoleService(roleRepo);
+        UserService userService = new UserService(userRepo, roleService, categoryService, priorityService);
+
         return new LexicalAnalyzer(
-                new CategoryService(categoryRepo),
-                new PriorityService(priorityRepo),
-                new RoleService(roleRepo),
-                new UserService(userRepo),
+                categoryService,
+                priorityService,
+                roleService,
+                userService,
                 new SMTPService(null),
                 () -> null
         );
@@ -253,11 +259,22 @@ class LexicalAnalyzerTest {
                     .filter(r -> internalFilter == null || internalFilter.equals(r.getInternal()))
                     .toList();
         }
+
+        @Override
+        public Optional<Role> findByNameIgnoreCase(String roleName) {
+            return store.stream()
+                    .filter(r -> r.getName().equalsIgnoreCase(roleName))
+                    .findFirst();
+        }
     }
 
     private static class InMemoryCategoryRepo extends CategoryRepository {
         private final List<Category> store = new ArrayList<>();
         private long nextId = 1L;
+
+        InMemoryCategoryRepo() {
+            super(() -> null);
+        }
 
         @Override
         public List<Category> findAll(Boolean activeFilter) {
@@ -269,6 +286,11 @@ class LexicalAnalyzerTest {
         @Override
         public Optional<Category> findById(Long id) {
             return store.stream().filter(c -> c.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public List<Category> findByIds(List<Long> ids) {
+            return store.stream().filter(c -> ids.contains(c.getId())).toList();
         }
 
         @Override
@@ -304,6 +326,10 @@ class LexicalAnalyzerTest {
         private final List<Priority> store = new ArrayList<>();
         private long nextId = 1L;
 
+        InMemoryPriorityRepo() {
+            super(() -> null);
+        }
+
         @Override
         public List<Priority> findAll(Boolean activeFilter) {
             return store.stream()
@@ -315,6 +341,14 @@ class LexicalAnalyzerTest {
         @Override
         public Optional<Priority> findById(Long id) {
             return store.stream().filter(p -> p.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public List<Priority> findByIds(List<Long> ids) {
+            return store.stream()
+                    .filter(p -> ids.contains(p.getId()))
+                    .sorted(Comparator.comparing(Priority::getWeightLevel).thenComparing(Priority::getId))
+                    .toList();
         }
 
         @Override
@@ -348,19 +382,10 @@ class LexicalAnalyzerTest {
 
     private static class InMemoryUserRepo extends UserRepository {
         private final List<User> store = new ArrayList<>();
-        private final InMemoryRoleRepo roleRepo;
-        private final InMemoryCategoryRepo categoryRepo;
-        private final InMemoryPriorityRepo priorityRepo;
         private long nextId = 1L;
 
-        InMemoryUserRepo(
-                InMemoryRoleRepo roleRepo,
-                InMemoryCategoryRepo categoryRepo,
-                InMemoryPriorityRepo priorityRepo) {
+        InMemoryUserRepo() {
             super(() -> null);
-            this.roleRepo = roleRepo;
-            this.categoryRepo = categoryRepo;
-            this.priorityRepo = priorityRepo;
         }
 
         @Override
@@ -378,32 +403,6 @@ class LexicalAnalyzerTest {
         @Override
         public Optional<User> findByEmailIgnoreCase(String email) {
             return store.stream().filter(u -> u.getEmail().equalsIgnoreCase(email)).findFirst();
-        }
-
-        @Override
-        public Optional<Role> findRoleByNameIgnoreCase(String roleName) {
-            return roleRepo.findAll(null).stream()
-                    .filter(r -> r.getName().equalsIgnoreCase(roleName))
-                    .findFirst();
-        }
-
-        @Override
-        public List<Role> findAllRoles() {
-            return roleRepo.findAll(null);
-        }
-
-        @Override
-        public List<Category> findCategoriesByIds(List<Long> ids) {
-            return categoryRepo.findAll(null).stream()
-                    .filter(c -> ids.contains(c.getId()))
-                    .toList();
-        }
-
-        @Override
-        public List<Priority> findPrioritiesByIds(List<Long> ids) {
-            return priorityRepo.findAll(null).stream()
-                    .filter(p -> ids.contains(p.getId()))
-                    .toList();
         }
 
         @Override

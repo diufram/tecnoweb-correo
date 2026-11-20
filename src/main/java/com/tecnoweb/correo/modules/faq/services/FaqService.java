@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.modules.faq.services;
 
 import com.tecnoweb.correo.modules.faq.repositories.FaqRepository;
+import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.dto.CommandDTO;
 import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
@@ -10,10 +11,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Business service handling CRUD and logical deactivation of {@link Faq}.
- * Only users with an internal role can manage FAQs: they feed the help bot.
- */
 public class FaqService {
 
     public static final int MAX_QUESTION_LENGTH = 255;
@@ -29,13 +26,23 @@ public class FaqService {
     private static final String INTERNAL_ONLY_ERROR = "Only internal roles can manage FAQs";
 
     private final FaqRepository faqRepository;
+    private final UserService userService;
 
     public FaqService() {
-        this(new FaqRepository());
+        this(new FaqRepository(), new UserService());
     }
 
     public FaqService(FaqRepository faqRepository) {
+        this(faqRepository, new UserService());
+    }
+
+    public FaqService(FaqRepository faqRepository, UserService userService) {
         this.faqRepository = faqRepository;
+        this.userService = userService;
+    }
+
+    public List<Faq> findAllActive() {
+        return faqRepository.findAll(Boolean.TRUE);
     }
 
     public ResponseDTO list(CommandDTO command) {
@@ -145,7 +152,7 @@ public class FaqService {
     }
 
     private User requireInternalSender(CommandDTO command) {
-        return faqRepository.findInternalUserByEmail(command.getSender())
+        return userService.findActiveInternalByEmail(command.getSender())
                 .orElseThrow(() -> new IllegalArgumentException(INTERNAL_ONLY_ERROR));
     }
 

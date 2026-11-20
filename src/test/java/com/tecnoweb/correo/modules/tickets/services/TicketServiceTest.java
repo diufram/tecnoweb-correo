@@ -6,12 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tecnoweb.correo.modules.categories.repositories.CategoryRepository;
 import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.conversations.repositories.ConversationRepository;
+import com.tecnoweb.correo.modules.conversations.services.ConversationService;
+import com.tecnoweb.correo.modules.priorities.repositories.PriorityRepository;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
 import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.tickets.dto.CreateTicketDTO;
 import com.tecnoweb.correo.modules.tickets.repositories.TicketRepository;
+import com.tecnoweb.correo.modules.users.repositories.UserRepository;
 import com.tecnoweb.correo.modules.users.services.UserService;
 import com.tecnoweb.correo.shared.core.command.Lexer;
 import com.tecnoweb.correo.shared.core.command.LexicalAnalyzer;
@@ -37,15 +41,46 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class TicketServiceTest {
 
+    private static TicketService buildTicketService(
+            InMemoryTicketRepository repository,
+            RecordingSmtpService smtpService,
+            TicketAttachmentStorageService storageService,
+            InMemoryConversationRepository conversationRepo) {
+        UserService userService = repository.buildUserService();
+        PriorityService priorityService = repository.buildPriorityService();
+        CategoryService categoryService = repository.buildCategoryService();
+        ConversationService conversationService = conversationRepo == null
+                ? null
+                : new ConversationService(conversationRepo, userService);
+        return new TicketService(
+                repository,
+                smtpService,
+                storageService,
+                userService,
+                priorityService,
+                categoryService,
+                conversationService,
+                null);
+    }
+
+    private static TicketService buildTicketService(
+            InMemoryTicketRepository repository,
+            RecordingSmtpService smtpService) {
+        return buildTicketService(
+                repository,
+                smtpService,
+                new TicketAttachmentStorageService(),
+                new InMemoryConversationRepository());
+    }
+
     @Test
     void insertTicketCommandRequiresDescription() {
-        TicketService service = new TicketService(
+        TicketService service = buildTicketService(
                 new InMemoryTicketRepository(),
                 new RecordingSmtpService(),
                 new TicketAttachmentStorageService(),
@@ -64,7 +99,7 @@ class TicketServiceTest {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         InMemoryConversationRepository conversationRepo = new InMemoryConversationRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService ticketService = new TicketService(
+        TicketService ticketService = buildTicketService(
                 repository, smtpService, new TicketAttachmentStorageService(), conversationRepo);
 
         LexicalAnalyzer analyzer = new LexicalAnalyzer(
@@ -76,7 +111,6 @@ class TicketServiceTest {
                 smtpService,
                 () -> null);
 
-        // 1. Crea ticket sin conversacion previa usando categoria=[1,2] -> asigna DIRECTOR + CC a todos los observadores competentes
         ResponseDTO createdResp = analyzer.dispatch(Lexer.parse(
                 "INSERT_TICKET[asunto=\"Error al subir examen\", descripcion=\"Falla el PDF\", categoria=[1,2], prioridad=1]")
                 .withSender("docente@uagrm.edu.bo"));
@@ -90,7 +124,6 @@ class TicketServiceTest {
         assertEquals("docente@uagrm.edu.bo", smtpService.lastRecipient);
         assertEquals(List.of("director@uagrm.edu.bo", "pedro@uagrm.edu.bo"), smtpService.lastCcRecipients);
 
-        // 2. Fallback a TECNICO cuando ningun DIRECTOR cubre prioridad 2 (usa alias categorias=[1])
         ResponseDTO fallbackResp = analyzer.dispatch(Lexer.parse(
                 "INSERT_TICKET[asunto=\"Consulta general\", descripcion=\"Necesito ayuda\", categorias=[1], prioridad=2]")
                 .withSender("estudiante@uagrm.edu.bo"));
@@ -100,7 +133,6 @@ class TicketServiceTest {
         assertEquals("estudiante@uagrm.edu.bo", smtpService.lastRecipient);
         assertEquals(List.of("pedro@uagrm.edu.bo"), smtpService.lastCcRecipients);
 
-        // 3. Vinculacion automatica de ultima conversacion sin ticket y validacion de conversacion explicita
         Conversation convDocente = conversationRepo.addConversation(10L, repository.users.get(1L), null);
         ResponseDTO autoLinked = analyzer.dispatch(Lexer.parse(
                 "INSERT_TICKET[asunto=\"Con conversacion auto\", descripcion=\"Seguimiento\", categoria=[1], prioridad=1]")
@@ -111,14 +143,12 @@ class TicketServiceTest {
         assertEquals(10L, linkedTicket.getConversation().getId());
         convDocente.setTicket(linkedTicket);
 
-        // Rechaza reutilizar conversacion ya vinculada a otro ticket
         ResponseDTO duplicateConv = analyzer.dispatch(Lexer.parse(
                 "INSERT_TICKET[asunto=\"Reuso\", descripcion=\"Intento\", categoria=[1], prioridad=1, conversacion=10]")
                 .withSender("docente@uagrm.edu.bo"));
         assertNotNull(duplicateConv.getError());
         assertTrue(duplicateConv.getError().contains("already linked"));
 
-        // Rechaza usar conversacion de otro usuario
         conversationRepo.addConversation(11L, repository.users.get(3L), null);
         ResponseDTO otherUserConv = analyzer.dispatch(Lexer.parse(
                 "INSERT_TICKET[asunto=\"Ajena\", descripcion=\"Intento\", categoria=[1], prioridad=1, conversacion=11]")
@@ -126,7 +156,6 @@ class TicketServiceTest {
         assertNotNull(otherUserConv.getError());
         assertTrue(otherUserConv.getError().contains("does not belong"));
 
-        // 4. Validaciones estrictas de categoria: int[] no vacio y rol es_interno=false
         ResponseDTO scalarCategory = analyzer.dispatch(Lexer.parse(
                 "INSERT_TICKET[asunto=\"Escalar\", descripcion=\"Debe fallar\", categoria=1, prioridad=1]")
                 .withSender("docente@uagrm.edu.bo"));
@@ -150,7 +179,7 @@ class TicketServiceTest {
     void createsTicketAssigningFirstMatchingDirectorAndValidRequesterRole() {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService service = new TicketService(repository, smtpService);
+        TicketService service = buildTicketService(repository, smtpService);
 
         CreateTicketDTO firstDto = new CreateTicketDTO(
                 1L,
@@ -183,7 +212,6 @@ class TicketServiceTest {
         assertEquals("TCK-00001", smtpService.lastTicketCode);
         assertEquals("No puedo ingresar a Moodle", smtpService.lastTicketSubject);
 
-        // Solicitante ESTUDIANTE y VISITANTE tambien permitidos
         Ticket second = service.create(new CreateTicketDTO(
                 3L,
                 null,
@@ -209,14 +237,12 @@ class TicketServiceTest {
     void rejectsDisallowedRequesterRoleAndMissingMatchingSupportUser() {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService service = new TicketService(repository, smtpService);
+        TicketService service = buildTicketService(repository, smtpService);
 
-        // Usuario 5 tiene rol TECNICO (es_interno=true), no permitido como solicitante
         IllegalArgumentException badRole = assertThrows(IllegalArgumentException.class, () -> service.create(
                 new CreateTicketDTO(5L, null, 1L, List.of(1L), "Asunto", "Descripcion")));
         assertTrue(badRole.getMessage().contains("es_interno=false"));
 
-        // Prioridad 3 no tiene ningun DIRECTOR ni TECNICO asignado
         IllegalArgumentException noSupport = assertThrows(IllegalArgumentException.class, () -> service.create(
                 new CreateTicketDTO(1L, null, 3L, List.of(1L), "Asunto", "Descripcion")));
         assertTrue(noSupport.getMessage().contains("No active DIRECTOR or TECNICO"));
@@ -226,7 +252,7 @@ class TicketServiceTest {
     void validatesAllRequiredFieldsInCreateTicketDto() {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService service = new TicketService(repository, smtpService);
+        TicketService service = buildTicketService(repository, smtpService);
 
         assertThrows(IllegalArgumentException.class, () -> service.create(null));
 
@@ -253,7 +279,7 @@ class TicketServiceTest {
     void listsTicketsViaListTicketCommandWithAllExpectedColumns() {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService ticketService = new TicketService(repository, smtpService);
+        TicketService ticketService = buildTicketService(repository, smtpService);
 
         ticketService.create(new CreateTicketDTO(
                 1L,
@@ -316,7 +342,8 @@ class TicketServiceTest {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
         TicketAttachmentStorageService storageService = new TicketAttachmentStorageService(tempDir);
-        TicketService ticketService = new TicketService(repository, smtpService, storageService);
+        TicketService ticketService = buildTicketService(
+                repository, smtpService, storageService, new InMemoryConversationRepository());
 
         Ticket created = ticketService.create(new CreateTicketDTO(
                 1L,
@@ -362,7 +389,6 @@ class TicketServiceTest {
         assertEquals(tempDir.toAbsolutePath().normalize(), storedFile.getParent());
         assertEquals("PDF-EVIDENCE", Files.readString(storedFile));
 
-        // Soporte (DIRECTOR) responde referenciando el correo_message_id de la respuesta anterior (sin codigo en el asunto)
         IncomingMailMessage supportReply = new IncomingMailMessage(
                 "director@uagrm.edu.bo",
                 null,
@@ -386,7 +412,6 @@ class TicketServiceTest {
         assertEquals("Carlos Rojas", savedSupport.getSenderName());
         assertTrue(savedSupport.getAttachments().isEmpty());
 
-        // Si el ticket pasa a CERRADO, rechaza nuevas respuestas
         created.setStatus("CERRADO");
         IncomingMailMessage closedReply = new IncomingMailMessage(
                 "externo@gmail.com",
@@ -408,7 +433,8 @@ class TicketServiceTest {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
         TicketAttachmentStorageService storageService = new TicketAttachmentStorageService(tempDir);
-        TicketService ticketService = new TicketService(repository, smtpService, storageService);
+        TicketService ticketService = buildTicketService(
+                repository, smtpService, storageService, new InMemoryConversationRepository());
 
         Ticket created = ticketService.create(new CreateTicketDTO(
                 1L,
@@ -419,7 +445,6 @@ class TicketServiceTest {
                 "Al iniciar sesion muestra error 403."
         ));
 
-        // 5 mensajes con fechas crecientes para verificar orden descendente (mas recientes primero)
         for (int i = 1; i <= 5; i++) {
             boolean fromSupport = (i % 2 == 0);
             String senderEmail = fromSupport ? "director@uagrm.edu.bo" : "externo@gmail.com";
@@ -449,7 +474,6 @@ class TicketServiceTest {
                 () -> null
         );
 
-        // Pagina 1 con limit=2 -> debe devolver Mensaje #5 y Mensaje #4
         ResponseDTO page1 = analyzer.dispatch(Lexer.parse("SHOW_TICKET[id=1, page=1, limit=2]"));
         assertNull(page1.getError());
         assertEquals("Ticket TCK-00001", page1.getTitle());
@@ -470,14 +494,12 @@ class TicketServiceTest {
         assertEquals("Mensaje #4", page1.getData()[2][5]);
         assertEquals("Carlos Rojas<director@uagrm.edu.bo>", page1.getData()[2][2]);
 
-        // Pagina 2 con limit=2 -> debe devolver Mensaje #3 y Mensaje #2
         ResponseDTO page2 = analyzer.dispatch(Lexer.parse("SHOW_TICKET[id=1, page=2, limit=2]"));
         assertNull(page2.getError());
         assertEquals(3, page2.getData().length);
         assertEquals("Mensaje #3", page2.getData()[1][5]);
         assertEquals("Mensaje #2", page2.getData()[2][5]);
 
-        // Validaciones de errores
         ResponseDTO limitExceeded = analyzer.dispatch(Lexer.parse("SHOW_TICKET[id=1, page=1, limit=51]"));
         assertNotNull(limitExceeded.getError());
         assertTrue(limitExceeded.getError().contains("cannot exceed 50"));
@@ -492,7 +514,7 @@ class TicketServiceTest {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         InMemoryConversationRepository conversationRepo = new InMemoryConversationRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService ticketService = new TicketService(
+        TicketService ticketService = buildTicketService(
                 repository, smtpService, new TicketAttachmentStorageService(), conversationRepo);
 
         LexicalAnalyzer analyzer = new LexicalAnalyzer(
@@ -504,14 +526,11 @@ class TicketServiceTest {
                 smtpService,
                 () -> null);
 
-        // Ticket 1 -> asignado a DIRECTOR (id=2), observador TECNICO (id=5)
         Ticket ticketDirector = ticketService.create(new CreateTicketDTO(
                 1L, null, 1L, List.of(1L, 2L), "Error en los laboratorios", "No funciona el laboratorio"));
-        // Ticket 2 -> asignado a TECNICO (id=5) por fallback de prioridad 2
         Ticket ticketTech = ticketService.create(new CreateTicketDTO(
                 3L, null, 2L, List.of(1L), "Consulta general", "Ayuda con aula"));
 
-        // 1. DIRECTOR responde Ticket 1 -> pasa a ESPERANDO_POR_CLIENTE, fija fecha_respuesta, envia en hilo con Cc al tecnico observador
         ResponseDTO directorResp = analyzer.dispatch(Lexer.parse(
                 "TICKET_RESPONSE[id=1, response=\"Ya revisamos el laboratorio TCK-00001, prueba ingresar.\"]")
                 .withSender("director@uagrm.edu.bo"));
@@ -529,7 +548,6 @@ class TicketServiceTest {
         assertEquals("EMAIL", repository.messages.get(0).getSourceChannel());
         assertEquals("<tck-00001.reply.test-id@mail.test>", repository.messages.get(0).getEmailMessageId());
 
-        // Verifica que handleIncomingReply NO intercepte el comando aunque el texto mencione TCK-00001
         IncomingMailMessage commandWithCode = new IncomingMailMessage(
                 "director@uagrm.edu.bo",
                 "Carlos Rojas",
@@ -540,14 +558,12 @@ class TicketServiceTest {
                 List.of());
         assertTrue(ticketService.handleIncomingReply(commandWithCode).isEmpty());
 
-        // 2. TECNICO no asignado a Ticket 1 es rechazado
         ResponseDTO unassignedTechResp = analyzer.dispatch(Lexer.parse(
                 "TICKET_RESPONSE[id=1, response=\"Intento sin asignacion\"]")
                 .withSender("pedro@uagrm.edu.bo"));
         assertNotNull(unassignedTechResp.getError());
         assertTrue(unassignedTechResp.getError().contains("assigned TECNICO"));
 
-        // 3. TECNICO asignado a Ticket 2 SI puede responder
         ResponseDTO assignedTechResp = analyzer.dispatch(Lexer.parse(
                 "TICKET_RESPONSE[id=2, response=\"Listo, ya habilite tu acceso.\"]")
                 .withSender("pedro@uagrm.edu.bo"));
@@ -556,21 +572,18 @@ class TicketServiceTest {
         assertEquals("estudiante@uagrm.edu.bo", smtpService.lastReplyRecipient);
         assertEquals(List.of(), smtpService.lastReplyCcRecipients);
 
-        // 4. Segunda respuesta del DIRECTOR en Ticket 1 no sobrescribe fecha_respuesta (FRT)
         ResponseDTO secondResp = analyzer.dispatch(Lexer.parse(
                 "TICKET_RESPONSE[id=1, response=\"Confirmame si ya ingresaste.\"]")
                 .withSender("director@uagrm.edu.bo"));
         assertNull(secondResp.getError());
         assertEquals(firstRespondedAt, ticketDirector.getRespondedAt());
 
-        // 5. Solicitante externo (DOCENTE) no puede usar TICKET_RESPONSE
         ResponseDTO clientDenied = analyzer.dispatch(Lexer.parse(
                 "TICKET_RESPONSE[id=1, response=\"Soy cliente\"]")
                 .withSender("docente@uagrm.edu.bo"));
         assertNotNull(clientDenied.getError());
         assertTrue(clientDenied.getError().contains("DIRECTOR or TECNICO"));
 
-        // 6. Ticket CERRADO rechaza respuestas
         ticketDirector.setStatus("CERRADO");
         ResponseDTO closedResp = analyzer.dispatch(Lexer.parse(
                 "TICKET_RESPONSE[id=1, response=\"Ya cerrado\"]")
@@ -583,7 +596,7 @@ class TicketServiceTest {
     void cleansQuotedGmailAndOutlookHistoryOnIncomingReplyAndShowTicket() {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService ticketService = new TicketService(repository, smtpService);
+        TicketService ticketService = buildTicketService(repository, smtpService);
 
         Ticket created = ticketService.create(new CreateTicketDTO(
                 1L, null, 1L, List.of(1L), "Error en los laboratorios", "Necesito que funcione el laboratorio"));
@@ -604,7 +617,6 @@ class TicketServiceTest {
         assertNull(replyResp.get().getError());
         assertEquals("Buenas tardes, como va mi caso?", repository.messages.get(0).getMessageBody());
 
-        // Simula un mensaje antiguo ya guardado en BD con historial citado en ingles -> SHOW_TICKET lo muestra limpio
         TicketMessage legacyMsg = new TicketMessage();
         legacyMsg.setId(99L);
         legacyMsg.setTicket(created);
@@ -627,7 +639,7 @@ class TicketServiceTest {
         InMemoryTicketRepository repository = new InMemoryTicketRepository();
         InMemoryConversationRepository conversationRepo = new InMemoryConversationRepository();
         RecordingSmtpService smtpService = new RecordingSmtpService();
-        TicketService ticketService = new TicketService(
+        TicketService ticketService = buildTicketService(
                 repository, smtpService, new TicketAttachmentStorageService(), conversationRepo);
 
         LexicalAnalyzer analyzer = new LexicalAnalyzer(
@@ -642,7 +654,6 @@ class TicketServiceTest {
         Ticket ticket = ticketService.create(new CreateTicketDTO(
                 1L, null, 1L, List.of(1L), "Error en laboratorio", "No carga Moodle"));
 
-        // 1. Usuario externo (es_interno=false) no puede resolver ni cerrar
         ResponseDTO externalResolve = analyzer.dispatch(
                 Lexer.parse("RESOLVER_TICKET[id=1]").withSender("docente@uagrm.edu.bo"));
         assertNotNull(externalResolve.getError());
@@ -653,7 +664,6 @@ class TicketServiceTest {
         assertNotNull(externalClose.getError());
         assertTrue(externalClose.getError().contains("es_interno=true"));
 
-        // 2. Cualquier usuario interno (TECNICO con es_interno=true) puede marcar como RESUELTO
         ResponseDTO resolvedResp = analyzer.dispatch(
                 Lexer.parse("RESOLVER_TICKET[id=1]").withSender("pedro@uagrm.edu.bo"));
         assertNull(resolvedResp.getError());
@@ -664,7 +674,6 @@ class TicketServiceTest {
         assertEquals("RESUELTO", smtpService.lastStatusChanged);
         assertEquals(ticket.getEmailThread(), smtpService.lastStatusInReplyTo);
 
-        // 3. Usuario interno (DIRECTOR con es_interno=true) puede CERRAR el ticket
         ResponseDTO closedResp = analyzer.dispatch(
                 Lexer.parse("CERRAR_TICKET[id=1]").withSender("director@uagrm.edu.bo"));
         assertNull(closedResp.getError());
@@ -673,13 +682,11 @@ class TicketServiceTest {
         assertNotNull(ticket.getClosedAt());
         assertEquals("CERRADO", smtpService.lastStatusChanged);
 
-        // 4. Intentar resolver un ticket ya CERRADO es rechazado por ClosedState
         ResponseDTO resolveClosed = analyzer.dispatch(
                 Lexer.parse("RESOLVER_TICKET[id=1]").withSender("director@uagrm.edu.bo"));
         assertNotNull(resolveClosed.getError());
         assertTrue(resolveClosed.getError().contains("CERRADO"));
 
-        // 5. Ticket inexistente y parametro invalido
         ResponseDTO notFound = analyzer.dispatch(
                 Lexer.parse("CERRAR_TICKET[id=999]").withSender("director@uagrm.edu.bo"));
         assertNotNull(notFound.getError());
@@ -842,6 +849,69 @@ class TicketServiceTest {
             users.put(5L, technician);
         }
 
+        UserService buildUserService() {
+            return new UserService(
+                    new UserRepository(() -> null) {
+                        @Override
+                        public Optional<User> findById(Long id) {
+                            return Optional.ofNullable(users.get(id));
+                        }
+
+                        @Override
+                        public Optional<User> findActiveByEmailIgnoreCase(String email) {
+                            return users.values().stream()
+                                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
+                                    .filter(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(email))
+                                    .findFirst();
+                        }
+
+                        @Override
+                        public List<User> findActiveDirectorsWithCompetencies() {
+                            return users.values().stream()
+                                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
+                                    .filter(u -> u.getRole() != null && "DIRECTOR".equalsIgnoreCase(u.getRole().getName()))
+                                    .toList();
+                        }
+
+                        @Override
+                        public List<User> findActiveSupportUsersWithCompetencies() {
+                            return users.values().stream()
+                                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
+                                    .filter(u -> u.getRole() != null
+                                            && ("DIRECTOR".equalsIgnoreCase(u.getRole().getName())
+                                                    || "TECNICO".equalsIgnoreCase(u.getRole().getName())))
+                                    .toList();
+                        }
+                    },
+                    null,
+                    buildCategoryService(),
+                    buildPriorityService());
+        }
+
+        PriorityService buildPriorityService() {
+            return new PriorityService(new PriorityRepository(() -> null) {
+                @Override
+                public Optional<Priority> findById(Long id) {
+                    return Optional.ofNullable(priorities.get(id));
+                }
+            });
+        }
+
+        CategoryService buildCategoryService() {
+            return new CategoryService(new CategoryRepository(() -> null) {
+                @Override
+                public List<Category> findByIds(List<Long> ids) {
+                    List<Category> result = new ArrayList<>();
+                    for (Long id : ids) {
+                        if (categories.containsKey(id)) {
+                            result.add(categories.get(id));
+                        }
+                    }
+                    return result;
+                }
+            });
+        }
+
         private Role role(Long id, String name, boolean internal) {
             Role role = new Role();
             role.setId(id);
@@ -884,24 +954,6 @@ class TicketServiceTest {
         }
 
         @Override
-        public List<User> findActiveDirectorsWithCompetencies() {
-            return users.values().stream()
-                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
-                    .filter(u -> u.getRole() != null && "DIRECTOR".equalsIgnoreCase(u.getRole().getName()))
-                    .toList();
-        }
-
-        @Override
-        public List<User> findActiveSupportUsersWithCompetencies() {
-            return users.values().stream()
-                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
-                    .filter(u -> u.getRole() != null
-                            && ("DIRECTOR".equalsIgnoreCase(u.getRole().getName())
-                                    || "TECNICO".equalsIgnoreCase(u.getRole().getName())))
-                    .toList();
-        }
-
-        @Override
         public int findNextCorrelative() {
             int max = 0;
             for (Ticket t : tickets) {
@@ -913,27 +965,6 @@ class TicketServiceTest {
                 }
             }
             return max + 1;
-        }
-
-        @Override
-        public Optional<User> findUserById(Long id) {
-            return Optional.ofNullable(users.get(id));
-        }
-
-        @Override
-        public Optional<Priority> findPriorityById(Long id) {
-            return Optional.ofNullable(priorities.get(id));
-        }
-
-        @Override
-        public List<Category> findCategoriesByIds(List<Long> ids) {
-            List<Category> result = new ArrayList<>();
-            for (Long id : ids) {
-                if (categories.containsKey(id)) {
-                    result.add(categories.get(id));
-                }
-            }
-            return result;
         }
 
         @Override
@@ -988,14 +1019,6 @@ class TicketServiceTest {
         public boolean existsMessageByEmailMessageId(String emailMessageId) {
             return messages.stream()
                     .anyMatch(m -> emailMessageId != null && emailMessageId.equals(m.getEmailMessageId()));
-        }
-
-        @Override
-        public Optional<User> findActiveUserByEmail(String email) {
-            return users.values().stream()
-                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
-                    .filter(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(email))
-                    .findFirst();
         }
 
         @Override

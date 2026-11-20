@@ -6,11 +6,9 @@ import com.tecnoweb.correo.shared.core.dto.ResponseDTO;
 import com.tecnoweb.correo.shared.core.validation.CommandInputValidator;
 import com.tecnoweb.correo.shared.infra.db.models.Role;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
-/**
- * Business service handling read-only listing of {@link Role} records.
- */
 public class RoleService {
 
     public static final String LIST_SIGNATURE = "LIST_ROLES[] or LIST_ROLES[es_interno: boolean]";
@@ -27,6 +25,14 @@ public class RoleService {
 
     public RoleService(RoleRepository roleRepository) {
         this.roleRepository = roleRepository;
+    }
+
+    public Optional<Role> findByNameIgnoreCase(String roleName) {
+        return roleRepository.findByNameIgnoreCase(roleName);
+    }
+
+    public List<Role> findAllRoles() {
+        return roleRepository.findAll(null);
     }
 
     public ResponseDTO list(CommandDTO command) {
