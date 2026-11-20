@@ -17,9 +17,13 @@ public class DatabaseCli {
 
         String command = args[0];
         if ("seed".equals(command)) {
-            HibernateUtil.getEntityManager().close();
-            AppLogger.success("DATABASE", "Conexion verificada");
-            DataSeeder.seedIfEmpty();
+            try {
+                HibernateUtil.getEntityManager().close();
+                AppLogger.success("DATABASE", "Conexion verificada");
+                DataSeeder.seedIfEmpty();
+            } finally {
+                HibernateUtil.close();
+            }
             return;
         }
 

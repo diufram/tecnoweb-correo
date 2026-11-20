@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.shared.core.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,6 +76,36 @@ class LexerTest {
         assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[nombre=Redes]"));
         assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[nombre=\"A\", nombre=\"B\"]"));
         assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[\"SinClave\"]"));
+    }
+
+    @Test
+    void emptyValuesAreLeftOutAsNotSent() {
+        CommandDTO command = Lexer.parse("INSERT_CATEGORIA[nombre=\"Redes\", descripcion=, activo=\"\", otro=\"   \"]");
+
+        assertEquals(1, command.getParameterCount());
+        assertTrue(command.hasParam("nombre"));
+        assertFalse(command.hasParam("descripcion"));
+        assertFalse(command.hasParam("activo"));
+        assertFalse(command.hasParam("otro"));
+    }
+
+    @Test
+    void emptyValueBeforeClosingBracketIsAccepted() {
+        CommandDTO command = Lexer.parse("LIST_FAQ[todos=]");
+
+        assertEquals(0, command.getParameterCount());
+    }
+
+    @Test
+    void duplicateKeysStillFailWhenOneValueIsEmpty() {
+        assertThrows(LexerException.class, () -> Lexer.parse("SHOW_FAQ[id=, id=1]"));
+    }
+
+    @Test
+    void blankStringsInsideArraysAreKept() {
+        CommandDTO command = Lexer.parse("INSERT_USUARIO[tags=[\"\", \"a\"]]");
+
+        assertEquals(2, command.getParam("tags").getListValues().size());
     }
 }
 
