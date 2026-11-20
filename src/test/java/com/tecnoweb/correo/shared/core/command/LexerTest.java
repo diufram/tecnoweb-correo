@@ -75,7 +75,7 @@ class LexerTest {
         assertThrows(LexerException.class, () -> Lexer.parse("INSERT_PRIORIDAD[peso=1.5]"));
         assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[nombre=Redes]"));
         assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[nombre=\"A\", nombre=\"B\"]"));
-        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[\"SinClave\"]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_CATEGORIA[\"Redes\", descripcion=\"x\"]"));
     }
 
     @Test
@@ -107,5 +107,47 @@ class LexerTest {
 
         assertEquals(2, command.getParam("tags").getListValues().size());
     }
-}
 
+    @Test
+    void parsesPositionalParametersInCommandOrder() {
+        CommandDTO dto = Lexer.parse("  insert_prioridad [ \"Baja\" , \"LOW\", 1, 20 ] ");
+
+        assertEquals("INSERT_PRIORIDAD", dto.getCommand());
+        assertEquals("Baja", dto.getParam("nombre").getRawValue());
+        assertEquals("LOW", dto.getParam("codigo").getRawValue());
+        assertEquals(ParamType.INTEGER, dto.getParam("peso").getType());
+        assertEquals("20", dto.getParam("horas").getRawValue());
+    }
+
+    @Test
+    void positionalSyntaxSupportsEscapedQuotesUtf8BooleansAndArrays() {
+        CommandDTO faq = Lexer.parse("INSERT_FAQ[\"¿Cómo \\\"reinicio\\\"?\", \"Pulsa el botón\"]");
+        assertEquals("¿Cómo \"reinicio\"?", faq.getParam("pregunta").getRawValue());
+
+        CommandDTO bot = Lexer.parse("BOT_PREGUNTAR[true, \"hola\"]");
+        assertEquals(ParamType.BOOLEAN, bot.getParam("nueva").getType());
+
+        CommandDTO user = Lexer.parse(
+                "INSERT_USUARIO[\"Ana\",\"Paz\",\"a@x.com\",true,\"DOCENTE\",\"\",[1,2]]");
+        assertFalse(user.hasParam("moodle_user_id"));
+        assertEquals(2, user.getParam("categoria").getListValues().size());
+    }
+
+    @Test
+    void wildcardMeansNoFilter() {
+        CommandDTO dto = Lexer.parse("LIST_USUARIO[\"*\"]");
+
+        assertEquals("LIST_USUARIO", dto.getCommand());
+        assertEquals(0, dto.getParameterCount());
+        assertEquals(0, Lexer.parse("LIST_USUARIO[*]").getParameterCount());
+    }
+
+    @Test
+    void rejectsMalformedPositionalSyntax() {
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_FAQ[\"a\", \"b\", \"c\"]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_FAQ[\"a\", \"b]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_FAQ[\"a\", \"b\",]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_FAQ[\"a\" \"b\"]"));
+        assertThrows(LexerException.class, () -> Lexer.parse("INSERT_FAQ[sinComillas]"));
+    }
+}

@@ -13,10 +13,12 @@ public final class AppLogger {
     private static final int BOX_WIDTH = 62;
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final DateTimeFormatter FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
-    private static final String LOG_FILE_NAME = "app.log";
+    private static final String ACCESS_LOG_FILE_NAME = "access.log";
+    private static final String ERROR_LOG_FILE_NAME = "error.log";
 
     private static boolean useColors = true;
-    private static volatile FileLogWriter logFile;
+    private static volatile FileLogWriter accessLogFile;
+    private static volatile FileLogWriter errorLogFile;
     private static final Map<String, Long> counters = new ConcurrentHashMap<>();
 
     private static final String RESET = "\u001B[0m";
@@ -42,11 +44,13 @@ public final class AppLogger {
     }
 
     /**
-     * Also writes every log line shown in the console to {@code app.log} inside {@code directory}.
-     * Pass {@code null} to disable file logging.
+     * Also writes the log lines shown in the console inside {@code directory}: errors (with stack
+     * trace) go to {@code error.log}, everything else (processed mail, executed commands, warnings)
+     * to {@code access.log}. Pass {@code null} to disable file logging.
      */
     public static void configureFileLogging(Path directory) {
-        logFile = directory == null ? null : new FileLogWriter(directory.resolve(LOG_FILE_NAME));
+        accessLogFile = directory == null ? null : new FileLogWriter(directory.resolve(ACCESS_LOG_FILE_NAME));
+        errorLogFile = directory == null ? null : new FileLogWriter(directory.resolve(ERROR_LOG_FILE_NAME));
     }
 
     public static void info(String service, String message) {
@@ -65,7 +69,7 @@ public final class AppLogger {
         printServiceLog(service, message, RED, "ERROR", null);
     }
 
-    /** Like {@link #error(String, String)}; the full stack trace goes to {@code app.log}. */
+    /** Like {@link #error(String, String)}; the full stack trace goes to {@code error.log}. */
     public static void error(String service, String message, Throwable cause) {
         printServiceLog(service, message, RED, "ERROR", cause);
     }
@@ -89,7 +93,7 @@ public final class AppLogger {
     }
 
     private static void writeToFile(String service, String message, String label, Throwable cause) {
-        FileLogWriter target = logFile;
+        FileLogWriter target = "ERROR".equals(label) ? errorLogFile : accessLogFile;
         if (target == null) {
             return;
         }

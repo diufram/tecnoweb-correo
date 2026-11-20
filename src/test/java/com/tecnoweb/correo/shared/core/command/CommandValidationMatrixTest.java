@@ -82,11 +82,12 @@ class CommandValidationMatrixTest {
     private static Map<String, List<Param>> buildRequiredParameters() {
         Map<String, List<Param>> spec = new LinkedHashMap<>();
         for (String listCommand : List.of("LIST_ROLES", "LIST_USUARIO", "LIST_CATEGORIA", "LIST_PRIORIDAD",
-                "LIST_TICKET", "LIST_FAQ", "LIST_CONVERSACION", "BOT_RESUELTO", "AUDITAR_BOT")) {
+                "LIST_TICKET", "LIST_FAQ", "LIST_CONVERSACION", "BOT_RESUELTO", "AUDITAR_BOT", "METRICAS_FRT", "METRICAS_MTTR",
+                "REPORTE_TICKETS")) {
             spec.put(listCommand, List.of());
         }
         for (String idCommand : List.of("SHOW_USUARIO", "DELETE_USUARIO", "SHOW_CATEGORIA", "DELETE_CATEGORIA",
-                "SHOW_PRIORIDAD", "DELETE_PRIORIDAD", "SHOW_TICKET", "SHOW_FAQ", "DELETE_FAQ")) {
+                "SHOW_PRIORIDAD", "DELETE_PRIORIDAD", "SHOW_TICKET", "SHOW_FAQ", "DELETE_FAQ", "RESOLVER_TICKET", "CERRAR_TICKET")) {
             spec.put(idCommand, List.of(new Param("id", Kind.INT)));
         }
         List<Param> userFields = List.of(

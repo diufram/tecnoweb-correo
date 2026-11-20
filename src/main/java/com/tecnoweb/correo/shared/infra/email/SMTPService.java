@@ -208,6 +208,20 @@ public class SMTPService {
                                 + commandItem(
                                         "SHOW_TICKET[id=1, page=1, limit=10]",
                                         "Muestra el detalle completo de un ticket y sus mensajes paginados (mas recientes primero). Parametros: id: int, page?: int (defecto 1), limit?: int (defecto 10, max 50)."))
+                + helpSection("Tickets: resolver y cerrar (solo DIRECTOR y TECNICO)",
+                        commandItem("RESOLVER_TICKET[id=1]", "Marca el ticket como RESUELTO y registra la fecha de resolucion (base del MTTR). Parametro: id: int.")
+                                + commandItem("CERRAR_TICKET[id=1]", "Cierra el ticket (CERRADO) y registra la fecha de cierre. Parametro: id: int."))
+                + helpSection("Indicadores de rendimiento: FRT y MTTR (solo roles internos)",
+                        commandItem(
+                                "METRICAS_FRT[]",
+                                "FRT (tiempo de primera respuesta): promedio, mediana, minimo, maximo y tickets sin respuesta. Filtros opcionales: [desde=\"2026-01-01\", hasta=\"2026-01-31\"] (fecha de creacion del ticket, formato yyyy-MM-dd).")
+                                + commandItem(
+                                        "METRICAS_MTTR[desde=\"2026-01-01\"]",
+                                        "MTTR (tiempo medio de resolucion): promedio, mediana, minimo, maximo y tickets sin resolver. Mismos filtros opcionales desde/hasta."))
+                + helpSection("Reportes y estadisticas (solo roles internos)",
+                        commandItem(
+                                "REPORTE_TICKETS[agrupar=\"prioridad\", desde=\"2026-01-01\", hasta=\"2026-01-31\"]",
+                                "Estadistica de tickets: cantidad, resueltos y porcentaje por grupo. agrupar?: \"estado\" (defecto), \"prioridad\", \"categoria\" o \"tecnico\"; desde?/hasta?: string yyyy-MM-dd."))
                 + helpSection("Roles (rol)",
                         commandItem("LIST_ROLES[]", "Lista los roles del sistema. Filtro opcional: [es_interno=true] o [es_interno=false]."))
                 + helpSection("Usuarios (usuario)",

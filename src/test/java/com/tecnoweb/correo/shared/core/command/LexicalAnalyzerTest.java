@@ -54,7 +54,7 @@ class LexicalAnalyzerTest {
             AppLogger.configureFileLogging(null);
         }
 
-        String log = Files.readString(logDir.resolve("app.log"));
+        String log = Files.readString(logDir.resolve("access.log"));
         assertTrue(log.contains(
                 "[WARNING] ANALYZER - Command SHOW_FAQ from ana@uagrm.edu.bo failed: FAQ not found with id: 9"));
         assertTrue(log.contains("[INFO] ANALYZER - Executed command LIST_FAQ for ana@uagrm.edu.bo"));

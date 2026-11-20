@@ -54,11 +54,81 @@ java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar
 
 Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
 
+## Arquitectura
+
+```
+[Cliente] --correo con comando en el Asunto--> [Servidor de correo]
+                                                      | POP3 (polling cada 5 s)
+                                                      v
+                          Pop3MailListener -> LexicalAnalyzer -> Lexer (parser)
+                                                      |
+                                    CommandInputValidator (tipos / claves / largos)
+                                                      |
+                                  Services -> Repositories (JPQL parametrizado) -> PostgreSQL
+                                                      |
+                                    SMTPService --correo de exito / error--> [Cliente]
+```
+
+Paquetes en `src/main/java/com/tecnoweb/correo/`:
+
+- `shared/infra/email`: lectura POP3 (`Pop3MailListener`) y envio SMTP (`SMTPService`).
+- `shared/core/command`: analizador (`Lexer`, `PositionalArguments`, `LexicalAnalyzer`).
+- `shared/core/validation`: validacion de tipos (`CommandInputValidator`).
+- `modules/*`: casos de uso por entidad (usuarios, categorias, prioridades, tickets, FAQ, bot, conversaciones, metricas, reportes).
+- `shared/infra/db`: Hibernate/JPA y semillas. `shared/infra/logging`: `access.log` y `error.log`.
+
+## Base de datos
+
+PostgreSQL con 15 tablas, creadas por Hibernate (`hbm2ddl.auto=update`) a partir de las entidades en `shared/infra/db/models`:
+
+- Catalogos: `rol`, `usuario`, `categoria`, `prioridad`.
+- Competencias del tecnico (N:M): `usuario_categoria`, `usuario_prioridad`.
+- Tickets: `ticket`, `ticket_categoria`, `ticket_mensaje`, `ticket_adjuntos`, `ticket_reasignaciones`.
+- Bot y otros: `conversacion`, `mensaje`, `faq`, `notificaciones`.
+
+El diagrama entidad-relacion completo esta en `docs/DATABASE-ANALISIS.md`.
+
+## Sintaxis del comando (Asunto)
+
+El comando va en el Asunto, con parametros **posicionales** o **con nombre**; ambos se validan igual:
+
+```
+INSERT_PRIORIDAD["Baja","LOW",1,20]
+INSERT_PRIORIDAD[nombre="Baja", codigo="LOW", peso=1, horas=20]
+LIST_USUARIO["*"]
+```
+
+- Strings entre comillas dobles, UTF-8 y escapes `\"`, `\\`, `\n`, `\r`, `\t`; enteros y booleanos (`true`/`false`) sin comillas; arrays `[1,2]` o `["a","b"]`.
+- Se toleran espacios extra y el comando no distingue mayusculas.
+- En el modo posicional el orden es el de la firma del comando (ver `HELP[]`); `"*"` solo, o `[]`, significa sin filtro; un valor `""` se toma como no enviado. Mas parametros de los permitidos, falta de comillas o comas sobrantes producen un correo `Error` con el detalle.
+- Faltan parametros obligatorios o el tipo no coincide: se responde con el error y la firma esperada.
+
+## Diagrama de flujo del analizador
+
+```mermaid
+flowchart TD
+    A[Correo recibido por POP3] --> B{Remitente activo en usuario?}
+    B -- No, HELP --> H[Enviar ayuda]
+    B -- No --> U[Correo de error: no autorizado]
+    B -- Si --> C[Lexer.parse del Asunto]
+    C -- Sintaxis invalida --> E1[Correo Error + detalle y access.log]
+    C -- Valida --> D{Comando existe?}
+    D -- No --> E1
+    D -- Si --> V[validateSchemaTypes: claves, tipos, largos]
+    V -- Invalido --> E2[Correo Error + firma esperada]
+    V -- Valido --> X[Service + Repository con consultas parametrizadas]
+    X -- Excepcion --> E3[Correo Error y error.log]
+    X -- OK --> S[Correo de exito con resultados y access.log]
+```
+
 ## Logs
 
-Ademas de la consola, la app guarda todo lo que muestra en `logs/app.log` (carpeta configurable con `APP_LOG_DIR` en `.env`): correos recibidos, comandos ejecutados, advertencias y excepciones capturadas, estas ultimas con su stack trace.
+Ademas de la consola, la app escribe dos archivos en `logs/` (carpeta configurable con `APP_LOG_DIR` en `.env`):
 
-Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Para ver solo los errores: `grep "\[ERROR\]" logs/app.log`. Al llegar a 5 MB el archivo pasa a `app.log.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
+- `logs/access.log`: correos recibidos y procesados, comandos ejecutados, rechazos (remitente no autorizado, sintaxis invalida) y advertencias.
+- `logs/error.log`: excepciones capturadas, con su stack trace.
+
+Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Al llegar a 5 MB cada archivo pasa a `<nombre>.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
 
 ## Seguridad
 
@@ -141,6 +211,35 @@ Resumen de resoluciones del bot (total, resueltas por el bot, escaladas a ticket
 
 ```text
 AUDITAR_BOT[]
+```
+
+### Resolver y cerrar tickets
+
+Solo `DIRECTOR` y `TECNICO`. `RESOLVER_TICKET` registra `fecha_resuelto` (base del MTTR) y `CERRAR_TICKET` registra `fecha_cierre`.
+
+```text
+RESOLVER_TICKET[id=1]
+CERRAR_TICKET[id=1]
+```
+
+### Indicadores de rendimiento (CU7)
+
+Solo roles internos. Todos aceptan el filtro opcional `desde` / `hasta` (`"yyyy-MM-dd"`, sobre la fecha de creacion del ticket).
+
+- **FRT** (First Response Time): `fecha_respuesta - fecha_creacion` de la primera respuesta de soporte.
+- **MTTR** (Mean Time To Resolution): `fecha_resuelto - fecha_creacion` (si se cerro sin resolver, usa `fecha_cierre`).
+
+```text
+METRICAS_FRT[desde="2026-01-01", hasta="2026-01-31"]
+METRICAS_MTTR[]
+```
+
+### Reportes y estadisticas (CU8)
+
+Solo roles internos. `agrupar`: `"estado"` (defecto), `"prioridad"`, `"categoria"` o `"tecnico"`.
+
+```text
+REPORTE_TICKETS[agrupar="prioridad", desde="2026-01-01", hasta="2026-01-31"]
 ```
 
 ### FAQ (solo roles internos)

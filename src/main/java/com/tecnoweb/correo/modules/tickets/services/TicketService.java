@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -41,6 +42,8 @@ public class TicketService {
     public static final int MAX_SUBJECT_LENGTH = TicketValidator.MAX_SUBJECT_LENGTH;
     public static final String LIST_SIGNATURE = "LIST_TICKET[]";
     public static final String SHOW_SIGNATURE = "SHOW_TICKET[id: int, page?: int, limit?: int]";
+    public static final String RESOLVE_SIGNATURE = "RESOLVER_TICKET[id: int]";
+    public static final String CLOSE_SIGNATURE = "CERRAR_TICKET[id: int]";
     public static final int MAX_DESCRIPTION_LENGTH = 1000;
     public static final String INSERT_SIGNATURE =
             "INSERT_TICKET[asunto: string, descripcion: string, categoria: int, prioridad: int]";
@@ -232,6 +235,53 @@ public class TicketService {
             response.setSectionSubtitle(
                     buildPaginationSubtitle(id, page, limit, totalPages, totalMessages, pageMessages.size()));
             return response;
+        } catch (IllegalArgumentException ex) {
+            return CommandInputValidator.errorResponse(ex.getMessage());
+        }
+    }
+
+    /** {@code RESOLVER_TICKET[id]}: marks the ticket as resolved (sets {@code resolvedAt}). Support roles only. */
+    public ResponseDTO resolve(CommandDTO command) {
+        return changeLifecycle(command, RESOLVE_SIGNATURE, TicketStateContext::resolve);
+    }
+
+    /** {@code CERRAR_TICKET[id]}: closes the ticket (sets {@code closedAt}). Support roles only. */
+    public ResponseDTO close(CommandDTO command) {
+        return changeLifecycle(command, CLOSE_SIGNATURE, TicketStateContext::close);
+    }
+
+    private ResponseDTO changeLifecycle(
+            CommandDTO command,
+            String signature,
+            BiConsumer<TicketStateContext, LocalDateTime> transition) {
+        try {
+            CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), signature);
+            long id = CommandInputValidator.requirePositiveLong(command, "id", signature);
+
+            User sender = ticketRepository.findActiveUserByEmail(command.getSender())
+                    .orElseThrow(() -> new IllegalArgumentException("Active user not found: " + command.getSender()));
+            if (!SENDER_TYPE_SUPPORT.equals(resolveSenderType(sender))) {
+                return CommandInputValidator.errorResponse("Only support roles can change the ticket status");
+            }
+            Ticket ticket = ticketRepository.findByIdWithDetails(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Ticket not found with id: " + id));
+
+            try {
+                transition.accept(TicketStateContext.fromTicket(ticket), LocalDateTime.now());
+            } catch (IllegalStateException ex) {
+                return CommandInputValidator.errorResponse("Ticket " + ticket.getCode() + ": " + ex.getMessage());
+            }
+            ticketRepository.saveLifecycle(ticket);
+
+            return new ResponseDTO("Ticket " + ticket.getCode(), new String[][] {
+                    {"Codigo", "Estado", "Fecha Resuelto", "Fecha Cierre"},
+                    {
+                            CommandInputValidator.nullSafe(ticket.getCode()),
+                            formatDisplayStatus(ticket.getStatus()),
+                            formatTimestampOrDash(ticket.getResolvedAt()),
+                            formatTimestampOrDash(ticket.getClosedAt())
+                    }
+            }, null);
         } catch (IllegalArgumentException ex) {
             return CommandInputValidator.errorResponse(ex.getMessage());
         }

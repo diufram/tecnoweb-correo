@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1030 940" width="1030" height="940" font-family="Arial, Helvetica, sans-serif" font-size="12">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#334155"/></marker>
+<marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#334155" stroke-width="1.3"/></marker></defs>
+<rect width="1030" height="940" fill="#ffffff"/>
+<line x1="90" y1="60" x2="90" y2="870" stroke="#94a3b8" stroke-dasharray="4 4"/>
+<line x1="260" y1="60" x2="260" y2="870" stroke="#94a3b8" stroke-dasharray="4 4"/>
+<line x1="430" y1="60" x2="430" y2="870" stroke="#94a3b8" stroke-dasharray="4 4"/>
+<line x1="600" y1="60" x2="600" y2="870" stroke="#94a3b8" stroke-dasharray="4 4"/>
+<line x1="770" y1="60" x2="770" y2="870" stroke="#94a3b8" stroke-dasharray="4 4"/>
+<line x1="940" y1="60" x2="940" y2="870" stroke="#94a3b8" stroke-dasharray="4 4"/>
+<rect x="27.5" y="20" width="125" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="90" y="44.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">Usuario interno</text>
+<rect x="197.5" y="20" width="125" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="260" y="44.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">LexicalAnalyzer</text>
+<rect x="374.5" y="20" width="111" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="430" y="44.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">ReportService</text>
+<rect x="516.5" y="20" width="167" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="600" y="44.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">TicketStatsRepository</text>
+<rect x="714.5" y="20" width="111" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="770" y="44.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">Modelo Ticket</text>
+<rect x="885.0" y="20" width="110" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="940" y="44.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">PostgreSQL</text>
+<rect x="27.5" y="870" width="125" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="90" y="894.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">Usuario interno</text>
+<rect x="197.5" y="870" width="125" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="260" y="894.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">LexicalAnalyzer</text>
+<rect x="374.5" y="870" width="111" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="430" y="894.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">ReportService</text>
+<rect x="516.5" y="870" width="167" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="600" y="894.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">TicketStatsRepository</text>
+<rect x="714.5" y="870" width="111" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="770" y="894.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">Modelo Ticket</text>
+<rect x="885.0" y="870" width="110" height="40" rx="6" fill="#eef2ff" stroke="#4f46e5"/>
+<text x="940" y="894.0" text-anchor="middle" fill="#1e1b4b" font-weight="bold">PostgreSQL</text>
+<line x1="93" y1="94" x2="259" y2="94" stroke="#334155" marker-end="url(#a)"/>
+<text x="175.0" y="88" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">REPORTE_TICKETS [agrupar, desde, hasta]</text>
+<path d="M260 130 H296 V148 H262" fill="none" stroke="#334155" marker-end="url(#a)"/>
+<text x="304" y="141" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">Valida sintaxis, fechas y agrupar</text>
+<line x1="263" y1="196" x2="429" y2="196" stroke="#334155" marker-end="url(#a)"/>
+<text x="345.0" y="190" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">tickets(command)</text>
+<line x1="433" y1="240" x2="599" y2="240" stroke="#334155" marker-end="url(#a)"/>
+<text x="515.0" y="234" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">findActiveUserWithRole(sender)</text>
+<line x1="603" y1="284" x2="939" y2="284" stroke="#334155" marker-end="url(#a)"/>
+<text x="770.0" y="278" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">SELECT usuario y rol</text>
+<line x1="937" y1="328" x2="601" y2="328" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="770.0" y="322" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">usuario</text>
+<line x1="597" y1="372" x2="431" y2="372" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="515.0" y="366" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">¿rol interno?</text>
+<line x1="433" y1="416" x2="599" y2="416" stroke="#334155" marker-end="url(#a)"/>
+<text x="515.0" y="410" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">findCreatedWithin(rango)</text>
+<line x1="603" y1="460" x2="939" y2="460" stroke="#334155" marker-end="url(#a)"/>
+<text x="770.0" y="454" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">SELECT ticket, prioridad, técnico, categorías</text>
+<line x1="937" y1="504" x2="601" y2="504" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="770.0" y="498" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">filas</text>
+<line x1="603" y1="548" x2="769" y2="548" stroke="#334155" marker-end="url(#a)"/>
+<text x="685.0" y="542" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">Hibernate mapea filas a Ticket</text>
+<line x1="767" y1="592" x2="601" y2="592" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="685.0" y="586" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">List de Ticket</text>
+<line x1="597" y1="636" x2="431" y2="636" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="515.0" y="630" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">tickets</text>
+<line x1="433" y1="680" x2="769" y2="680" stroke="#334155" marker-end="url(#a)"/>
+<text x="600.0" y="674" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">lee estado, prioridad, categorías, técnico</text>
+<path d="M430 716 H466 V734 H432" fill="none" stroke="#334155" marker-end="url(#a)"/>
+<text x="474" y="727" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">Agrupa: cantidad, resueltos, porcentaje</text>
+<line x1="427" y1="782" x2="261" y2="782" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="345.0" y="776" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">ResponseDTO (Group, Tickets, Resolved, Share)</text>
+<line x1="257" y1="826" x2="91" y2="826" stroke="#334155" stroke-dasharray="6 4" marker-end="url(#o)"/>
+<text x="175.0" y="820" text-anchor="middle" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">Correo con el reporte (SMTPService)</text>
+</svg>

@@ -309,6 +309,24 @@ public class TicketRepository {
         });
     }
 
+    /**
+     * Persists the lifecycle fields (status and response/resolution/closing dates) of the ticket.
+     */
+    public void saveLifecycle(Ticket ticket) {
+        executeWrite(em -> {
+            Ticket managedTicket = em.find(Ticket.class, ticket.getId());
+            if (managedTicket == null) {
+                throw new IllegalArgumentException("Ticket not found with id: " + ticket.getId());
+            }
+            managedTicket.setStatus(ticket.getStatus());
+            managedTicket.setRespondedAt(ticket.getRespondedAt());
+            managedTicket.setResolvedAt(ticket.getResolvedAt());
+            managedTicket.setClosedAt(ticket.getClosedAt());
+            em.flush();
+            return managedTicket;
+        });
+    }
+
     private <T> T executeRead(Function<EntityManager, T> work) {
         EntityManager em = entityManagerSupplier.get();
         try {

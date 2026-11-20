@@ -42,6 +42,40 @@ import org.junit.jupiter.api.io.TempDir;
 class TicketServiceTest {
 
     @Test
+    void supportRoleResolvesAndClosesTicketSettingTheDates() {
+        InMemoryTicketRepository repository = new InMemoryTicketRepository();
+        TicketService service = new TicketService(repository, new RecordingSmtpService());
+        Ticket ticket = service.create(new CreateTicketDTO(1L, null, 1L, List.of(1L), "Sin acceso", "Error 403"));
+
+        ResponseDTO resolved = service.resolve(Lexer.parse("RESOLVER_TICKET[id=" + ticket.getId() + "]")
+                .withSender("director@uagrm.edu.bo"));
+
+        assertNull(resolved.getError());
+        assertEquals("RESUELTO", ticket.getStatus());
+        assertNotNull(ticket.getResolvedAt());
+
+        ResponseDTO closed = service.close(Lexer.parse("CERRAR_TICKET[id=" + ticket.getId() + "]")
+                .withSender("director@uagrm.edu.bo"));
+
+        assertNull(closed.getError());
+        assertEquals("CERRADO", ticket.getStatus());
+        assertNotNull(ticket.getClosedAt());
+    }
+
+    @Test
+    void clientRoleCannotResolveTickets() {
+        InMemoryTicketRepository repository = new InMemoryTicketRepository();
+        TicketService service = new TicketService(repository, new RecordingSmtpService());
+        Ticket ticket = service.create(new CreateTicketDTO(1L, null, 1L, List.of(1L), "Sin acceso", "Error 403"));
+
+        ResponseDTO response = service.resolve(Lexer.parse("RESOLVER_TICKET[id=" + ticket.getId() + "]")
+                .withSender("docente@uagrm.edu.bo"));
+
+        assertNotNull(response.getError());
+        assertNull(ticket.getResolvedAt());
+    }
+
+    @Test
     void insertTicketCommandRequiresDescription() {
         TicketService service = new TicketService(new InMemoryTicketRepository(), new RecordingSmtpService());
 
@@ -609,6 +643,11 @@ class TicketServiceTest {
             message.setTicket(ticket);
             messages.add(message);
             return message;
+        }
+
+        @Override
+        public void saveLifecycle(Ticket ticket) {
+            // Tickets live in memory: state changes are already applied to the shared instance.
         }
 
         @Override

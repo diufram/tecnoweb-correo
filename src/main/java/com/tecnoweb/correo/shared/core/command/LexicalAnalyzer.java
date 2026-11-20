@@ -4,7 +4,9 @@ import com.tecnoweb.correo.modules.categories.services.CategoryService;
 import com.tecnoweb.correo.modules.conversations.services.ConversationService;
 import com.tecnoweb.correo.modules.faq.services.BotService;
 import com.tecnoweb.correo.modules.faq.services.FaqService;
+import com.tecnoweb.correo.modules.metrics.services.MetricsService;
 import com.tecnoweb.correo.modules.priorities.services.PriorityService;
+import com.tecnoweb.correo.modules.reports.services.ReportService;
 import com.tecnoweb.correo.modules.roles.services.RoleService;
 import com.tecnoweb.correo.modules.tickets.services.TicketService;
 import com.tecnoweb.correo.modules.users.services.UserService;
@@ -38,6 +40,8 @@ public class LexicalAnalyzer {
     private final BotService botService;
     private final FaqService faqService;
     private final ConversationService conversationService;
+    private final MetricsService metricsService;
+    private final ReportService reportService;
     private final SMTPService smtpService;
     private final Supplier<EntityManager> entityManagerSupplier;
     private final Map<String, Function<CommandDTO, ResponseDTO>> commandHandlers;
@@ -134,6 +138,24 @@ public class LexicalAnalyzer {
             ConversationService conversationService,
             SMTPService smtpService,
             Supplier<EntityManager> entityManagerSupplier) {
+        this(categoryService, priorityService, roleService, userService, ticketService, botService,
+                faqService, conversationService, new MetricsService(), new ReportService(), smtpService,
+                entityManagerSupplier);
+    }
+
+    public LexicalAnalyzer(
+            CategoryService categoryService,
+            PriorityService priorityService,
+            RoleService roleService,
+            UserService userService,
+            TicketService ticketService,
+            BotService botService,
+            FaqService faqService,
+            ConversationService conversationService,
+            MetricsService metricsService,
+            ReportService reportService,
+            SMTPService smtpService,
+            Supplier<EntityManager> entityManagerSupplier) {
         this.categoryService = categoryService;
         this.priorityService = priorityService;
         this.roleService = roleService;
@@ -142,6 +164,8 @@ public class LexicalAnalyzer {
         this.botService = botService;
         this.faqService = faqService;
         this.conversationService = conversationService;
+        this.metricsService = metricsService;
+        this.reportService = reportService;
         this.smtpService = smtpService;
         this.entityManagerSupplier = entityManagerSupplier;
         this.commandHandlers = Map.ofEntries(
@@ -164,6 +188,8 @@ public class LexicalAnalyzer {
                 Map.entry("LIST_TICKET", ticketService::list),
                 Map.entry("SHOW_TICKET", ticketService::show),
                 Map.entry("INSERT_TICKET", ticketService::createFromCommand),
+                Map.entry("RESOLVER_TICKET", ticketService::resolve),
+                Map.entry("CERRAR_TICKET", ticketService::close),
                 Map.entry("BOT_PREGUNTAR", botService::ask),
                 Map.entry("BOT_RESUELTO", botService::markResolved),
                 Map.entry("LIST_FAQ", faqService::list),
@@ -172,7 +198,10 @@ public class LexicalAnalyzer {
                 Map.entry("UPDATE_FAQ", faqService::update),
                 Map.entry("DELETE_FAQ", faqService::deactivate),
                 Map.entry("LIST_CONVERSACION", conversationService::list),
-                Map.entry("AUDITAR_BOT", conversationService::audit));
+                Map.entry("AUDITAR_BOT", conversationService::audit),
+                Map.entry("METRICAS_FRT", metricsService::frt),
+                Map.entry("METRICAS_MTTR", metricsService::mttr),
+                Map.entry("REPORTE_TICKETS", reportService::tickets));
     }
 
     public boolean isAuthorizedSender(String senderEmail) {
@@ -575,6 +604,14 @@ public class LexicalAnalyzer {
                     CommandInputValidator.requirePositiveLong(command, "categoria", TicketService.INSERT_SIGNATURE);
                     CommandInputValidator.requirePositiveLong(command, "prioridad", TicketService.INSERT_SIGNATURE);
                 }
+                case "RESOLVER_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), TicketService.RESOLVE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "id", TicketService.RESOLVE_SIGNATURE);
+                }
+                case "CERRAR_TICKET" -> {
+                    CommandInputValidator.rejectUnknownKeys(command, Set.of("id"), TicketService.CLOSE_SIGNATURE);
+                    CommandInputValidator.requirePositiveLong(command, "id", TicketService.CLOSE_SIGNATURE);
+                }
                 case "BOT_PREGUNTAR" -> {
                     CommandInputValidator.rejectUnknownKeys(
                             command,
@@ -632,6 +669,9 @@ public class LexicalAnalyzer {
                 }
                 case "AUDITAR_BOT" ->
                         CommandInputValidator.rejectUnknownKeys(command, Set.of(), ConversationService.AUDIT_SIGNATURE);
+                case "METRICAS_FRT" -> MetricsService.validate(command, MetricsService.FRT_SIGNATURE);
+                case "METRICAS_MTTR" -> MetricsService.validate(command, MetricsService.MTTR_SIGNATURE);
+                case "REPORTE_TICKETS" -> ReportService.validateTicketsReport(command);
                 default -> {
                     return CommandInputValidator.errorResponse("Unknown command '" + cmd + "'.");
                 }

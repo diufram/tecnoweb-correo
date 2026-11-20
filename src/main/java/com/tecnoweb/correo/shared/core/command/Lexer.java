@@ -13,7 +13,8 @@ import java.util.Set;
 
 /**
  * State-machine lexical analyzer for mail Subject commands formatted as
- * {@code COMMAND[key1=value1, key2=value2, ...]} or {@code COMMAND[]}.
+ * {@code COMMAND[key1=value1, key2=value2, ...]}, {@code COMMAND["a", 1, ...]} (positional,
+ * see {@link PositionalArguments}) or {@code COMMAND[]}.
  *
  * <p>
  * Supported value literals:
@@ -62,6 +63,10 @@ public final class Lexer {
             pos++; // consume ']'
             validateTrailing(rawSubject, pos);
             return new CommandDTO(command, parameters);
+        }
+
+        if (isPositionalStart(rawSubject, pos)) {
+            return parsePositional(rawSubject, pos, command);
         }
 
         while (true) {
@@ -129,6 +134,67 @@ public final class Lexer {
 
         validateTrailing(rawSubject, pos);
         return new CommandDTO(command, parameters);
+    }
+
+    /** Positional syntax: the first token is a value, not a {@code key=} pair. */
+    private static boolean isPositionalStart(String input, int pos) {
+        if (pos >= input.length()) {
+            return false;
+        }
+        char ch = input.charAt(pos);
+        if (!isIdentifierStart(ch) && ch != '_') {
+            return true;
+        }
+        int end = pos;
+        while (end < input.length() && isIdentifierChar(input.charAt(end))) {
+            end++;
+        }
+        end = skipWhitespace(input, end);
+        return end >= input.length() || input.charAt(end) != '=';
+    }
+
+    /** Parses {@code COMMAND["a", 1, true, ...]}; {@code startPos} points at the first value. */
+    private static CommandDTO parsePositional(String input, int startPos, String command) {
+        int len = input.length();
+        int pos = startPos;
+        List<CommandParamValue> values = new ArrayList<>();
+
+        while (true) {
+            pos = skipWhitespace(input, pos);
+            if (pos >= len) {
+                throw new LexerException("Unexpected end of subject before closing ']' in command '" + command + "'.");
+            }
+            ParseToken token = parsePositionalValue(input, pos, values.size() + 1);
+            values.add(token.value());
+            pos = skipWhitespace(input, token.nextPos());
+            if (pos >= len) {
+                throw new LexerException("Expected ',' or ']' after parameter " + values.size() + ".");
+            }
+
+            char delimiter = input.charAt(pos);
+            pos++;
+            if (delimiter == ']') {
+                break;
+            }
+            if (delimiter != ',') {
+                throw new LexerException("Expected ',' or ']' after parameter " + values.size()
+                        + " at position " + (pos - 1) + ", found '" + delimiter + "'.");
+            }
+            pos = skipWhitespace(input, pos);
+            if (pos < len && input.charAt(pos) == ']') {
+                throw new LexerException("Trailing comma before ']' is not allowed at position " + pos + ".");
+            }
+        }
+
+        validateTrailing(input, pos);
+        return PositionalArguments.resolve(command, values);
+    }
+
+    private static ParseToken parsePositionalValue(String input, int pos, int index) {
+        if (input.charAt(pos) == '*') {
+            return new ParseToken(CommandParamValue.ofString("*"), pos + 1);
+        }
+        return parseValue(input, pos, "parameter " + index, true);
     }
 
     private static boolean isDelimiter(char ch) {
