@@ -225,6 +225,115 @@ public class SMTPService {
         return sent ? messageId : null;
     }
 
+    /**
+     * Notifies an active {@code DIRECTOR} when a {@code TECNICO} submits a reassignment request.
+     */
+    public void sendReassignmentRequested(
+            String directorEmail,
+            Long assignmentId,
+            String ticketCode,
+            String ticketSubject,
+            String requesterName,
+            String proposedTechName,
+            String reason) {
+        String idLabel = assignmentId == null ? "?" : String.valueOf(assignmentId);
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                + ";font-size:18px;'>Solicitud de reasignacion #" + escape(idLabel) + " - " + escape(ticketCode) + "</h2>"
+                + "<div style='margin:0 0 14px;padding:12px 14px;background:" + SLATE_50 + ";border:1px solid " + SLATE_200
+                + ";border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:" + SLATE_700 + ";'>"
+                + "<strong>Ticket:</strong> " + escape(ticketCode) + " - " + escape(ticketSubject) + "<br/>"
+                + "<strong>Solicitante:</strong> " + escape(requesterName) + "<br/>"
+                + "<strong>Tecnico propuesto:</strong> " + escape(proposedTechName) + "<br/>"
+                + "<strong>Motivo:</strong> " + escape(reason)
+                + "</div>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                + ";font-size:13px;'>Para aprobar o rechazar, envia en el asunto: "
+                + "<code style='background:" + SLATE_100 + ";border:1px solid " + SLATE_300
+                + ";padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:" + PRIMARY_700 + ";'>"
+                + "RESOLVER_REASIGNACION[id=" + escape(idLabel) + ", aprobada=true, motivo=\"...\"]</code></p>";
+
+        String html = wrap(
+                SYSTEM_TITLE,
+                "Solicitud de reasignacion pendiente en " + ticketCode,
+                WARNING_600,
+                WARNING_700,
+                WARNING_100,
+                body);
+        smtpSocketClient.sendEmail(directorEmail, SYSTEM_TITLE + " - Solicitud de reasignacion " + ticketCode, html);
+    }
+
+    /**
+     * Notifies the newly assigned technician (or previous technician) when a ticket is assigned/reassigned.
+     */
+    public void sendTicketAssigned(
+            String recipientEmail,
+            String ticketCode,
+            String ticketSubject,
+            String assignedTechName,
+            String directorName,
+            String reason,
+            boolean isNewAssignee) {
+        String heading = isNewAssignee
+                ? "Se te ha asignado el ticket " + ticketCode
+                : "El ticket " + ticketCode + " ha sido reasignado";
+        String intro = isNewAssignee
+                ? "Direccion te ha designado como responsable del siguiente ticket:"
+                : "Direccion ha transferido el siguiente ticket a otro tecnico:";
+
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                + ";font-size:18px;'>" + escape(heading) + "</h2>"
+                + "<p style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                + ";font-size:14px;'>" + escape(intro) + "</p>"
+                + "<div style='margin:0 0 14px;padding:12px 14px;background:" + SLATE_50 + ";border:1px solid " + SLATE_200
+                + ";border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:" + SLATE_700 + ";'>"
+                + "<strong>Ticket:</strong> " + escape(ticketCode) + " - " + escape(ticketSubject) + "<br/>"
+                + "<strong>Tecnico asignado:</strong> " + escape(assignedTechName) + "<br/>"
+                + "<strong>Autorizado por:</strong> " + escape(directorName) + "<br/>"
+                + "<strong>Motivo / Observacion:</strong> " + escape(reason)
+                + "</div>";
+
+        String html = wrap(
+                SYSTEM_TITLE,
+                "Actualizacion de asignacion - " + ticketCode,
+                PRIMARY_600,
+                PRIMARY_700,
+                PRIMARY_100,
+                body);
+        smtpSocketClient.sendEmail(recipientEmail, SYSTEM_TITLE + " - Asignacion de ticket " + ticketCode, html);
+    }
+
+    /**
+     * Notifies the requesting technician when a {@code DIRECTOR} rejects their reassignment request.
+     */
+    public void sendReassignmentRejected(
+            String requesterEmail,
+            Long assignmentId,
+            String ticketCode,
+            String ticketSubject,
+            String directorName,
+            String reason) {
+        String idLabel = assignmentId == null ? "?" : String.valueOf(assignmentId);
+        String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                + ";font-size:18px;'>Solicitud de reasignacion #" + escape(idLabel) + " rechazada</h2>"
+                + "<div style='margin:0 0 14px;padding:12px 14px;background:" + DANGER_50 + ";border:1px solid " + DANGER_200
+                + ";border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:" + DANGER_800 + ";'>"
+                + "<strong>Ticket:</strong> " + escape(ticketCode) + " - " + escape(ticketSubject) + "<br/>"
+                + "<strong>Revisado por:</strong> " + escape(directorName) + "<br/>"
+                + "<strong>Motivo de resolucion:</strong> " + escape(reason)
+                + "</div>"
+                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                + ";font-size:13px;'>El ticket permanece bajo tu responsabilidad actual.</p>";
+
+        String html = wrap(
+                SYSTEM_TITLE,
+                "Solicitud rechazada - " + ticketCode,
+                DANGER_600,
+                DANGER_700,
+                DANGER_100,
+                body);
+        smtpSocketClient.sendEmail(requesterEmail, SYSTEM_TITLE + " - Reasignacion rechazada " + ticketCode, html);
+    }
+
     public void sendTestMessage(String email) {
         String body = "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
                 + ";font-size:15px;line-height:1.6;'>Hola, estoy funcionando</p>";
@@ -327,6 +436,19 @@ public class SMTPService {
                                 + commandItem(
                                         "CERRAR_TICKET[id=1]",
                                         "Cierra definitivamente un ticket (estado CERRADO) y registra fecha_cierre (solo usuarios con rol es_interno=true). Parametros: id: int."))
+                + helpSection("Asignaciones y reasignaciones de tickets (asignacion)",
+                        commandItem(
+                                "SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo=\"Requiere especialista en redes\"]",
+                                "Solo TECNICO asignado al ticket. Registra una solicitud PENDIENTE proponiendo otro tecnico y notifica a Direccion. Parametros: ticket: int, tecnico: int, motivo: string (<= 1000).")
+                                + commandItem(
+                                        "ASIGNAR_TICKET[ticket=1, tecnico=3, motivo=\"Redistribucion de carga\"]",
+                                        "Solo DIRECTOR. Asigna o reasigna directamente un ticket (estado APROBADA, tipo_origen ASIGNACION_DIRECTA). Parametros: ticket: int, tecnico: int, motivo?: string (<= 1000).")
+                                + commandItem(
+                                        "RESOLVER_REASIGNACION[id=5, aprobada=true, motivo=\"Aprobado por especialidad\"]",
+                                        "Solo DIRECTOR. Aprueba (aprobada=true, reasigna al tecnico propuesto) o rechaza (aprobada=false) una solicitud pendiente. Parametros: id: int, aprobada: boolean, motivo?: string (<= 1000).")
+                                + commandItem(
+                                        "LIST_ASIGNACION[]",
+                                        "Solo roles internos (DIRECTOR ve todas; TECNICO ve donde participa). Filtros opcionales: [estado=\"PENDIENTE\"|\"APROBADA\"|\"RECHAZADA\"], [ticket=1]."))
                 + helpSection("Roles (rol)",
                         commandItem("LIST_ROLES[]", "Lista los roles del sistema. Filtro opcional: [es_interno=true] o [es_interno=false]."))
                 + helpSection("Usuarios (usuario)",
