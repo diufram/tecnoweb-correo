@@ -71,3 +71,14 @@ Se envian en el **Asunto** del correo.
 | CU4 Tickets | `RESOLVER_TICKET[7]` |
 | CU4 Tickets | `CERRAR_TICKET[7]` |
 | CU5 Notificaciones | `LISTAR_NOTIFICACION[*]` |
+| CU6 Consultas | `LISTAR_TICKET[*]` |
+| CU6 Consultas | `LISTAR_TICKET["pendiente", 1]` |
+| CU6 Consultas | `MOSTRAR_TICKET[7]` |
+| CU6 Auditoría | `LISTAR_CONVERSACION[*]` |
+| CU6 Auditoría | `MOSTRAR_CONVERSACION[15]` |
+| CU7 Indicadores | `CALCULAR_FRT[*]` |
+| CU7 Indicadores | `CALCULAR_FRT["2026-11-01", "2026-11-30"]` |
+| CU7 Indicadores | `CALCULAR_MTTR[*]` |
+| CU8 Reportes | `REPORTE_TICKET[*]` |
+| CU8 Reportes | `REPORTE_TICKET["tecnico", "2026-11-01", "2026-11-30"]` |
+| CU8 Reportes | `REPORTE_BOT[*]` |

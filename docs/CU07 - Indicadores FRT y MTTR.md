@@ -6,7 +6,7 @@ Mide la rapidez del soporte humano con dos indicadores, calculados siempre a par
 
 | Nivel | Quién | Comandos |
 |---|---|---|
-| **Roles internos** | `DIRECTOR` o `TECNICO` activo | `CALCULAR_FRT`, `CALCULAR_MTTR` |
+| **Roles internos** | `DIRECTOR` o `TECNICO` | `CALCULAR_FRT`, `CALCULAR_MTTR` |
 
 Los solicitantes (`DOCENTE`, `ESTUDIANTE`) y los visitantes no pueden ver las métricas.
 
@@ -100,13 +100,13 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 
 | Situación | Mensaje |
 |---|---|
-| El remitente no es un Director o Técnico activo | No tienes permiso para ejecutar este comando. |
+| El remitente no tiene el rol `DIRECTOR` ni `TECNICO` | No tienes permiso para ejecutar este comando. |
 | `desde` es posterior a `hasta` | El campo 'desde' no puede ser posterior a 'hasta'. |
 
 ## Reglas de negocio
 
 - Solo lectura: ningún comando modifica datos.
-- Solo el Director y los técnicos activos ven las métricas.
+- Solo el Director y los técnicos ven las métricas.
 - Las métricas son globales: incluyen los tickets de todos los técnicos.
 - El período se aplica sobre `ticket.fecha_creacion`.
 - Con un ticket reasignado, el FRT sigue contando desde la creación hasta la primera respuesta de **cualquier** técnico.

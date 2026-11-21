@@ -1,12 +1,18 @@
 package com.tecnoweb.correo.core.dto;
 
 import com.tecnoweb.correo.core.comandos.ErrorComando;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 public class ComandoDTO {
+    private static final DateTimeFormatter FORMATO_FECHA =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern FORMATO_CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final String comando;
@@ -44,6 +50,15 @@ public class ComandoDTO {
             throw new ErrorComando("Se esperaban como máximo " + maximo + " valores y llegaron "
                     + valores.size() + ".");
         }
+    }
+
+    public Periodo periodo(int posicionDesde) {
+        Optional<LocalDate> desde = campo(posicionDesde, "desde").opcional().fecha();
+        Optional<LocalDate> hasta = campo(posicionDesde + 1, "hasta").opcional().fecha();
+        if (desde.isPresent() && hasta.isPresent() && desde.get().isAfter(hasta.get())) {
+            throw new ErrorComando("El campo 'desde' no puede ser posterior a 'hasta'.");
+        }
+        return new Periodo(desde, hasta);
     }
 
     public Campo campo(int posicion, String nombre) {
@@ -114,6 +129,20 @@ public class ComandoDTO {
                     throw new ErrorComando("El campo '" + nombre + "' debe ser un correo válido.");
                 }
                 return texto;
+            });
+        }
+
+        public Optional<LocalDate> fecha() {
+            return Optional.ofNullable(valor).map(dato -> {
+                try {
+                    if (dato.getTipo() != TipoParametro.TEXTO) {
+                        throw new DateTimeParseException("No es un texto", dato.getValorCrudo(), 0);
+                    }
+                    return LocalDate.parse(dato.getValorCrudo(), FORMATO_FECHA);
+                } catch (DateTimeParseException ex) {
+                    throw new ErrorComando("El campo '" + nombre
+                            + "' debe ser una fecha válida con formato yyyy-MM-dd.");
+                }
             });
         }
 

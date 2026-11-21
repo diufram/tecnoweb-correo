@@ -65,7 +65,7 @@ class TicketIT {
             new RolServicio(new RolRepositorio()), new FaqServicio(new FaqRepositorio()),
             new CategoriaServicio(categorias),
             new TicketServicio(tickets, conversaciones, usuarios, asignaciones, categorias, notificaciones),
-            new AsignacionServicio(tickets, usuarios, asignaciones, notificaciones), notificaciones);
+            new AsignacionServicio(tickets, usuarios, asignaciones, notificaciones), notificaciones, null, null, null);
 
     private String director;
     private String tecnico;
