@@ -1,7 +1,7 @@
-package com.tecnoweb.correo.core.db.semillas;
+package com.tecnoweb.correo.core.database.seeders;
 
-import com.tecnoweb.correo.core.db.ConexionBd;
-import com.tecnoweb.correo.core.db.modelos.Faq;
+import com.tecnoweb.correo.core.database.ConexionBd;
+import com.tecnoweb.correo.core.database.models.Faq;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
@@ -10,9 +10,9 @@ import java.util.List;
 /**
  * Inserta las preguntas frecuentes iniciales en la tabla {@code faq} si aun no existen.
  */
-public final class SemillaFaq {
+public final class FaqSeeder {
 
-    private static final String ORIGEN_LOG = "SEMILLA_FAQ";
+    private static final String ORIGEN_LOG = "FAQ_SEEDER";
 
     private record DefinicionFaq(String pregunta, String respuesta) {
     }
@@ -40,7 +40,7 @@ public final class SemillaFaq {
                             + "minutos no llega, abre un ticket para que un tecnico verifique tu correo registrado.")
     );
 
-    private SemillaFaq() {
+    private FaqSeeder() {
     }
 
     public static void sembrarSiNoExiste() {

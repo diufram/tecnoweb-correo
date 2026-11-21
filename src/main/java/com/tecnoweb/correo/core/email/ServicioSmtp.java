@@ -4,7 +4,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
-import com.tecnoweb.correo.core.logging.Bitacora;
 
 /**
  * Formats and sends HTML system responses, help guides, and errors via SMTP
@@ -12,7 +11,6 @@ import com.tecnoweb.correo.core.logging.Bitacora;
  */
 public class ServicioSmtp {
 
-        private static final String LOG_SOURCE = "SMTP";
         private static final String SYSTEM_TITLE = "Mesa de ayuda";
 
         private static final String PRIMARY_100 = "#e0f2fe";
@@ -71,14 +69,14 @@ public class ServicioSmtp {
                         enviarError(email, contenido.getError());
                         return;
                 }
-                enviar(CorreoSaliente.estandar(
+                clienteSmtp.entregar(CorreoSaliente.estandar(
                                 email,
                                 SYSTEM_TITLE + " - Respuesta del sistema",
                                 dibujarRespuesta(contenido)));
         }
 
         public void enviarError(String email, String mensajeError) {
-                enviar(CorreoSaliente.estandar(
+                clienteSmtp.entregar(CorreoSaliente.estandar(
                                 email,
                                 SYSTEM_TITLE + " - Error",
                                 dibujarError(mensajeError)));
@@ -94,19 +92,7 @@ public class ServicioSmtp {
                                 PRIMARY_700,
                                 PRIMARY_100,
                                 body);
-                enviar(CorreoSaliente.estandar(email, SYSTEM_TITLE + " - Prueba de correo", html));
-        }
-
-        /** Entrega el correo por SMTP en el momento; si el servidor lo rechaza o no responde, solo queda en el log. */
-        private void enviar(CorreoSaliente correo) {
-                ClienteSmtp.ResultadoEntrega resultado = clienteSmtp.entregar(correo);
-                if (resultado.esExitoso()) {
-                        Bitacora.exito(LOG_SOURCE, "enviar: correo \"" + correo.getAsunto() + "\" entregado a "
-                                        + correo.getCorreoDestinatario());
-                        return;
-                }
-                Bitacora.error(LOG_SOURCE, "enviar: no se pudo entregar el correo \"" + correo.getAsunto() + "\" a "
-                                + correo.getCorreoDestinatario() + ". Detalle: " + resultado.mensajeError());
+                clienteSmtp.entregar(CorreoSaliente.estandar(email, SYSTEM_TITLE + " - Prueba de correo", html));
         }
 
         private String envolver(

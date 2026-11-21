@@ -11,7 +11,7 @@ import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.usuario.UsuarioRepositorio;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
-import com.tecnoweb.correo.core.db.ConexionBd;
+import com.tecnoweb.correo.core.database.ConexionBd;
 import com.tecnoweb.correo.core.email.ServicioPruebaCorreo;
 import com.tecnoweb.correo.core.email.Pop3MailListener;
 import com.tecnoweb.correo.core.email.ServicioSmtp;

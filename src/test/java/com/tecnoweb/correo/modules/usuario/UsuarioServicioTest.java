@@ -9,8 +9,8 @@ import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
-import com.tecnoweb.correo.core.db.modelos.Rol;
-import com.tecnoweb.correo.core.db.modelos.Usuario;
+import com.tecnoweb.correo.core.database.models.Rol;
+import com.tecnoweb.correo.core.database.models.Usuario;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -30,7 +30,7 @@ class UsuarioServicioTest {
     @BeforeEach
     void preparar() {
         roles = new RolesEnMemoria();
-        usuarios = new UsuariosEnMemoria();
+        usuarios = new UsuariosEnMemoria(roles);
         usuarios.agregar(roles.rol("DIRECTOR"), "Admin", "Director", DIRECTOR, true);
         usuarios.agregar(roles.rol("TECNICO"), "Luis", "Paz", TECNICO, true);
 
@@ -42,62 +42,70 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void visitanteSeAutorregistraConSuPropioCorreo() {
+    void visitanteSeRegistraComoSolicitanteConSuPropioCorreo() {
         RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_USUARIO[rol=\"ESTUDIANTE\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[rol=\"ESTUDIANTE\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
 
         assertNull(respuesta.getError());
-        assertEquals("Usuario Registrado", respuesta.getTitulo());
+        assertEquals("Solicitante Registrado", respuesta.getTitulo());
         Usuario creado = usuarios.buscarPorCorreo("ana@correo.com").orElseThrow();
         assertEquals("ESTUDIANTE", creado.getRol().getNombre());
         assertTrue(creado.isActivo());
     }
 
     @Test
-    void autorregistroConOtroCorreoEsRechazado() {
-        RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_USUARIO[rol=\"ESTUDIANTE\", nombre=\"Ana\", apellido=\"Rojas\", "
-                        + "correo=\"otra@correo.com\", contrasenia=\"x\"]");
+    void elRolDelSolicitanteNoDistingueMayusculas() {
+        RespuestaDTO respuesta = ejecutar("luis@correo.com",
+                "REGISTRAR_SOLICITANTE[rol=\"docente\", nombre=\"Luis\", apellido=\"Gil\", contrasenia=\"x\"]");
 
-        assertTrue(respuesta.getError().startsWith("Solo puedes registrarte con tu propio correo."));
+        assertNull(respuesta.getError());
+        assertEquals("DOCENTE", usuarios.buscarPorCorreo("luis@correo.com").orElseThrow().getRol().getNombre());
     }
 
     @Test
-    void autorregistroNoPermiteRolesInternos() {
+    void solicitanteNoPuedeRegistrarseConUnRolInterno() {
         RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_USUARIO[rol=\"DIRECTOR\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
-
-        assertTrue(respuesta.getError().startsWith("Solo puedes registrarte como DOCENTE o ESTUDIANTE."));
-    }
-
-    @Test
-    void rolInexistenteListaLosRolesValidos() {
-        RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_USUARIO[rol=\"ALUMNO\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[rol=\"DIRECTOR\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
 
         assertTrue(respuesta.getError().startsWith(
-                "El rol 'ALUMNO' no existe. Roles válidos: DIRECTOR, TECNICO, DOCENTE, ESTUDIANTE."));
+                "El rol 'DIRECTOR' no es válido. Solo puedes registrarte como DOCENTE o ESTUDIANTE."));
     }
 
     @Test
-    void correoYaRegistradoEsRechazado() {
+    void solicitanteConCorreoYaRegistradoEsRechazado() {
         RespuestaDTO respuesta = ejecutar(TECNICO,
-                "REGISTRAR_USUARIO[rol=\"DOCENTE\", nombre=\"Luis\", apellido=\"Paz\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[rol=\"DOCENTE\", nombre=\"Luis\", apellido=\"Paz\", contrasenia=\"x\"]");
 
         assertTrue(respuesta.getError().startsWith("El correo 'tecnico@correo.com' ya está registrado."));
     }
 
     @Test
-    void directorRegistraUnTecnicoYDebeIndicarElCorreo() {
-        RespuestaDTO sinCorreo = ejecutar(DIRECTOR,
-                "REGISTRAR_USUARIO[rol=\"TECNICO\", nombre=\"Eva\", apellido=\"Gil\", contrasenia=\"x\"]");
-        RespuestaDTO conCorreo = ejecutar(DIRECTOR,
-                "REGISTRAR_USUARIO[rol=\"TECNICO\", nombre=\"Eva\", apellido=\"Gil\", "
-                        + "correo=\"eva@correo.com\", contrasenia=\"x\"]");
+    void soloElDirectorRegistraTecnicos() {
+        String comando = "REGISTRAR_TECNICO[nombre=\"Eva\", apellido=\"Gil\", correo=\"eva@correo.com\", contrasenia=\"x\"]";
 
-        assertTrue(sinCorreo.getError().startsWith("El campo 'correo' es obligatorio."));
-        assertNull(conCorreo.getError());
+        RespuestaDTO comoVisitante = ejecutar("visitante@correo.com", comando);
+        RespuestaDTO comoDirector = ejecutar(DIRECTOR, comando);
+
+        assertTrue(comoVisitante.getError().startsWith("No tienes permiso para ejecutar este comando."));
+        assertNull(comoDirector.getError());
+        assertEquals("Técnico Registrado", comoDirector.getTitulo());
         assertEquals("TECNICO", usuarios.buscarPorCorreo("eva@correo.com").orElseThrow().getRol().getNombre());
+    }
+
+    @Test
+    void elTecnicoNecesitaSuCorreo() {
+        RespuestaDTO respuesta = ejecutar(DIRECTOR,
+                "REGISTRAR_TECNICO[nombre=\"Eva\", apellido=\"Gil\", contrasenia=\"x\"]");
+
+        assertTrue(respuesta.getError().startsWith("El campo 'correo' es obligatorio."));
+    }
+
+    @Test
+    void tecnicoConCorreoYaRegistradoEsRechazado() {
+        RespuestaDTO respuesta = ejecutar(DIRECTOR,
+                "REGISTRAR_TECNICO[nombre=\"Luis\", apellido=\"Paz\", correo=\"tecnico@correo.com\", contrasenia=\"x\"]");
+
+        assertTrue(respuesta.getError().startsWith("El correo 'tecnico@correo.com' ya está registrado."));
     }
 
     @Test
@@ -236,12 +244,14 @@ class UsuarioServicioTest {
     private static final class UsuariosEnMemoria extends UsuarioRepositorio {
 
         private final List<Usuario> usuarios = new ArrayList<>();
+        private final RolesEnMemoria roles;
         private Set<Long> conAsignacionesActivas = Set.of();
 
-        UsuariosEnMemoria() {
+        UsuariosEnMemoria(RolesEnMemoria roles) {
             super(() -> {
                 throw new IllegalStateException("No debe usar la base de datos");
             });
+            this.roles = roles;
         }
 
         void agregar(Rol rol, String nombre, String apellido, String correo, boolean activo) {

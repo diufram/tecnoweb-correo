@@ -39,7 +39,8 @@ public abstract class ServicioComandos {
                         + getClass().getSimpleName() + " no declara el comando '" + solicitado.getComando() + "'"));
 
         try {
-            Parametros parametros = validar(comando, solicitado);
+            verificarAcceso(comando, solicitado);
+            Parametros parametros = verificarCampos(comando, solicitado);
             return comando.ejecutar(new Solicitud(solicitado.getRemitente(), parametros));
         } catch (ErrorValidacion | ReglaNegocioError ex) {
             return respuestaError(ex.getMessage(), comando.uso());
@@ -52,11 +53,18 @@ public abstract class ServicioComandos {
         return new RespuestaDTO("Error", null, texto);
     }
 
-    /** Etapa de validación: el remitente debe tener acceso al comando y sus campos deben ser correctos. */
-    private Parametros validar(Comando comando, ComandoDTO solicitado) {
+    /** Primer paso: un comando público no pide nada; los demás exigen que el remitente sea un usuario activo con el rol indicado. */
+    private void verificarAcceso(Comando comando, ComandoDTO solicitado) {
+        if (comando.acceso().esPublico()) {
+            return;
+        }
         if (!comando.acceso().permite(rolActivoDe(solicitado.getRemitente()))) {
             throw new ErrorValidacion(MENSAJE_SIN_PERMISO);
         }
+    }
+
+    /** Segundo paso: cada campo del comando debe venir (si es obligatorio) y ser del tipo correcto. */
+    private Parametros verificarCampos(Comando comando, ComandoDTO solicitado) {
         return motorValidacion.validar(comando.campos(), solicitado);
     }
 

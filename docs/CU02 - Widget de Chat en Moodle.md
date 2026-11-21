@@ -98,7 +98,7 @@ Pista (con el id real de la conversación):
 Para continuar: PREGUNTAR_BOT[nueva=false, texto="..."]
 Si resolvió tu problema: BOT_RESOLVER[conversacion=15]
 Si no resolvió tu problema, crea un ticket: CREAR_TICKET[conversacion=15, asunto="...", descripcion="..."]
-Para crear un ticket debes estar registrado como docente o estudiante. Si no tienes cuenta: REGISTRAR_USUARIO[...]
+Para crear un ticket debes estar registrado como docente o estudiante. Si no tienes cuenta: REGISTRAR_SOLICITANTE[...]
 ```
 
 ## Respuestas de error

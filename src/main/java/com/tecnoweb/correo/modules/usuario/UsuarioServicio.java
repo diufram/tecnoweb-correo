@@ -9,19 +9,19 @@ import com.tecnoweb.correo.core.validacion.Parametros;
 import com.tecnoweb.correo.core.validacion.ReglaNegocioError;
 import com.tecnoweb.correo.core.validacion.TipoCampo;
 import com.tecnoweb.correo.modules.rol.RolServicio;
+import com.tecnoweb.correo.modules.rol.RolSistema;
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
-import com.tecnoweb.correo.core.db.modelos.Rol;
-import com.tecnoweb.correo.core.db.modelos.Usuario;
+import com.tecnoweb.correo.core.database.models.Rol;
+import com.tecnoweb.correo.core.database.models.Usuario;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /** Reglas de negocio del CU1: gestión de usuarios (ver {@code docs/CU01 - Gestión de Usuarios.md}). */
 public class UsuarioServicio extends ServicioComandos implements ProveedorRoles {
 
     static final String ROL_DIRECTOR = "DIRECTOR";
-    private static final Set<String> ROLES_AUTORREGISTRO = Set.of("DOCENTE", "ESTUDIANTE");
+    private static final List<RolSistema> ROLES_SOLICITANTE = List.of(RolSistema.DOCENTE, RolSistema.ESTUDIANTE);
     private static final String[] ENCABEZADO = {"Id", "Nombre", "Apellido", "Correo", "Rol", "Activo"};
 
     private final UsuarioRepositorio repositorio;
@@ -37,14 +37,21 @@ public class UsuarioServicio extends ServicioComandos implements ProveedorRoles 
     public List<Comando> comandos() {
         Acceso soloDirector = Acceso.roles(ROL_DIRECTOR);
         return List.of(
-                Comando.de("REGISTRAR_USUARIO")
+                Comando.de("REGISTRAR_TECNICO")
+                        .acceso(soloDirector)
+                        .campo("nombre", TipoCampo.TEXTO).obligatorio()
+                        .campo("apellido", TipoCampo.TEXTO).obligatorio()
+                        .campo("correo", TipoCampo.CORREO).obligatorio()
+                        .campo("contrasenia", TipoCampo.TEXTO).obligatorio()
+                        .ejecuta(this::registrarTecnico),
+
+                Comando.de("REGISTRAR_SOLICITANTE")
                         .acceso(Acceso.PUBLICO)
                         .campo("rol", TipoCampo.TEXTO).obligatorio()
                         .campo("nombre", TipoCampo.TEXTO).obligatorio()
                         .campo("apellido", TipoCampo.TEXTO).obligatorio()
-                        .campo("correo", TipoCampo.CORREO)
                         .campo("contrasenia", TipoCampo.TEXTO).obligatorio()
-                        .ejecuta(this::registrar),
+                        .ejecuta(this::registrarSolicitante),
 
                 Comando.de("LISTAR_USUARIO")
                         .acceso(soloDirector)
@@ -88,26 +95,27 @@ public class UsuarioServicio extends ServicioComandos implements ProveedorRoles 
                 .map(usuario -> usuario.getRol().getNombre());
     }
 
-    /** {@code REGISTRAR_USUARIO}: autorregistro público de un docente o estudiante, o alta hecha por un Director. */
-    public RespuestaDTO registrar(Solicitud solicitud) {
+    /** {@code REGISTRAR_TECNICO}: solo el Director; el usuario queda con el rol TECNICO. */
+    public RespuestaDTO registrarTecnico(Solicitud solicitud) {
         Parametros parametros = solicitud.parametros();
-        boolean esDirector = rolActivoDe(solicitud.remitente()).filter(ROL_DIRECTOR::equals).isPresent();
-
-        Rol rol = buscarRol(parametros.texto("rol"));
-        if (!esDirector && !ROLES_AUTORREGISTRO.contains(rol.getNombre())) {
-            throw new ReglaNegocioError("Solo puedes registrarte como DOCENTE o ESTUDIANTE.");
+        String correo = parametros.texto("correo");
+        if (repositorio.buscarPorCorreo(correo).isPresent()) {
+            throw new ReglaNegocioError("El correo '" + correo + "' ya está registrado.");
         }
-        String correo = resolverCorreoNuevo(parametros, solicitud.remitente(), esDirector);
-        validarCorreoLibre(correo, null);
+        Usuario usuario = repositorio.guardar(nuevoUsuario(RolSistema.TECNICO, parametros, correo));
+        return armarRespuesta("Técnico Registrado", List.of(usuario));
+    }
 
-        Usuario usuario = new Usuario();
-        usuario.setRol(rol);
-        usuario.setNombre(parametros.texto("nombre"));
-        usuario.setApellido(parametros.texto("apellido"));
-        usuario.setCorreo(correo);
-        usuario.setContrasenia(parametros.texto("contrasenia"));
-        usuario.setActivo(true);
-        return tabla("Usuario Registrado", List.of(repositorio.guardar(usuario)));
+    /** {@code REGISTRAR_SOLICITANTE}: público; un docente o estudiante se registra con el correo desde el que escribe. */
+    public RespuestaDTO registrarSolicitante(Solicitud solicitud) {
+        Parametros parametros = solicitud.parametros();
+        RolSistema rol = rolSolicitante(parametros.texto("rol"));
+        String correo = solicitud.remitente();
+        if (repositorio.buscarPorCorreo(correo).isPresent()) {
+            throw new ReglaNegocioError("El correo '" + correo + "' ya está registrado.");
+        }
+        Usuario usuario = repositorio.guardar(nuevoUsuario(rol, parametros, correo));
+        return armarRespuesta("Solicitante Registrado", List.of(usuario));
     }
 
     /** {@code LISTAR_USUARIO[*]} con los filtros opcionales {@code rol} y {@code activo}. */
@@ -116,13 +124,13 @@ public class UsuarioServicio extends ServicioComandos implements ProveedorRoles 
         if (nombreRol != null) {
             buscarRol(nombreRol);
         }
-        return tabla("Usuarios", repositorio.listar(nombreRol, solicitud.parametros().booleano("activo")));
+        return armarRespuesta("Usuarios", repositorio.listar(nombreRol, solicitud.parametros().booleano("activo")));
     }
 
     /** {@code MOSTRAR_USUARIO[id]} */
     public RespuestaDTO mostrar(Solicitud solicitud) {
         long id = solicitud.parametros().entero("id");
-        return tabla("Usuario " + id, List.of(buscarUsuario(id)));
+        return armarRespuesta("Usuario " + id, List.of(buscarUsuario(id)));
     }
 
     /** {@code ACTUALIZAR_USUARIO[id, ...]} */
@@ -144,14 +152,14 @@ public class UsuarioServicio extends ServicioComandos implements ProveedorRoles 
         if (parametros.tiene("activo")) {
             cambiarActivo(usuario, parametros.booleano("activo"), solicitud.remitente());
         }
-        return tabla("Usuario Actualizado", List.of(repositorio.guardar(usuario)));
+        return armarRespuesta("Usuario Actualizado", List.of(repositorio.guardar(usuario)));
     }
 
     /** {@code DESACTIVAR_USUARIO[id]}: borrado lógico, la fila se conserva con {@code activo = false}. */
     public RespuestaDTO desactivar(Solicitud solicitud) {
         Usuario usuario = buscarUsuario(solicitud.parametros().entero("id"));
         cambiarActivo(usuario, false, solicitud.remitente());
-        return tabla("Usuario Desactivado", List.of(repositorio.guardar(usuario)));
+        return armarRespuesta("Usuario Desactivado", List.of(repositorio.guardar(usuario)));
     }
 
     private static void aplicarDatosPersonales(Usuario usuario, Parametros parametros) {
@@ -166,18 +174,23 @@ public class UsuarioServicio extends ServicioComandos implements ProveedorRoles 
         }
     }
 
-    private String resolverCorreoNuevo(Parametros parametros, String remitente, boolean esDirector) {
-        String correoIndicado = parametros.texto("correo");
-        if (esDirector) {
-            if (correoIndicado == null) {
-                throw new ReglaNegocioError("El campo 'correo' es obligatorio.");
-            }
-            return correoIndicado;
-        }
-        if (correoIndicado != null && !correoIndicado.equalsIgnoreCase(remitente)) {
-            throw new ReglaNegocioError("Solo puedes registrarte con tu propio correo.");
-        }
-        return remitente;
+    private static RolSistema rolSolicitante(String nombreRol) {
+        return ROLES_SOLICITANTE.stream()
+                .filter(rol -> rol.name().equalsIgnoreCase(nombreRol))
+                .findFirst()
+                .orElseThrow(() -> new ReglaNegocioError("El rol '" + nombreRol
+                        + "' no es válido. Solo puedes registrarte como DOCENTE o ESTUDIANTE."));
+    }
+
+    private static Usuario nuevoUsuario(RolSistema rol, Parametros parametros, String correo) {
+        Usuario usuario = new Usuario();
+        usuario.setRol(rol.comoRol());
+        usuario.setNombre(parametros.texto("nombre"));
+        usuario.setApellido(parametros.texto("apellido"));
+        usuario.setCorreo(correo);
+        usuario.setContrasenia(parametros.texto("contrasenia"));
+        usuario.setActivo(true);
+        return usuario;
     }
 
     private void validarCorreoLibre(String correo, Long idUsuarioActual) {
@@ -227,7 +240,7 @@ public class UsuarioServicio extends ServicioComandos implements ProveedorRoles 
                 .orElseThrow(() -> new ReglaNegocioError("No se encontró el usuario con id " + id + "."));
     }
 
-    private static RespuestaDTO tabla(String titulo, List<Usuario> usuarios) {
+    private static RespuestaDTO armarRespuesta(String titulo, List<Usuario> usuarios) {
         List<String[]> filas = new ArrayList<>();
         filas.add(ENCABEZADO);
         for (Usuario usuario : usuarios) {

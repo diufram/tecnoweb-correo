@@ -1,7 +1,7 @@
 package com.tecnoweb.correo.modules.usuario;
 
-import com.tecnoweb.correo.core.db.ConexionBd;
-import com.tecnoweb.correo.core.db.modelos.Usuario;
+import com.tecnoweb.correo.core.database.ConexionBd;
+import com.tecnoweb.correo.core.database.models.Usuario;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import jakarta.persistence.TypedQuery;
@@ -73,13 +73,18 @@ public class UsuarioRepositorio {
         }
     }
 
-    /** Inserta o actualiza el usuario y lo devuelve ya con su rol cargado. */
+    /** Inserta un usuario nuevo (con su rol ya asignado) o actualiza uno existente; al actualizar lo vuelve a leer. */
     public Usuario guardar(Usuario usuario) {
         EntityManager gestor = fabricaGestores.get();
         EntityTransaction transaccion = gestor.getTransaction();
         try {
             transaccion.begin();
-            Usuario guardado = usuario.getId() == null ? persistir(gestor, usuario) : gestor.merge(usuario);
+            if (usuario.getId() == null) {
+                gestor.persist(usuario);
+                transaccion.commit();
+                return usuario;
+            }
+            Usuario guardado = gestor.merge(usuario);
             transaccion.commit();
             return buscarPorId(guardado.getId()).orElseThrow();
         } catch (RuntimeException ex) {
@@ -118,8 +123,4 @@ public class UsuarioRepositorio {
         }
     }
 
-    private static Usuario persistir(EntityManager gestor, Usuario usuario) {
-        gestor.persist(usuario);
-        return usuario;
-    }
 }

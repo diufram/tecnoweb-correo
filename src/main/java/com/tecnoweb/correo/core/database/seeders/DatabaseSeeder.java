@@ -1,31 +1,31 @@
-package com.tecnoweb.correo.core.db.semillas;
+package com.tecnoweb.correo.core.database.seeders;
 
 import com.tecnoweb.correo.core.logging.Bitacora;
 
 /**
  * Coordina las semillas de la base de datos: roles, usuarios, categorias y FAQ.
  */
-public final class SembradorDatos {
+public final class DatabaseSeeder {
 
     private static volatile boolean sembrado = false;
 
-    private SembradorDatos() {
+    private DatabaseSeeder() {
     }
 
     public static void sembrarSiNoExiste() {
         if (sembrado) {
             return;
         }
-        synchronized (SembradorDatos.class) {
+        synchronized (DatabaseSeeder.class) {
             if (sembrado) {
                 return;
             }
             Bitacora.cajaInicio("Ejecutando semillas de la base de datos");
             try {
-                SemillaRol.sembrarSiNoExiste();
-                SemillaUsuario.sembrarSiNoExiste();
-                SemillaCategoria.sembrarSiNoExiste();
-                SemillaFaq.sembrarSiNoExiste();
+                RolSeeder.sembrarSiNoExiste();
+                UsuarioSeeder.sembrarSiNoExiste();
+                CategoriaSeeder.sembrarSiNoExiste();
+                FaqSeeder.sembrarSiNoExiste();
                 sembrado = true;
                 Bitacora.cajaFin("SUCCESS", "Semillas completadas (Rol, Usuario, Categoria, Faq)");
             } catch (RuntimeException ex) {

@@ -1,7 +1,7 @@
 package com.tecnoweb.correo.modules.rol;
 
-import com.tecnoweb.correo.core.db.ConexionBd;
-import com.tecnoweb.correo.core.db.modelos.Rol;
+import com.tecnoweb.correo.core.database.ConexionBd;
+import com.tecnoweb.correo.core.database.models.Rol;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Optional;

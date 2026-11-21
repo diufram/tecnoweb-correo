@@ -45,7 +45,7 @@ Cada correo enviado se guarda como `notificacion` con el `asunto`, el `cuerpo` y
 
 Las respuestas a una notificación no se asocian a ningún ticket. El sistema las trata como cualquier correo sin comando válido (comportamiento global del sistema, ver `docs/Comandos globales.md`) y no cambia ningún ticket. El pie del correo ya indica qué comando usar.
 
-Al interpretar un correo entrante, el analizador lee **solo el texto nuevo** y descarta el texto citado de mensajes anteriores. Así, el ejemplo `RESPONDER_TICKET[...]` del pie de una notificación, que un cliente de correo cita al responder, no se ejecuta por accidente.
+El comando se lee solo del **asunto** del correo: el cuerpo y el texto citado de mensajes anteriores no se interpretan. Así, el ejemplo `RESPONDER_TICKET[...]` del pie de una notificación, que un cliente de correo cita al responder, no se ejecuta por accidente.
 
 ## Comando
 

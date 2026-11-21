@@ -1,27 +1,25 @@
-package com.tecnoweb.correo.core.db.semillas;
+package com.tecnoweb.correo.core.database.seeders;
 
-import com.tecnoweb.correo.core.db.ConexionBd;
-import com.tecnoweb.correo.core.db.modelos.Rol;
+import com.tecnoweb.correo.core.database.ConexionBd;
+import com.tecnoweb.correo.core.database.models.Rol;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
+import com.tecnoweb.correo.modules.rol.RolSistema;
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * Inserta los roles base del sistema en la tabla {@code rol} si aun no existen.
  */
-public final class SemillaRol {
+public final class RolSeeder {
 
-    private static final String ORIGEN_LOG = "SEMILLA_ROL";
+    private static final String ORIGEN_LOG = "ROL_SEEDER";
 
-    private static final List<String> ROLES_POR_DEFECTO = List.of(
-            "DIRECTOR",
-            "TECNICO",
-            "DOCENTE",
-            "ESTUDIANTE"
-    );
+    /** Se siembran en el orden de {@link RolSistema}: sus ids fijos (1 a 4) dependen de este orden. */
+    private static final List<String> ROLES_POR_DEFECTO = Arrays.stream(RolSistema.values()).map(Enum::name).toList();
 
-    private SemillaRol() {
+    private RolSeeder() {
     }
 
     public static void sembrarSiNoExiste() {

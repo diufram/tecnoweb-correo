@@ -1,4 +1,4 @@
-package com.tecnoweb.correo.core.db.modelos;
+package com.tecnoweb.correo.core.database.models;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,8 +14,8 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "asignacion")
-public class Asignacion {
+@Table(name = "notificacion")
+public class Notificacion {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,12 +25,14 @@ public class Asignacion {
     @JoinColumn(name = "ticket_id", nullable = false)
     private Ticket ticket;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "usuario_id", nullable = false)
-    private Usuario usuario;
+    @Column(name = "asunto", nullable = false, length = 200)
+    private String asunto;
 
-    @Column(name = "estado", nullable = false, length = 20)
-    private String estado;
+    @Column(name = "cuerpo", nullable = false, columnDefinition = "TEXT")
+    private String cuerpo;
+
+    @Column(name = "destinatario_correo", nullable = false, length = 150)
+    private String destinatarioCorreo;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false,
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
@@ -40,7 +42,7 @@ public class Asignacion {
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime fechaActualizacion;
 
-    public Asignacion() {
+    public Notificacion() {
     }
 
     @PrePersist
@@ -71,20 +73,28 @@ public class Asignacion {
         this.ticket = ticket;
     }
 
-    public Usuario getUsuario() {
-        return usuario;
+    public String getAsunto() {
+        return asunto;
     }
 
-    public void setUsuario(Usuario usuario) {
-        this.usuario = usuario;
+    public void setAsunto(String asunto) {
+        this.asunto = asunto;
     }
 
-    public String getEstado() {
-        return estado;
+    public String getCuerpo() {
+        return cuerpo;
     }
 
-    public void setEstado(String estado) {
-        this.estado = estado;
+    public void setCuerpo(String cuerpo) {
+        this.cuerpo = cuerpo;
+    }
+
+    public String getDestinatarioCorreo() {
+        return destinatarioCorreo;
+    }
+
+    public void setDestinatarioCorreo(String destinatarioCorreo) {
+        this.destinatarioCorreo = destinatarioCorreo;
     }
 
     public LocalDateTime getFechaCreacion() {
