@@ -39,15 +39,17 @@ sequenceDiagram
     P->>D: UPDATE conversacion
     D-->>P: conversacion escalada
     P-->>S: ticket creado
-    S->>N: notificar(ticketId, ticket_creado)
-    N->>R: crear(notificacion)
-    R->>D: INSERT notificacion
-    D-->>R: notificacion insertada
-    R-->>N: notificacion creada
-    N->>E: enviarNotificacion(email, asunto, cuerpo)
-    E->>C: entregar(email)
-    C-->>E: correo entregado
-    E-->>N: notificacion enviada
+    S->>N: notificar(ticket, ticket_creado, detalle)
+    loop cada destinatario
+        N->>R: crear(notificacion)
+        R->>D: INSERT notificacion
+        D-->>R: notificacion insertada
+        R-->>N: notificacion creada
+        N->>E: enviarNotificacion(email, asunto, cuerpo)
+        E->>C: entregar(email)
+        C-->>E: correo entregado
+        E-->>N: notificacion enviada
+    end
     N-->>S: notificacion registrada
     S->>S: armarRespuesta(titulo, tickets)
     S-->>A: ticket creado

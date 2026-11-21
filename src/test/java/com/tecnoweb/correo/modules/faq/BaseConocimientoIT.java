@@ -38,7 +38,7 @@ class BaseConocimientoIT {
     private final FaqRepositorio faqs = new FaqRepositorio();
     private final CategoriaRepositorio categorias = new CategoriaRepositorio();
     private final AnalizadorLexico analizador = new AnalizadorLexico(new UsuarioServicio(usuarios),
-            new RolServicio(new RolRepositorio()), new FaqServicio(faqs), new CategoriaServicio(categorias));
+            new RolServicio(new RolRepositorio()), new FaqServicio(faqs), new CategoriaServicio(categorias), null, null, null);
 
     private String director;
 

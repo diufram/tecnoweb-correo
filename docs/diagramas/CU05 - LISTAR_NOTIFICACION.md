@@ -1,0 +1,35 @@
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Director
+    participant L as Pop3MailListener
+    participant A as AnalizadorLexico
+    participant V as UsuarioServicio
+    participant Q as UsuarioRepositorio
+    participant S as NotificacionServicio
+    participant R as NotificacionRepositorio
+    participant D as PostgreSQL
+    participant E as SmtpServicio
+    participant C as ClienteSmtp
+
+    U->>L: LISTAR_NOTIFICACION[*]
+    L->>A: analizar(correo)
+    A->>A: leerComando(asunto)
+    A->>V: verificarAcceso(remitente, roles)
+    V->>Q: tieneRol(correo, roles)
+    Q->>D: SELECT usuario
+    D-->>Q: consulta realizada
+    Q-->>V: rol verificado
+    V-->>A: acceso verificado
+    A->>S: listar(comando)
+    S->>R: listar()
+    R->>D: SELECT notificacion
+    D-->>R: consulta realizada
+    R-->>S: notificaciones encontradas
+    S->>S: armarRespuesta(titulo, notificaciones)
+    S-->>A: notificaciones listadas
+    A-->>L: respuesta
+    L->>E: enviarRespuesta(email, contenido)
+    E->>C: entregar(email)
+    C->>U: Correo con la respuesta
+```

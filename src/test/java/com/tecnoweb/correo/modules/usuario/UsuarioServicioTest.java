@@ -44,7 +44,7 @@ class UsuarioServicioTest {
 
         analizador = new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(roles),
                 new FaqServicio(new FaqRepositorio(SIN_BASE_DE_DATOS)),
-                new CategoriaServicio(new CategoriaRepositorio(SIN_BASE_DE_DATOS)));
+                new CategoriaServicio(new CategoriaRepositorio(SIN_BASE_DE_DATOS)), null, null, null);
     }
 
     private RespuestaDTO ejecutar(String remitente, String comando) {
@@ -190,7 +190,7 @@ class UsuarioServicioTest {
 
         assertNull(respuesta.getError());
         assertEquals("AYUDA", respuesta.getDatos()[1][0]);
-        assertEquals(19, respuesta.getDatos().length);
+        assertEquals(26, respuesta.getDatos().length);
     }
 
     @Test

@@ -38,7 +38,7 @@ public class UsuarioRepositorio {
     public Optional<Usuario> buscarPorCorreo(String correo) {
         EntityManager gestor = fabricaGestores.get();
         try {
-            return gestor.createQuery("SELECT u FROM Usuario u WHERE LOWER(u.correo) = LOWER(:correo)", Usuario.class)
+            return gestor.createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol WHERE LOWER(u.correo) = LOWER(:correo)", Usuario.class)
                     .setParameter("correo", correo)
                     .getResultStream()
                     .findFirst();

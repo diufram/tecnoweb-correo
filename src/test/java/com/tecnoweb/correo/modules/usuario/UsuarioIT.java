@@ -34,7 +34,7 @@ class UsuarioIT {
     private final UsuarioRepositorio usuarios = new UsuarioRepositorio();
     private final AnalizadorLexico analizador = new AnalizadorLexico(new UsuarioServicio(usuarios),
             new RolServicio(new RolRepositorio()), new FaqServicio(new FaqRepositorio()),
-            new CategoriaServicio(new CategoriaRepositorio()));
+            new CategoriaServicio(new CategoriaRepositorio()), null, null, null);
 
     private String director;
 

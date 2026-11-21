@@ -64,3 +64,10 @@ Se envian en el **Asunto** del correo.
 | CU3 Categorías | `REGISTRAR_CATEGORIA["Acceso y Cuentas", "Problemas de inicio de sesión"]` |
 | CU3 Categorías | `ACTUALIZAR_CATEGORIA[1, , "Cuenta bloqueada o contraseña"]` |
 | CU3 Categorías | `DESACTIVAR_CATEGORIA[1]` |
+| CU4 Tickets | `CREAR_TICKET[15, "No puedo entrar a Moodle", "Ya probé cambiar la contraseña y sigue igual"]` |
+| CU4 Tickets | `ASIGNAR_TICKET[7, 4]` |
+| CU4 Tickets | `RESPONDER_TICKET[7, "Probamos con tu usuario, ¿puedes intentar de nuevo?"]` |
+| CU4 Tickets | `CLASIFICAR_TICKET[7, 1]` |
+| CU4 Tickets | `RESOLVER_TICKET[7]` |
+| CU4 Tickets | `CERRAR_TICKET[7]` |
+| CU5 Notificaciones | `LISTAR_NOTIFICACION[*]` |
