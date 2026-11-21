@@ -28,7 +28,7 @@ Se envía un correo por cada cambio del ticket. La clasificación (`CLASIFICAR_T
 | `ASIGNAR_TICKET` (asignar o reasignar) | `asignado` | Solicitante y técnico asignado (dos correos) | Solicitante: quién atenderá su ticket. Técnico: se le asignó el ticket |
 | `RESPONDER_TICKET` del técnico | `pendiente` | Solicitante | Texto de la respuesta del técnico |
 | `RESPONDER_TICKET` del solicitante | `en_proceso` | Técnico asignado | Texto de la respuesta del solicitante |
-| `RESOLVER_TICKET` | `resuelto` | Solicitante | Su ticket fue resuelto y cómo cerrarlo: `CERRAR_TICKET[ticket=7]` |
+| `RESOLVER_TICKET` | `resuelto` | Solicitante | Su ticket fue resuelto y cómo cerrarlo: `CERRAR_TICKET[7]` |
 | `CERRAR_TICKET` | `cerrado` | Técnico asignado | El solicitante cerró el ticket |
 
 ## Formato del correo
@@ -37,7 +37,7 @@ Se envía un correo por cada cambio del ticket. La clasificación (`CLASIFICAR_T
 |---|---|
 | **Asunto** | `[Ticket #<id>] <asunto del ticket>`. Todos los correos de un ticket llevan el mismo asunto, así el cliente de correo los agrupa en un solo hilo |
 | **Cuerpo** | Qué ocurrió (según la tabla anterior), los datos del ticket (id, asunto, estado) y, en las respuestas, el texto del mensaje |
-| **Pie fijo** | `Este correo es solo informativo, no respondas a él. Para responder el ticket usa: RESPONDER_TICKET[ticket=<id>, texto="..."]` |
+| **Pie fijo** | `Este correo es solo informativo, no respondas a él. Para responder el ticket usa: RESPONDER_TICKET[<id>, "..."]` |
 
 Cada correo enviado se guarda como `notificacion` con el `asunto`, el `cuerpo` y el `destinatario_correo`; su fecha de envío es la `fecha_creacion`.
 
@@ -49,11 +49,11 @@ El comando se lee solo del **asunto** del correo: el cuerpo y el texto citado de
 
 ## Comando
 
-Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
+Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la declaración del comando. Un valor vacío (`[, , 4]`) significa "no enviado" y solo se permite en campos opcionales. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
 
 | Comando | Quién | Descripción |
 |---|---|---|
-| `LISTAR_NOTIFICACION[*]` | Director | Lista todas las notificaciones enviadas. Filtro opcional: `ticket` |
+| `LISTAR_NOTIFICACION[*]` | Director | Lista todas las notificaciones enviadas. Filtro opcional: `ticket_id` |
 
 ### Validaciones de los campos
 
@@ -61,13 +61,13 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `ticket` | número entero | No (se usa `[*]` o este filtro) | — | El campo 'ticket' debe ser un número entero. |
+| `ticket_id` | número entero | No (se usa `[*]` o este filtro) | — | El campo 'ticket_id' debe ser un número entero. |
 
 ### Ejemplos
 
 ```text
 LISTAR_NOTIFICACION[*]
-LISTAR_NOTIFICACION[ticket=7]
+LISTAR_NOTIFICACION[7]
 ```
 
 ### Respuesta exitosa
@@ -79,7 +79,7 @@ LISTAR_NOTIFICACION[ticket=7]
 
 ### Respuestas de error
 
-Estructura: título **Error**, el mensaje y la línea `Uso: LISTAR_NOTIFICACION[*]` o `LISTAR_NOTIFICACION[ticket: entero]`.
+Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consulta con `AYUDA[*]`.
 
 | Situación | Mensaje |
 |---|---|

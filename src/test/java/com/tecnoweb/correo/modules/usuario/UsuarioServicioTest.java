@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tecnoweb.correo.modules.categoria.CategoriaRepositorio;
+import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.faq.FaqRepositorio;
+import com.tecnoweb.correo.modules.faq.FaqServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
@@ -15,12 +19,17 @@ import com.tecnoweb.correo.core.database.models.Usuario;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class UsuarioServicioTest {
     private static final String DIRECTOR = "director@correo.com";
     private static final String TECNICO = "tecnico@correo.com";
+    private static final Supplier<EntityManager> SIN_BASE_DE_DATOS = () -> {
+        throw new IllegalStateException("No debe usar la base de datos");
+    };
 
     private RolesEnMemoria roles;
     private UsuariosEnMemoria usuarios;
@@ -33,7 +42,9 @@ class UsuarioServicioTest {
         usuarios.agregar(roles.rol("DIRECTOR"), "Admin", "Director", DIRECTOR, true);
         usuarios.agregar(roles.rol("TECNICO"), "Luis", "Paz", TECNICO, true);
 
-        analizador = new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(roles));
+        analizador = new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(roles),
+                new FaqServicio(new FaqRepositorio(SIN_BASE_DE_DATOS)),
+                new CategoriaServicio(new CategoriaRepositorio(SIN_BASE_DE_DATOS)));
     }
 
     private RespuestaDTO ejecutar(String remitente, String comando) {
@@ -179,7 +190,7 @@ class UsuarioServicioTest {
 
         assertNull(respuesta.getError());
         assertEquals("AYUDA", respuesta.getDatos()[1][0]);
-        assertEquals(9, respuesta.getDatos().length);
+        assertEquals(19, respuesta.getDatos().length);
     }
 
     @Test

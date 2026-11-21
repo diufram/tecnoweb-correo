@@ -26,12 +26,12 @@ Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la decl
 
 | Comando | Acceso | Operación | Descripción |
 |---|---|---|---|
-| `REGISTRAR_SOLICITANTE[rol, nombre, apellido, contrasenia]` | Público | Crear | Un docente o estudiante se registra con el correo desde el que escribe |
+| `REGISTRAR_SOLICITANTE[rol_id, nombre, apellido, contrasenia]` | Público | Crear | Un docente o estudiante se registra con el correo desde el que escribe |
 | `REGISTRAR_TECNICO[nombre, apellido, correo, contrasenia]` | Director | Crear | Registra un técnico (el usuario queda con el rol `TECNICO`) |
 | `LISTAR_USUARIO[*]` | Director | Listar | Lista todos los usuarios |
-| `MOSTRAR_USUARIO[id]` | Director | Consultar | Muestra el detalle de un usuario |
-| `ACTUALIZAR_USUARIO[id, ...]` | Director | Modificar | Cambia los datos indicados de un usuario |
-| `DESACTIVAR_USUARIO[id]` | Director | Desactivar | Borrado lógico: pone `activo = false` |
+| `MOSTRAR_USUARIO[usuario_id]` | Director | Consultar | Muestra el detalle de un usuario |
+| `ACTUALIZAR_USUARIO[usuario_id, ...]` | Director | Modificar | Cambia los datos indicados de un usuario |
+| `DESACTIVAR_USUARIO[usuario_id]` | Director | Desactivar | Borrado lógico: pone `activo = false` |
 | `LISTAR_ROL[*]` | Director | Listar | Lista los roles disponibles |
 
 ### Validaciones de los campos
@@ -51,7 +51,7 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `rol` | número entero (id del rol) | Sí | El campo 'rol' es obligatorio. | El campo 'rol' debe ser un número entero. |
+| `rol_id` | número entero (id del rol) | Sí | El campo 'rol_id' es obligatorio. | El campo 'rol_id' debe ser un número entero. |
 | `nombre` | texto | Sí | El campo 'nombre' es obligatorio. | El campo 'nombre' debe ser un texto entre comillas. |
 | `apellido` | texto | Sí | El campo 'apellido' es obligatorio. | El campo 'apellido' debe ser un texto entre comillas. |
 | `contrasenia` | texto | Sí | El campo 'contrasenia' es obligatorio. | El campo 'contrasenia' debe ser un texto entre comillas. |
@@ -62,13 +62,13 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `id` | número entero | Sí | El campo 'id' es obligatorio. | El campo 'id' debe ser un número entero. |
+| `usuario_id` | número entero | Sí | El campo 'usuario_id' es obligatorio. | El campo 'usuario_id' debe ser un número entero. |
 
 **`ACTUALIZAR_USUARIO`**
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `id` | número entero | Sí | El campo 'id' es obligatorio. | El campo 'id' debe ser un número entero. |
+| `usuario_id` | número entero | Sí | El campo 'usuario_id' es obligatorio. | El campo 'usuario_id' debe ser un número entero. |
 | `nombre` | texto | No | — | El campo 'nombre' debe ser un texto entre comillas. |
 | `apellido` | texto | No | — | El campo 'apellido' debe ser un texto entre comillas. |
 | `correo` | correo | No | — | El campo 'correo' debe ser un correo válido. |
@@ -97,7 +97,7 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 | Situación | Mensaje |
 |---|---|
 | El remitente no tiene el rol del comando (por ejemplo, ejecuta un comando de Director sin serlo) | No tienes permiso para ejecutar este comando. |
-| `REGISTRAR_SOLICITANTE` con un `rol` distinto de `DOCENTE` (3) o `ESTUDIANTE` (4) | El rol <rol> no es válido. Solo puedes registrarte como DOCENTE (3) o ESTUDIANTE (4). |
+| `REGISTRAR_SOLICITANTE` con un `rol_id` distinto de `DOCENTE` (3) o `ESTUDIANTE` (4) | El rol <rol> no es válido. Solo puedes registrarte como DOCENTE (3) o ESTUDIANTE (4). |
 | El `correo` ya está registrado | El correo '<correo>' ya está registrado. |
 | No existe un usuario con ese `id` | No se encontró el usuario con id <id>. |
 | `ACTUALIZAR_USUARIO` sin ningún campo para modificar | Indica al menos un campo para actualizar. |

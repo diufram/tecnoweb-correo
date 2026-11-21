@@ -6,7 +6,7 @@ Administración de la **base de conocimiento (FAQ)** que el bot usa para respond
 
 | Nivel | Quién | Comandos |
 |---|---|---|
-| **Director** (admin) | Usuario activo con rol `DIRECTOR` | CRUD de FAQ y de categorías |
+| **Director** (admin) | Usuario con rol `DIRECTOR` | CRUD de FAQ y de categorías |
 
 Ningún otro rol puede ejecutar estos comandos.
 
@@ -17,37 +17,37 @@ Ningún otro rol puede ejecutar estos comandos.
 | Entidad | Campos |
 |---|---|
 | **faq** | pregunta, respuesta, activo |
-| **categoria** | nombre (único), descripcion (opcional), activo |
+| **categoria** | nombre, descripcion (opcional), activo |
 
 La categoría clasifica tickets (`ticket.categoria_id`). Las FAQ no tienen categoría.
 
 ## Comandos
 
-Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
+Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la declaración del comando. Un valor vacío (`[2, , "Texto"]`) significa "no enviado" y solo se permite en campos opcionales. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
 
 ### FAQ
 
 | Comando | Operación | Descripción |
 |---|---|---|
-| `LISTAR_FAQ[*]` | Listar | Lista todas las FAQ. Filtro opcional: `activo` |
-| `MOSTRAR_FAQ[id]` | Consultar | Muestra el detalle de una FAQ |
+| `LISTAR_FAQ[*]` / `LISTAR_FAQ[activo]` | Listar | Lista todas las FAQ con `[*]`, o solo las activas o inactivas con `LISTAR_FAQ[activo]` |
+| `MOSTRAR_FAQ[faq_id]` | Consultar | Muestra el detalle de una FAQ |
 | `REGISTRAR_FAQ[pregunta, respuesta]` | Crear | Crea una FAQ activa |
-| `ACTUALIZAR_FAQ[id, ...]` | Modificar | Cambia los datos indicados |
-| `DESACTIVAR_FAQ[id]` | Desactivar | Borrado lógico: pone `activo = false` |
+| `ACTUALIZAR_FAQ[faq_id, pregunta, respuesta, activo]` | Modificar | Cambia los datos indicados |
+| `DESACTIVAR_FAQ[faq_id]` | Desactivar | Borrado lógico: pone `activo = false` |
 
 ### Categorías
 
 | Comando | Operación | Descripción |
 |---|---|---|
-| `LISTAR_CATEGORIA[*]` | Listar | Lista todas las categorías. Filtro opcional: `activo` |
-| `MOSTRAR_CATEGORIA[id]` | Consultar | Muestra el detalle de una categoría |
+| `LISTAR_CATEGORIA[*]` / `LISTAR_CATEGORIA[activo]` | Listar | Lista todas las categorías con `[*]`, o solo las activas o inactivas con `LISTAR_CATEGORIA[activo]` |
+| `MOSTRAR_CATEGORIA[categoria_id]` | Consultar | Muestra el detalle de una categoría |
 | `REGISTRAR_CATEGORIA[nombre, descripcion]` | Crear | Crea una categoría activa (`descripcion` es opcional) |
-| `ACTUALIZAR_CATEGORIA[id, ...]` | Modificar | Cambia los datos indicados |
-| `DESACTIVAR_CATEGORIA[id]` | Desactivar | Borrado lógico: pone `activo = false` |
+| `ACTUALIZAR_CATEGORIA[categoria_id, nombre, descripcion, activo]` | Modificar | Cambia los datos indicados |
+| `DESACTIVAR_CATEGORIA[categoria_id]` | Desactivar | Borrado lógico: pone `activo = false` |
 
 ### Validaciones de los campos
 
-Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Reglas genéricas en `docs/Comandos globales.md`. Un campo vacío cuenta como ausente. `—` significa que el campo es opcional.
+Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Reglas genéricas en `docs/Comandos globales.md`. Los campos se leen por posición, en el orden de la tabla. Un valor vacío cuenta como ausente. `—` significa que el campo es opcional.
 
 **`REGISTRAR_FAQ`**
 
@@ -60,7 +60,7 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `id` | número entero | Sí | El campo 'id' es obligatorio. | El campo 'id' debe ser un número entero. |
+| `faq_id` | número entero | Sí | El campo 'faq_id' es obligatorio. | El campo 'faq_id' debe ser un número entero. |
 | `pregunta` | texto | No | — | El campo 'pregunta' debe ser un texto entre comillas. |
 | `respuesta` | texto | No | — | El campo 'respuesta' debe ser un texto entre comillas. |
 | `activo` | booleano | No | — | El campo 'activo' debe ser true o false. |
@@ -76,7 +76,7 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `id` | número entero | Sí | El campo 'id' es obligatorio. | El campo 'id' debe ser un número entero. |
+| `categoria_id` | número entero | Sí | El campo 'categoria_id' es obligatorio. | El campo 'categoria_id' debe ser un número entero. |
 | `nombre` | texto | No | — | El campo 'nombre' debe ser un texto entre comillas. |
 | `descripcion` | texto | No | — | El campo 'descripcion' debe ser un texto entre comillas. |
 | `activo` | booleano | No | — | El campo 'activo' debe ser true o false. |
@@ -87,55 +87,50 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 |---|---|---|---|---|
 | `activo` | booleano | No | — | El campo 'activo' debe ser true o false. |
 
-**`MOSTRAR_FAQ`, `DESACTIVAR_FAQ`, `MOSTRAR_CATEGORIA` y `DESACTIVAR_CATEGORIA`**
+**`MOSTRAR_FAQ` y `DESACTIVAR_FAQ`**
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `id` | número entero | Sí | El campo 'id' es obligatorio. | El campo 'id' debe ser un número entero. |
+| `faq_id` | número entero | Sí | El campo 'faq_id' es obligatorio. | El campo 'faq_id' debe ser un número entero. |
+
+**`MOSTRAR_CATEGORIA` y `DESACTIVAR_CATEGORIA`**
+
+| Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
+|---|---|---|---|---|
+| `categoria_id` | número entero | Sí | El campo 'categoria_id' es obligatorio. | El campo 'categoria_id' debe ser un número entero. |
 
 ### Ejemplos
 
 ```text
 LISTAR_FAQ[*]
-LISTAR_FAQ[activo=true]
-REGISTRAR_FAQ[pregunta="Olvidé mi contraseña", respuesta="Pulsa 'Olvidé mi contraseña' e ingresa tu correo institucional."]
-ACTUALIZAR_FAQ[id=2, respuesta="Texto nuevo de la respuesta"]
-DESACTIVAR_FAQ[id=2]
+LISTAR_FAQ[true]
+REGISTRAR_FAQ["Olvidé mi contraseña", "Pulsa 'Olvidé mi contraseña' e ingresa tu correo institucional."]
+ACTUALIZAR_FAQ[2, , "Texto nuevo de la respuesta"]
+DESACTIVAR_FAQ[2]
 
 LISTAR_CATEGORIA[*]
-REGISTRAR_CATEGORIA[nombre="Acceso y Cuentas", descripcion="Problemas de inicio de sesión"]
-ACTUALIZAR_CATEGORIA[id=1, descripcion="Cuenta bloqueada o contraseña"]
-DESACTIVAR_CATEGORIA[id=1]
+REGISTRAR_CATEGORIA["Acceso y Cuentas", "Problemas de inicio de sesión"]
+ACTUALIZAR_CATEGORIA[1, , "Cuenta bloqueada o contraseña"]
+DESACTIVAR_CATEGORIA[1]
 ```
 
 ## Respuestas de error
 
-Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del comando.
-
-| Comando | Línea `Uso:` |
-|---|---|
-| `LISTAR_FAQ` / `LISTAR_CATEGORIA` | `LISTAR_FAQ[*]` o `LISTAR_FAQ[activo: booleano]` (igual para categorías) |
-| `MOSTRAR_FAQ` / `DESACTIVAR_FAQ` | `MOSTRAR_FAQ[id: entero]` (igual para `DESACTIVAR` y para categorías) |
-| `REGISTRAR_FAQ` | `REGISTRAR_FAQ[pregunta: texto, respuesta: texto]` |
-| `ACTUALIZAR_FAQ` | `ACTUALIZAR_FAQ[id: entero, pregunta, respuesta, activo]` |
-| `REGISTRAR_CATEGORIA` | `REGISTRAR_CATEGORIA[nombre: texto, descripcion: texto]` |
-| `ACTUALIZAR_CATEGORIA` | `ACTUALIZAR_CATEGORIA[id: entero, nombre, descripcion, activo]` |
+Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consulta con `AYUDA[*]`.
 
 Además de los mensajes de validación de campos, hay errores de negocio:
 
 | Situación | Mensaje |
 |---|---|
-| El remitente no es un Director activo | No tienes permiso para ejecutar este comando. |
-| No existe una FAQ con ese `id` | No se encontró la FAQ con id <id>. |
-| Ya existe una FAQ con esa `pregunta` (sin distinguir mayúsculas) | Ya existe una FAQ con esa pregunta. |
-| No existe una categoría con ese `id` | No se encontró la categoría con id <id>. |
-| Ya existe una categoría con ese `nombre` (sin distinguir mayúsculas) | Ya existe una categoría con el nombre '<nombre>'. |
+| El remitente no tiene el rol `DIRECTOR` | No tienes permiso para ejecutar este comando. |
+| No existe una FAQ con ese `faq_id` | No se encontró la FAQ con id <id>. |
+| No existe una categoría con ese `categoria_id` | No se encontró la categoría con id <id>. |
 | `ACTUALIZAR_FAQ` o `ACTUALIZAR_CATEGORIA` sin ningún campo para modificar | Indica al menos un campo para actualizar. |
 
 ## Reglas de negocio
 
-- Solo un usuario activo con rol `DIRECTOR` ejecuta estos comandos.
-- `pregunta` de la FAQ y `nombre` de la categoría son únicos, sin distinguir mayúsculas.
+- Solo un usuario con rol `DIRECTOR` ejecuta estos comandos.
+- Se permiten FAQ con la misma `pregunta` y categorías con el mismo `nombre`: no hay validación de unicidad. El Director corrige los duplicados con `LISTAR_*`, `ACTUALIZAR_*` o `DESACTIVAR_*`.
 - `DESACTIVAR_*` no borra la fila: pone `activo = false`.
 - El bot responde solo con las FAQ **activas**: desactivar una FAQ la quita de las respuestas del bot.
 - Una categoría inactiva no se puede asignar a tickets nuevos; los tickets que ya la tienen la conservan.

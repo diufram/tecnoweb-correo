@@ -10,7 +10,7 @@ sequenceDiagram
     participant E as SmtpServicio
     participant C as ClienteSmtp
 
-    U->>L: REGISTRAR_SOLICITANTE[rol, nombre, apellido, contrasenia]
+    U->>L: REGISTRAR_SOLICITANTE[rol_id, nombre, apellido, contrasenia]
     L->>A: analizar(correo)
     A->>A: leerComando(asunto)
     A->>S: registrarSolicitante(comando)
