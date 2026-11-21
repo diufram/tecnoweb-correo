@@ -57,3 +57,7 @@ Toda respuesta de error termina con la línea `Uso:` del comando, que el sistema
 - `NOMBRE[*]` cuando el comando no tiene campos.
 
 Tipos que se muestran: `texto`, `entero`, `booleano`, `fecha`, `fecha_hora`, `correo`. Las líneas `Uso:` escritas en los documentos de cada caso de uso son orientativas; vale la generada.
+
+## Respuesta de los comandos que guardan datos
+
+Todo comando que **crea o modifica** un registro (`REGISTRAR_*`, `ACTUALIZAR_*`, `DESACTIVAR_*`) responde con **el registro ya guardado**, tal como quedó en la base de datos, y nunca con un mensaje vacío. Nunca incluye datos sensibles como la `contrasenia`.

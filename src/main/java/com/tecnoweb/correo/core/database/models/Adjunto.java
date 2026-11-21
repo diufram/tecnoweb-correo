@@ -1,4 +1,4 @@
-package com.tecnoweb.correo.core.db.modelos;
+package com.tecnoweb.correo.core.database.models;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,22 +14,22 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "conversacion")
-public class Conversacion {
+@Table(name = "adjunto")
+public class Adjunto {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "faq_id")
-    private Faq faq;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "mensaje_id", nullable = false)
+    private Mensaje mensaje;
 
-    @Column(name = "correo_remitente", nullable = false, length = 150)
-    private String correoRemitente;
+    @Column(name = "nombre_original", nullable = false, length = 255)
+    private String nombreOriginal;
 
-    @Column(name = "estado", nullable = false, length = 20)
-    private String estado;
+    @Column(name = "ruta", nullable = false, length = 500)
+    private String ruta;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false,
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
@@ -39,7 +39,7 @@ public class Conversacion {
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime fechaActualizacion;
 
-    public Conversacion() {
+    public Adjunto() {
     }
 
     @PrePersist
@@ -62,28 +62,28 @@ public class Conversacion {
         this.id = id;
     }
 
-    public Faq getFaq() {
-        return faq;
+    public Mensaje getMensaje() {
+        return mensaje;
     }
 
-    public void setFaq(Faq faq) {
-        this.faq = faq;
+    public void setMensaje(Mensaje mensaje) {
+        this.mensaje = mensaje;
     }
 
-    public String getCorreoRemitente() {
-        return correoRemitente;
+    public String getNombreOriginal() {
+        return nombreOriginal;
     }
 
-    public void setCorreoRemitente(String correoRemitente) {
-        this.correoRemitente = correoRemitente;
+    public void setNombreOriginal(String nombreOriginal) {
+        this.nombreOriginal = nombreOriginal;
     }
 
-    public String getEstado() {
-        return estado;
+    public String getRuta() {
+        return ruta;
     }
 
-    public void setEstado(String estado) {
-        this.estado = estado;
+    public void setRuta(String ruta) {
+        this.ruta = ruta;
     }
 
     public LocalDateTime getFechaCreacion() {

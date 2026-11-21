@@ -2,7 +2,7 @@ package com.tecnoweb.correo.modules.rol;
 
 import com.tecnoweb.correo.core.comandos.Solicitud;
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
-import com.tecnoweb.correo.core.db.modelos.Rol;
+import com.tecnoweb.correo.core.database.models.Rol;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

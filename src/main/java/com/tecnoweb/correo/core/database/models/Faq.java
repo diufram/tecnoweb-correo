@@ -1,38 +1,31 @@
-package com.tecnoweb.correo.core.db.modelos;
+package com.tecnoweb.correo.core.database.models;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "mensaje")
-public class Mensaje {
+@Table(name = "faq")
+public class Faq {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "conversacion_id", nullable = false)
-    private Conversacion conversacion;
+    @Column(name = "pregunta", nullable = false, columnDefinition = "TEXT")
+    private String pregunta;
 
-    @Column(name = "emisor", nullable = false, length = 20)
-    private String emisor;
+    @Column(name = "respuesta", nullable = false, columnDefinition = "TEXT")
+    private String respuesta;
 
-    @Column(name = "contenido", nullable = false, columnDefinition = "TEXT")
-    private String contenido;
-
-    @Column(name = "correo_id_mensaje", length = 255)
-    private String correoIdMensaje;
+    @Column(name = "activo", nullable = false)
+    private boolean activo = true;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false,
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
@@ -42,7 +35,7 @@ public class Mensaje {
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime fechaActualizacion;
 
-    public Mensaje() {
+    public Faq() {
     }
 
     @PrePersist
@@ -65,36 +58,28 @@ public class Mensaje {
         this.id = id;
     }
 
-    public Conversacion getConversacion() {
-        return conversacion;
+    public String getPregunta() {
+        return pregunta;
     }
 
-    public void setConversacion(Conversacion conversacion) {
-        this.conversacion = conversacion;
+    public void setPregunta(String pregunta) {
+        this.pregunta = pregunta;
     }
 
-    public String getEmisor() {
-        return emisor;
+    public String getRespuesta() {
+        return respuesta;
     }
 
-    public void setEmisor(String emisor) {
-        this.emisor = emisor;
+    public void setRespuesta(String respuesta) {
+        this.respuesta = respuesta;
     }
 
-    public String getContenido() {
-        return contenido;
+    public boolean isActivo() {
+        return activo;
     }
 
-    public void setContenido(String contenido) {
-        this.contenido = contenido;
-    }
-
-    public String getCorreoIdMensaje() {
-        return correoIdMensaje;
-    }
-
-    public void setCorreoIdMensaje(String correoIdMensaje) {
-        this.correoIdMensaje = correoIdMensaje;
+    public void setActivo(boolean activo) {
+        this.activo = activo;
     }
 
     public LocalDateTime getFechaCreacion() {

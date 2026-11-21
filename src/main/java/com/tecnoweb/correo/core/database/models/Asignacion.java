@@ -1,31 +1,36 @@
-package com.tecnoweb.correo.core.db.modelos;
+package com.tecnoweb.correo.core.database.models;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "faq")
-public class Faq {
+@Table(name = "asignacion")
+public class Asignacion {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "pregunta", nullable = false, columnDefinition = "TEXT")
-    private String pregunta;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ticket_id", nullable = false)
+    private Ticket ticket;
 
-    @Column(name = "respuesta", nullable = false, columnDefinition = "TEXT")
-    private String respuesta;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 
-    @Column(name = "activo", nullable = false)
-    private boolean activo = true;
+    @Column(name = "estado", nullable = false, length = 20)
+    private String estado;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false,
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
@@ -35,7 +40,7 @@ public class Faq {
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime fechaActualizacion;
 
-    public Faq() {
+    public Asignacion() {
     }
 
     @PrePersist
@@ -58,28 +63,28 @@ public class Faq {
         this.id = id;
     }
 
-    public String getPregunta() {
-        return pregunta;
+    public Ticket getTicket() {
+        return ticket;
     }
 
-    public void setPregunta(String pregunta) {
-        this.pregunta = pregunta;
+    public void setTicket(Ticket ticket) {
+        this.ticket = ticket;
     }
 
-    public String getRespuesta() {
-        return respuesta;
+    public Usuario getUsuario() {
+        return usuario;
     }
 
-    public void setRespuesta(String respuesta) {
-        this.respuesta = respuesta;
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
     }
 
-    public boolean isActivo() {
-        return activo;
+    public String getEstado() {
+        return estado;
     }
 
-    public void setActivo(boolean activo) {
-        this.activo = activo;
+    public void setEstado(String estado) {
+        this.estado = estado;
     }
 
     public LocalDateTime getFechaCreacion() {

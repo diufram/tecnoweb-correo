@@ -1,8 +1,8 @@
-package com.tecnoweb.correo.core.db.semillas;
+package com.tecnoweb.correo.core.database.seeders;
 
-import com.tecnoweb.correo.core.db.ConexionBd;
-import com.tecnoweb.correo.core.db.modelos.Rol;
-import com.tecnoweb.correo.core.db.modelos.Usuario;
+import com.tecnoweb.correo.core.database.ConexionBd;
+import com.tecnoweb.correo.core.database.models.Rol;
+import com.tecnoweb.correo.core.database.models.Usuario;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import io.github.cdimascio.dotenv.Dotenv;
 import jakarta.persistence.EntityManager;
@@ -12,15 +12,15 @@ import jakarta.persistence.EntityTransaction;
  * Inserta los usuarios iniciales (director, docente y estudiante de prueba) en la tabla
  * {@code usuario} si aun no existen.
  */
-public final class SemillaUsuario {
+public final class UsuarioSeeder {
 
-    private static final String ORIGEN_LOG = "SEMILLA_USUARIO";
+    private static final String ORIGEN_LOG = "USUARIO_SEEDER";
     private static final String CORREO_DIRECTOR_POR_DEFECTO = "erickaricari@gmail.com";
     private static final String CORREO_ESTUDIANTE = "diufram007@gmail.com";
     private static final String CORREO_DOCENTE = "rupertodelgado05@gmail.com";
     private static final String CONTRASENIA_POR_DEFECTO = "cambiar-esta-contrasenia";
 
-    private SemillaUsuario() {
+    private UsuarioSeeder() {
     }
 
     public static void sembrarSiNoExiste() {
@@ -70,7 +70,7 @@ public final class SemillaUsuario {
                 .getResultStream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
-                        "No se encontro el rol " + nombreRol + ". Ejecuta SemillaRol primero."));
+                        "No se encontro el rol " + nombreRol + ". Ejecuta RolSeeder primero."));
 
         Usuario usuario = new Usuario();
         usuario.setRol(rol);

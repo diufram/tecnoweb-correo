@@ -6,8 +6,8 @@ Gestión de los usuarios del sistema: Director, Docentes, Técnicos y Estudiante
 
 | Nivel | Quién | Comandos |
 |---|---|---|
-| **Público** | Cualquier remitente, aunque no esté registrado | `REGISTRAR_USUARIO[...]` (autorregistro) |
-| **Director** (admin) | Usuario activo con rol `DIRECTOR` | CRUD completo de usuarios |
+| **Público** | Cualquier remitente, aunque no esté registrado | `REGISTRAR_SOLICITANTE[...]` |
+| **Director** (admin) | Usuario activo con rol `DIRECTOR` | `REGISTRAR_TECNICO[...]` y el resto del CRUD de usuarios |
 
 Los comandos públicos no pasan por la verificación de "remitente registrado". Todos los demás sí. `AYUDA[]` también es público, pero es un comando global del sistema: ver `docs/Comandos globales.md`.
 
@@ -26,7 +26,8 @@ Sintaxis: `COMANDO[clave="valor", clave=valor]`. Los nombres de los comandos van
 
 | Comando | Acceso | Operación | Descripción |
 |---|---|---|---|
-| `REGISTRAR_USUARIO[...]` | Público | Crear | Autorregistro de un Docente o Estudiante. El Director puede crear cualquier rol |
+| `REGISTRAR_SOLICITANTE[rol, nombre, apellido, contrasenia]` | Público | Crear | Un docente o estudiante se registra con el correo desde el que escribe |
+| `REGISTRAR_TECNICO[nombre, apellido, correo, contrasenia]` | Director | Crear | Registra un técnico (el usuario queda con el rol `TECNICO`) |
 | `LISTAR_USUARIO[*]` | Director | Listar | Lista todos los usuarios. Filtros opcionales: `rol`, `activo` |
 | `MOSTRAR_USUARIO[id]` | Director | Consultar | Muestra el detalle de un usuario |
 | `ACTUALIZAR_USUARIO[id, ...]` | Director | Modificar | Cambia los datos indicados de un usuario |
@@ -37,14 +38,22 @@ Sintaxis: `COMANDO[clave="valor", clave=valor]`. Los nombres de los comandos van
 
 Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Reglas genéricas en `docs/Comandos globales.md`. Un campo vacío cuenta como ausente. `—` significa que el campo es opcional.
 
-**`REGISTRAR_USUARIO`**
+**`REGISTRAR_TECNICO`**
+
+| Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
+|---|---|---|---|---|
+| `nombre` | texto | Sí | El campo 'nombre' es obligatorio. | El campo 'nombre' debe ser un texto entre comillas. |
+| `apellido` | texto | Sí | El campo 'apellido' es obligatorio. | El campo 'apellido' debe ser un texto entre comillas. |
+| `correo` | correo | Sí | El campo 'correo' es obligatorio. | El campo 'correo' debe ser un correo válido. |
+| `contrasenia` | texto | Sí | El campo 'contrasenia' es obligatorio. | El campo 'contrasenia' debe ser un texto entre comillas. |
+
+**`REGISTRAR_SOLICITANTE`**
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
 | `rol` | texto | Sí | El campo 'rol' es obligatorio. | El campo 'rol' debe ser un texto entre comillas. |
 | `nombre` | texto | Sí | El campo 'nombre' es obligatorio. | El campo 'nombre' debe ser un texto entre comillas. |
 | `apellido` | texto | Sí | El campo 'apellido' es obligatorio. | El campo 'apellido' debe ser un texto entre comillas. |
-| `correo` | correo | Solo si lo ejecuta un Director (en el autorregistro se toma del remitente) | El campo 'correo' es obligatorio. | El campo 'correo' debe ser un correo válido. |
 | `contrasenia` | texto | Sí | El campo 'contrasenia' es obligatorio. | El campo 'contrasenia' debe ser un texto entre comillas. |
 
 **`LISTAR_USUARIO`**: usa `[*]` para listar todos, o filtros opcionales en lugar de `*`.
@@ -77,8 +86,8 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 ### Ejemplos
 
 ```text
-REGISTRAR_USUARIO[rol="ESTUDIANTE", nombre="Ana", apellido="Rojas", contrasenia="..."]
-REGISTRAR_USUARIO[rol="TECNICO", nombre="Luis", apellido="Paz", correo="luis@correo.com", contrasenia="..."]
+REGISTRAR_SOLICITANTE[rol="ESTUDIANTE", nombre="Ana", apellido="Rojas", contrasenia="..."]
+REGISTRAR_TECNICO[nombre="Luis", apellido="Paz", correo="luis@correo.com", contrasenia="..."]
 LISTAR_USUARIO[*]
 LISTAR_USUARIO[rol="DOCENTE", activo=true]
 MOSTRAR_USUARIO[id=3]
@@ -92,7 +101,8 @@ Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del
 
 | Comando | Línea `Uso:` |
 |---|---|
-| `REGISTRAR_USUARIO` | `REGISTRAR_USUARIO[rol: texto, nombre: texto, apellido: texto, contrasenia: texto]` (el Director agrega `correo: correo`) |
+| `REGISTRAR_SOLICITANTE` | `REGISTRAR_SOLICITANTE[rol: texto, nombre: texto, apellido: texto, contrasenia: texto]` |
+| `REGISTRAR_TECNICO` | `REGISTRAR_TECNICO[nombre: texto, apellido: texto, correo: correo, contrasenia: texto]` |
 | `LISTAR_USUARIO` | `LISTAR_USUARIO[*]` o `LISTAR_USUARIO[rol: texto, activo: booleano]` |
 | `MOSTRAR_USUARIO` | `MOSTRAR_USUARIO[id: entero]` |
 | `ACTUALIZAR_USUARIO` | `ACTUALIZAR_USUARIO[id: entero, rol, nombre, apellido, correo, contrasenia, activo]` |
@@ -104,9 +114,8 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 | Situación | Mensaje |
 |---|---|
 | El remitente no es un Director activo y ejecuta un comando de Director | No tienes permiso para ejecutar este comando. |
-| El `rol` no existe | El rol '<rol>' no existe. Roles válidos: DIRECTOR, TECNICO, DOCENTE, ESTUDIANTE. |
-| Un remitente que no es Director intenta registrarse como `TECNICO` o `DIRECTOR` | Solo puedes registrarte como DOCENTE o ESTUDIANTE. |
-| Un remitente que no es Director indica un `correo` distinto al suyo | Solo puedes registrarte con tu propio correo. |
+| `REGISTRAR_SOLICITANTE` con un `rol` distinto de `DOCENTE` o `ESTUDIANTE` | El rol '<rol>' no es válido. Solo puedes registrarte como DOCENTE o ESTUDIANTE. |
+| `LISTAR_USUARIO` o `ACTUALIZAR_USUARIO` con un `rol` que no existe | El rol '<rol>' no existe. Roles válidos: DIRECTOR, TECNICO, DOCENTE, ESTUDIANTE. |
 | El `correo` ya está registrado | El correo '<correo>' ya está registrado. |
 | No existe un usuario con ese `id` | No se encontró el usuario con id <id>. |
 | `ACTUALIZAR_USUARIO` sin ningún campo para modificar | Indica al menos un campo para actualizar. |
@@ -116,11 +125,11 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 
 ## Reglas de negocio
 
-- **Autorregistro (público):** quien no está registrado solo puede crear un usuario con rol `DOCENTE` o `ESTUDIANTE`. Los roles `TECNICO` y `DIRECTOR` solo los crea un Director.
+- **`REGISTRAR_SOLICITANTE` (público):** crea un usuario con rol `DOCENTE` o `ESTUDIANTE` (el rol no distingue mayúsculas), con el correo desde el que escribe el remitente, activo al instante y sin verificación de correo.
+- **`REGISTRAR_TECNICO` (solo Director):** crea un usuario con rol `TECNICO` con el correo que indica el Director. El rol `DIRECTOR` no se crea por comando.
 - `correo` es único; no se admite un correo ya registrado.
-- En el autorregistro el `correo` es el del remitente del mensaje. Solo un Director puede registrar un usuario con otro correo.
-- `rol` debe ser uno de los 4 roles existentes.
-- El resto de comandos (listar, consultar, modificar, desactivar) solo los ejecuta un usuario activo con rol `DIRECTOR`.
+- En `LISTAR_USUARIO` y `ACTUALIZAR_USUARIO`, el `rol` debe ser uno de los 4 roles existentes.
+- Registrar técnicos, listar, consultar, modificar y desactivar solo lo ejecuta un usuario activo con rol `DIRECTOR`.
 - `DESACTIVAR_USUARIO` no borra la fila: pone `activo = false`. Un usuario inactivo no puede iniciar sesión ni ejecutar comandos.
 - Un Director no puede desactivarse a sí mismo ni dejar el sistema sin Directores activos.
 - No se puede cambiar el `rol` de un usuario que tenga tickets asignados (alguna `asignacion` con `estado = activa`).
@@ -128,8 +137,9 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 
 ## Decisiones tomadas
 
-- **Contraseña:** se mantiene como parámetro de `REGISTRAR_USUARIO`. Por correo el remitente se identifica por su dirección, así que la contraseña solo se usará cuando exista el login de la web, y ahí se guardará cifrada.
-- **Autorregistro:** el correo del nuevo usuario se toma del remitente del mensaje (no se acepta otro), y el usuario queda activo al instante, sin verificación de correo.
+- **Contraseña:** se mantiene como parámetro de `REGISTRAR_SOLICITANTE` y `REGISTRAR_TECNICO`. Por correo el remitente se identifica por su dirección, así que la contraseña solo se usará cuando exista el login de la web, y ahí se guardará cifrada.
+- **Dos comandos de registro:** `REGISTRAR_SOLICITANTE` (libre, docente o estudiante, con el correo del remitente) y `REGISTRAR_TECNICO` (solo el Director). Reemplazan al antiguo `REGISTRAR_USUARIO`.
+- **Rol por id:** los registros guardan la llave foránea del rol por su id fijo (`DIRECTOR` 1, `TECNICO` 2, `DOCENTE` 3, `ESTUDIANTE` 4), que las semillas crean en ese orden; no se consulta la tabla `rol` al registrar.
 - **Cambio de rol:** el Director no puede cambiar el rol de un usuario con tickets asignados.
 
 ## Pendiente de definir (se detalla uno por uno)

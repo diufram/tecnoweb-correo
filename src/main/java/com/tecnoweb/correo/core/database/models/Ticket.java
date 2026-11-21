@@ -1,4 +1,4 @@
-package com.tecnoweb.correo.core.db.modelos;
+package com.tecnoweb.correo.core.database.models;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,31 +8,43 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "notificacion")
-public class Notificacion {
+@Table(name = "ticket")
+public class Ticket {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "conversacion_id", nullable = false, unique = true)
+    private Conversacion conversacion;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ticket_id", nullable = false)
-    private Ticket ticket;
+    @JoinColumn(name = "solicitante_id", nullable = false)
+    private Usuario solicitante;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "categoria_id")
+    private Categoria categoria;
 
     @Column(name = "asunto", nullable = false, length = 200)
     private String asunto;
 
-    @Column(name = "cuerpo", nullable = false, columnDefinition = "TEXT")
-    private String cuerpo;
+    @Column(name = "descripcion", nullable = false, columnDefinition = "TEXT")
+    private String descripcion;
 
-    @Column(name = "destinatario_correo", nullable = false, length = 150)
-    private String destinatarioCorreo;
+    @Column(name = "estado", nullable = false, length = 30)
+    private String estado;
+
+    @Column(name = "fecha_resuelto")
+    private LocalDateTime fechaResuelto;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false,
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
@@ -42,7 +54,7 @@ public class Notificacion {
             columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime fechaActualizacion;
 
-    public Notificacion() {
+    public Ticket() {
     }
 
     @PrePersist
@@ -65,12 +77,28 @@ public class Notificacion {
         this.id = id;
     }
 
-    public Ticket getTicket() {
-        return ticket;
+    public Conversacion getConversacion() {
+        return conversacion;
     }
 
-    public void setTicket(Ticket ticket) {
-        this.ticket = ticket;
+    public void setConversacion(Conversacion conversacion) {
+        this.conversacion = conversacion;
+    }
+
+    public Usuario getSolicitante() {
+        return solicitante;
+    }
+
+    public void setSolicitante(Usuario solicitante) {
+        this.solicitante = solicitante;
+    }
+
+    public Categoria getCategoria() {
+        return categoria;
+    }
+
+    public void setCategoria(Categoria categoria) {
+        this.categoria = categoria;
     }
 
     public String getAsunto() {
@@ -81,20 +109,28 @@ public class Notificacion {
         this.asunto = asunto;
     }
 
-    public String getCuerpo() {
-        return cuerpo;
+    public String getDescripcion() {
+        return descripcion;
     }
 
-    public void setCuerpo(String cuerpo) {
-        this.cuerpo = cuerpo;
+    public void setDescripcion(String descripcion) {
+        this.descripcion = descripcion;
     }
 
-    public String getDestinatarioCorreo() {
-        return destinatarioCorreo;
+    public String getEstado() {
+        return estado;
     }
 
-    public void setDestinatarioCorreo(String destinatarioCorreo) {
-        this.destinatarioCorreo = destinatarioCorreo;
+    public void setEstado(String estado) {
+        this.estado = estado;
+    }
+
+    public LocalDateTime getFechaResuelto() {
+        return fechaResuelto;
+    }
+
+    public void setFechaResuelto(LocalDateTime fechaResuelto) {
+        this.fechaResuelto = fechaResuelto;
     }
 
     public LocalDateTime getFechaCreacion() {

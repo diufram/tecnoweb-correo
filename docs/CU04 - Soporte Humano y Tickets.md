@@ -93,7 +93,7 @@ Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del
 
 | Comando | Situación | Mensaje |
 |---|---|---|
-| `CREAR_TICKET` | El remitente no es un `DOCENTE` o `ESTUDIANTE` registrado y activo | Solo los docentes y estudiantes registrados pueden crear tickets. Si no tienes cuenta usa REGISTRAR_USUARIO[...]. |
+| `CREAR_TICKET` | El remitente no es un `DOCENTE` o `ESTUDIANTE` registrado y activo | Solo los docentes y estudiantes registrados pueden crear tickets. Si no tienes cuenta usa REGISTRAR_SOLICITANTE[...]. |
 | `CREAR_TICKET` | La conversación no existe o no es de ese remitente | No se encontró la conversación <id>. |
 | `CREAR_TICKET` | La conversación ya está `escalada` | La conversación ya tiene un ticket. |
 | `CREAR_TICKET` | La conversación está `resuelta` | La conversación ya fue marcada como resuelta y no puede escalarse. |

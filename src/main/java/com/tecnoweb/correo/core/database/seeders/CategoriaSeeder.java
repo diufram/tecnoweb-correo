@@ -1,7 +1,7 @@
-package com.tecnoweb.correo.core.db.semillas;
+package com.tecnoweb.correo.core.database.seeders;
 
-import com.tecnoweb.correo.core.db.ConexionBd;
-import com.tecnoweb.correo.core.db.modelos.Categoria;
+import com.tecnoweb.correo.core.database.ConexionBd;
+import com.tecnoweb.correo.core.database.models.Categoria;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
@@ -11,9 +11,9 @@ import java.util.List;
  * Inserta las categorias de soporte universitario y Moodle en la tabla {@code categoria}
  * si aun no existen.
  */
-public final class SemillaCategoria {
+public final class CategoriaSeeder {
 
-    private static final String ORIGEN_LOG = "SEMILLA_CATEGORIA";
+    private static final String ORIGEN_LOG = "CATEGORIA_SEEDER";
 
     private record DefinicionCategoria(String nombre, String descripcion) {
     }
@@ -45,7 +45,7 @@ public final class SemillaCategoria {
                     "Otras consultas tecnicas o solicitudes de ayuda universitaria no cubiertas por las demas categorias")
     );
 
-    private SemillaCategoria() {
+    private CategoriaSeeder() {
     }
 
     public static void sembrarSiNoExiste() {
