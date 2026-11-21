@@ -11,7 +11,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class ConexionBd {
-
     static {
         Logger.getLogger("org.hibernate").setLevel(Level.WARNING);
         Logger.getLogger("org.hibernate.SQL").setLevel(Level.WARNING);

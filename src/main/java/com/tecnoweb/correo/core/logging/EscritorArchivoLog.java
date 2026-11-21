@@ -7,12 +7,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 
-/**
- * Appends log lines to a file and keeps it bounded: when it reaches the size limit it is moved
- * to {@code <name>.1}, replacing the previous backup.
- */
 final class EscritorArchivoLog {
-
     static final long DEFAULT_MAX_BYTES = 5L * 1024 * 1024;
 
     private final Path file;

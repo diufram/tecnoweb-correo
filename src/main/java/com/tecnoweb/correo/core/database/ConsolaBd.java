@@ -5,7 +5,6 @@ import com.tecnoweb.correo.core.logging.Bitacora;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 
 public class ConsolaBd {
-
     public static void main(String[] args) {
         ConfiguradorLogs.configurar();
         Bitacora.configurar(true);
@@ -45,7 +44,6 @@ public class ConsolaBd {
         mostrarUso();
     }
 
-    /** Crea o actualiza las tablas a partir de los modelos (Hibernate aplica el esquema al abrir la conexión). */
     private static void migrar() {
         try {
             ConexionBd.getGestorEntidades().close();

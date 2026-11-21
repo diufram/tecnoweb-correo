@@ -8,7 +8,6 @@ import java.util.logging.LogManager;
 import java.util.logging.Logger;
 
 public final class ConfiguradorLogs {
-
     private static final String DEFAULT_LOG_DIR = "logs";
 
     private ConfiguradorLogs() {
@@ -21,7 +20,6 @@ public final class ConfiguradorLogs {
                 LogManager.getLogManager().readConfiguration(is);
             }
         } catch (Exception e) {
-            // Ignore, will use default
         }
 
         Dotenv dotenv = Dotenv.load();

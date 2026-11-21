@@ -8,12 +8,7 @@ import io.github.cdimascio.dotenv.Dotenv;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 
-/**
- * Inserta los usuarios iniciales (director, docente y estudiante de prueba) en la tabla
- * {@code usuario} si aun no existen.
- */
 public final class UsuarioSeeder {
-
     private static final String ORIGEN_LOG = "USUARIO_SEEDER";
     private static final String CORREO_DIRECTOR_POR_DEFECTO = "erickaricari@gmail.com";
     private static final String CORREO_ESTUDIANTE = "diufram007@gmail.com";

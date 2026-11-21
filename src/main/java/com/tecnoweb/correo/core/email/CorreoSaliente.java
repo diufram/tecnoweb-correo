@@ -5,12 +5,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * In-memory representation of an outgoing email waiting in the {@link SmtpFifoQueue}.
- * Covers command responses, help/error messages, ticket thread emails, and assignment notifications.
- */
 public class CorreoSaliente {
-
     private static final AtomicLong SEQUENCE_GENERATOR = new AtomicLong(1L);
 
     private final long sequenceId;

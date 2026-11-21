@@ -4,15 +4,12 @@ import com.tecnoweb.correo.core.database.ConexionBd;
 import com.tecnoweb.correo.core.database.models.Usuario;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
-import jakarta.persistence.TypedQuery;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 public class UsuarioRepositorio {
-
-    private static final String CONSULTA_BASE = "SELECT u FROM Usuario u JOIN FETCH u.rol r";
-
     private final Supplier<EntityManager> fabricaGestores;
 
     public UsuarioRepositorio() {
@@ -23,13 +20,16 @@ public class UsuarioRepositorio {
         this.fabricaGestores = fabricaGestores;
     }
 
-    public Optional<Usuario> buscarPorId(long id) {
+    public boolean tieneRol(String correo, String... roles) {
         EntityManager gestor = fabricaGestores.get();
         try {
-            return gestor.createQuery(CONSULTA_BASE + " WHERE u.id = :id", Usuario.class)
-                    .setParameter("id", id)
-                    .getResultStream()
-                    .findFirst();
+            return gestor.createQuery(
+                            "SELECT COUNT(u) FROM Usuario u "
+                                    + "WHERE LOWER(u.correo) = LOWER(:correo) AND u.rol.nombre IN :roles",
+                            Long.class)
+                    .setParameter("correo", correo)
+                    .setParameter("roles", List.of(roles))
+                    .getSingleResult() > 0;
         } finally {
             gestor.close();
         }
@@ -38,7 +38,7 @@ public class UsuarioRepositorio {
     public Optional<Usuario> buscarPorCorreo(String correo) {
         EntityManager gestor = fabricaGestores.get();
         try {
-            return gestor.createQuery(CONSULTA_BASE + " WHERE LOWER(u.correo) = LOWER(:correo)", Usuario.class)
+            return gestor.createQuery("SELECT u FROM Usuario u WHERE LOWER(u.correo) = LOWER(:correo)", Usuario.class)
                     .setParameter("correo", correo)
                     .getResultStream()
                     .findFirst();
@@ -47,46 +47,36 @@ public class UsuarioRepositorio {
         }
     }
 
-    /** @param nombreRol filtro opcional por rol; {@code null} no filtra */
-    public List<Usuario> listar(String nombreRol, Boolean activo) {
-        StringBuilder consulta = new StringBuilder(CONSULTA_BASE).append(" WHERE 1 = 1");
-        if (nombreRol != null) {
-            consulta.append(" AND UPPER(r.nombre) = UPPER(:nombreRol)");
-        }
-        if (activo != null) {
-            consulta.append(" AND u.activo = :activo");
-        }
-        consulta.append(" ORDER BY u.id");
-
+    public Optional<Usuario> buscarPorId(long id) {
         EntityManager gestor = fabricaGestores.get();
         try {
-            TypedQuery<Usuario> query = gestor.createQuery(consulta.toString(), Usuario.class);
-            if (nombreRol != null) {
-                query.setParameter("nombreRol", nombreRol);
-            }
-            if (activo != null) {
-                query.setParameter("activo", activo);
-            }
-            return query.getResultList();
+            return gestor.createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol WHERE u.id = :id", Usuario.class)
+                    .setParameter("id", id)
+                    .getResultStream()
+                    .findFirst();
         } finally {
             gestor.close();
         }
     }
 
-    /** Inserta un usuario nuevo (con su rol ya asignado) o actualiza uno existente; al actualizar lo vuelve a leer. */
-    public Usuario guardar(Usuario usuario) {
+    public List<Usuario> listar() {
+        EntityManager gestor = fabricaGestores.get();
+        try {
+            return gestor.createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol ORDER BY u.id", Usuario.class)
+                    .getResultList();
+        } finally {
+            gestor.close();
+        }
+    }
+
+    public Usuario crear(Usuario usuario) {
         EntityManager gestor = fabricaGestores.get();
         EntityTransaction transaccion = gestor.getTransaction();
         try {
             transaccion.begin();
-            if (usuario.getId() == null) {
-                gestor.persist(usuario);
-                transaccion.commit();
-                return usuario;
-            }
-            Usuario guardado = gestor.merge(usuario);
+            gestor.persist(usuario);
             transaccion.commit();
-            return buscarPorId(guardado.getId()).orElseThrow();
+            return usuario;
         } catch (RuntimeException ex) {
             if (transaccion.isActive()) {
                 transaccion.rollback();
@@ -97,30 +87,51 @@ public class UsuarioRepositorio {
         }
     }
 
-    public long contarDirectoresActivos() {
+    public void actualizar(Usuario usuario) {
         EntityManager gestor = fabricaGestores.get();
+        EntityTransaction transaccion = gestor.getTransaction();
         try {
-            return gestor.createQuery(
-                            "SELECT COUNT(u) FROM Usuario u WHERE u.activo = true AND u.rol.nombre = 'DIRECTOR'",
-                            Long.class)
-                    .getSingleResult();
+            transaccion.begin();
+            gestor.createQuery(
+                            "UPDATE Usuario u SET u.nombre = :nombre, u.apellido = :apellido, u.correo = :correo, "
+                                    + "u.contrasenia = :contrasenia, u.activo = :activo, "
+                                    + "u.fechaActualizacion = :ahora WHERE u.id = :id")
+                    .setParameter("nombre", usuario.getNombre())
+                    .setParameter("apellido", usuario.getApellido())
+                    .setParameter("correo", usuario.getCorreo())
+                    .setParameter("contrasenia", usuario.getContrasenia())
+                    .setParameter("activo", usuario.isActivo())
+                    .setParameter("ahora", LocalDateTime.now())
+                    .setParameter("id", usuario.getId())
+                    .executeUpdate();
+            transaccion.commit();
+        } catch (RuntimeException ex) {
+            if (transaccion.isActive()) {
+                transaccion.rollback();
+            }
+            throw ex;
         } finally {
             gestor.close();
         }
     }
 
-    public boolean tieneAsignacionesActivas(long usuarioId) {
+    public void desactivar(long id) {
         EntityManager gestor = fabricaGestores.get();
+        EntityTransaction transaccion = gestor.getTransaction();
         try {
-            Long total = gestor.createQuery(
-                            "SELECT COUNT(a) FROM Asignacion a WHERE a.usuario.id = :id AND a.estado = 'activa'",
-                            Long.class)
-                    .setParameter("id", usuarioId)
-                    .getSingleResult();
-            return total > 0;
+            transaccion.begin();
+            gestor.createQuery("UPDATE Usuario u SET u.activo = false, u.fechaActualizacion = :ahora WHERE u.id = :id")
+                    .setParameter("ahora", LocalDateTime.now())
+                    .setParameter("id", id)
+                    .executeUpdate();
+            transaccion.commit();
+        } catch (RuntimeException ex) {
+            if (transaccion.isActive()) {
+                transaccion.rollback();
+            }
+            throw ex;
         } finally {
             gestor.close();
         }
     }
-
 }

@@ -7,12 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import java.util.List;
 
-/**
- * Inserta las categorias de soporte universitario y Moodle en la tabla {@code categoria}
- * si aun no existen.
- */
 public final class CategoriaSeeder {
-
     private static final String ORIGEN_LOG = "CATEGORIA_SEEDER";
 
     private record DefinicionCategoria(String nombre, String descripcion) {

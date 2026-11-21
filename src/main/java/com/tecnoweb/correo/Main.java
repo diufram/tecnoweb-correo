@@ -1,30 +1,20 @@
-/*
- * Helpdesk Mail System
- * Main application entry point (POP3 / SMTP daemon without web server)
- */
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
-import com.tecnoweb.correo.core.comandos.AyudaServicio;
-import com.tecnoweb.correo.core.comandos.ComandosServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.usuario.UsuarioRepositorio;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
 import com.tecnoweb.correo.core.database.ConexionBd;
-import com.tecnoweb.correo.core.email.PruebaCorreoServicio;
 import com.tecnoweb.correo.core.email.Pop3MailListener;
 import com.tecnoweb.correo.core.email.SmtpServicio;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class Main {
-
     private static ScheduledExecutorService scheduler;
 
     public static void main(String[] args) {
@@ -39,21 +29,6 @@ public class Main {
         ConexionBd.getGestorEntidades().close();
         Bitacora.exito("DATABASE", "PostgreSQL connection verified");
 
-        if (tieneArgumento(args, "--test-email")) {
-            String email = valorDespuesDe(args, "--test-email");
-            if (email == null || email.isBlank()) {
-                Bitacora.error("EMAIL", "Usage: --test-email user@example.com");
-                ConexionBd.close();
-                return;
-            }
-            try {
-                new PruebaCorreoServicio().enviarCorreoPrueba(email);
-            } finally {
-                ConexionBd.close();
-            }
-            return;
-        }
-
         Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
         Pop3MailListener mailListener = new Pop3MailListener(construirAnalizador(), new SmtpServicio());
@@ -63,39 +38,9 @@ public class Main {
         Bitacora.exito("SYSTEM", "Pop3MailListener activo");
     }
 
-    /** Arma los servicios de cada módulo y el analizador que los recorre para atender los comandos. */
     private static AnalizadorLexico construirAnalizador() {
-        RolServicio rolServicio = new RolServicio(new RolRepositorio());
-        UsuarioServicio usuarioServicio = new UsuarioServicio(new UsuarioRepositorio(), rolServicio);
-
-        List<ComandosServicio> servicios = new ArrayList<>();
-        servicios.add(new AyudaServicio(() -> servicios, usuarioServicio));
-        servicios.add(usuarioServicio);
-        return new AnalizadorLexico(servicios);
-    }
-
-    private static boolean tieneArgumento(String[] args, String flag) {
-        if (args == null) {
-            return false;
-        }
-        for (String arg : args) {
-            if (flag.equalsIgnoreCase(arg)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String valorDespuesDe(String[] args, String flag) {
-        if (args == null) {
-            return null;
-        }
-        for (int i = 0; i < args.length - 1; i++) {
-            if (flag.equalsIgnoreCase(args[i])) {
-                return args[i + 1];
-            }
-        }
-        return null;
+        UsuarioServicio usuarioServicio = new UsuarioServicio(new UsuarioRepositorio());
+        return new AnalizadorLexico(usuarioServicio, new RolServicio(new RolRepositorio()));
     }
 
     public static void apagar() {

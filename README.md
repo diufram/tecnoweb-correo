@@ -47,11 +47,10 @@ Se envian en el **Asunto** del correo.
 | Caso de uso | Comando |
 |---|---|
 | Global | `AYUDA[*]` |
-| CU1 Usuarios | `REGISTRAR_SOLICITANTE[rol="ESTUDIANTE", nombre="Ana", apellido="Rojas", contrasenia="secreta"]` |
-| CU1 Usuarios | `REGISTRAR_TECNICO[nombre="Luis", apellido="Paz", correo="luis@correo.com", contrasenia="secreta"]` |
+| CU1 Usuarios | `REGISTRAR_SOLICITANTE[4, "Ana", "Rojas", "secreta"]` |
+| CU1 Usuarios | `REGISTRAR_TECNICO["Luis", "Paz", "luis@correo.com", "secreta"]` |
 | CU1 Usuarios | `LISTAR_USUARIO[*]` |
-| CU1 Usuarios | `LISTAR_USUARIO[rol="DOCENTE", activo=true]` |
-| CU1 Usuarios | `MOSTRAR_USUARIO[id=3]` |
-| CU1 Usuarios | `ACTUALIZAR_USUARIO[id=3, apellido="Rojas Perez"]` |
-| CU1 Usuarios | `DESACTIVAR_USUARIO[id=3]` |
+| CU1 Usuarios | `MOSTRAR_USUARIO[3]` |
+| CU1 Usuarios | `ACTUALIZAR_USUARIO[3, , "Rojas Perez"]` |
+| CU1 Usuarios | `DESACTIVAR_USUARIO[3]` |
 | CU1 Usuarios | `LISTAR_ROL[*]` |
