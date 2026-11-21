@@ -74,17 +74,17 @@ public class SmtpServicio {
                                 dibujarError(mensajeError)));
         }
 
-        public void enviarMensajePrueba(String email) {
+        public void enviarNotificacion(String email, String asunto, String cuerpo) {
                 String body = "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
-                                + ";font-size:15px;line-height:1.6;'>Hola, estoy funcionando</p>";
+                                + ";font-size:15px;line-height:1.6;'>" + escapar(cuerpo).replace("\n", "<br/>") + "</p>";
                 String html = envolver(
                                 SYSTEM_TITLE,
-                                "Prueba de conectividad SMTP",
+                                "Notificación",
                                 PRIMARY_600,
                                 PRIMARY_700,
                                 PRIMARY_100,
                                 body);
-                clienteSmtp.entregar(CorreoSaliente.estandar(email, SYSTEM_TITLE + " - Prueba de correo", html));
+                clienteSmtp.entregar(CorreoSaliente.estandar(email, asunto, html));
         }
 
         private String envolver(

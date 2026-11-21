@@ -7,7 +7,7 @@ El sistema avisa por correo a las personas involucradas en un ticket cada vez qu
 | Nivel | Quién | Qué |
 |---|---|---|
 | **Automático** | El sistema | Envía las notificaciones cuando un comando del CU4 cambia un ticket |
-| **Director** | `DIRECTOR` activo | `LISTAR_NOTIFICACION[...]` para consultar las notificaciones enviadas |
+| **Director** | `DIRECTOR` | `LISTAR_NOTIFICACION[...]` para consultar las notificaciones enviadas |
 
 ## Entidades involucradas
 

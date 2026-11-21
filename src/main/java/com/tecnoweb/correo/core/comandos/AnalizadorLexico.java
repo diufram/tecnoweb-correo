@@ -5,10 +5,13 @@ import com.tecnoweb.correo.core.dto.RespuestaDTO;
 import com.tecnoweb.correo.core.dto.ValorParametro;
 import com.tecnoweb.correo.core.email.CorreoEntrante;
 import com.tecnoweb.correo.core.logging.Bitacora;
+import com.tecnoweb.correo.modules.asignacion.AsignacionServicio;
 import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
 import com.tecnoweb.correo.modules.faq.FaqServicio;
+import com.tecnoweb.correo.modules.notificacion.NotificacionServicio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.rol.RolSistema;
+import com.tecnoweb.correo.modules.ticket.TicketServicio;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +20,9 @@ import java.util.Locale;
 public class AnalizadorLexico {
     private static final String ORIGEN_LOG = "ANALIZADOR";
     private static final String DIRECTOR = RolSistema.DIRECTOR.name();
+    private static final String TECNICO = RolSistema.TECNICO.name();
+    private static final String DOCENTE = RolSistema.DOCENTE.name();
+    private static final String ESTUDIANTE = RolSistema.ESTUDIANTE.name();
     private static final String[] ENCABEZADO_AYUDA = {"Comando", "Acceso", "Uso"};
     private static final String[][] COMANDOS_AYUDA = {
         {"AYUDA", "Público", "AYUDA[*]"},
@@ -42,16 +48,32 @@ public class AnalizadorLexico {
         {"REGISTRAR_CATEGORIA", DIRECTOR, "REGISTRAR_CATEGORIA[nombre: texto, descripcion?: texto]"},
         {"ACTUALIZAR_CATEGORIA", DIRECTOR,
             "ACTUALIZAR_CATEGORIA[categoria_id: entero, nombre?: texto, descripcion?: texto, activo?: booleano]"},
-        {"DESACTIVAR_CATEGORIA", DIRECTOR, "DESACTIVAR_CATEGORIA[categoria_id: entero]"}
+        {"DESACTIVAR_CATEGORIA", DIRECTOR, "DESACTIVAR_CATEGORIA[categoria_id: entero]"},
+        {"CREAR_TICKET", DOCENTE + ", " + ESTUDIANTE,
+            "CREAR_TICKET[conversacion_id: entero, asunto: texto, descripcion: texto]"},
+        {"ASIGNAR_TICKET", DIRECTOR, "ASIGNAR_TICKET[ticket_id: entero, tecnico_id: entero]"},
+        {"RESPONDER_TICKET", TECNICO + ", " + DOCENTE + ", " + ESTUDIANTE,
+            "RESPONDER_TICKET[ticket_id: entero, texto: texto]"},
+        {"CLASIFICAR_TICKET", TECNICO, "CLASIFICAR_TICKET[ticket_id: entero, categoria_id: entero]"},
+        {"RESOLVER_TICKET", TECNICO, "RESOLVER_TICKET[ticket_id: entero]"},
+        {"CERRAR_TICKET", DOCENTE + ", " + ESTUDIANTE, "CERRAR_TICKET[ticket_id: entero]"},
+        {"LISTAR_NOTIFICACION", DIRECTOR, "LISTAR_NOTIFICACION[*] o LISTAR_NOTIFICACION[ticket_id?: entero]"}
     };
 
     private final UsuarioServicio usuarioServicio;
     private final RolServicio rolServicio;
     private final FaqServicio faqServicio;
     private final CategoriaServicio categoriaServicio;
+    private final TicketServicio ticketServicio;
+    private final AsignacionServicio asignacionServicio;
+    private final NotificacionServicio notificacionServicio;
 
     public AnalizadorLexico(UsuarioServicio usuarioServicio, RolServicio rolServicio, FaqServicio faqServicio,
-            CategoriaServicio categoriaServicio) {
+            CategoriaServicio categoriaServicio, TicketServicio ticketServicio,
+            AsignacionServicio asignacionServicio, NotificacionServicio notificacionServicio) {
+        this.ticketServicio = ticketServicio;
+        this.asignacionServicio = asignacionServicio;
+        this.notificacionServicio = notificacionServicio;
         this.usuarioServicio = usuarioServicio;
         this.rolServicio = rolServicio;
         this.faqServicio = faqServicio;
@@ -144,6 +166,34 @@ public class AnalizadorLexico {
             case "DESACTIVAR_CATEGORIA" -> {
                 usuarioServicio.verificarAcceso(remitente, DIRECTOR);
                 yield categoriaServicio.desactivar(comando);
+            }
+            case "CREAR_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, DOCENTE, ESTUDIANTE);
+                yield ticketServicio.crear(comando);
+            }
+            case "ASIGNAR_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield asignacionServicio.asignar(comando);
+            }
+            case "RESPONDER_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, TECNICO, DOCENTE, ESTUDIANTE);
+                yield ticketServicio.responder(comando);
+            }
+            case "CLASIFICAR_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, TECNICO);
+                yield ticketServicio.clasificar(comando);
+            }
+            case "RESOLVER_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, TECNICO);
+                yield ticketServicio.resolver(comando);
+            }
+            case "CERRAR_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, DOCENTE, ESTUDIANTE);
+                yield ticketServicio.cerrar(comando);
+            }
+            case "LISTAR_NOTIFICACION" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield notificacionServicio.listar(comando);
             }
             default -> throw new ErrorComando("El comando '" + comando.getComando()
                     + "' no existe. Usa AYUDA[*] para ver los comandos disponibles.");

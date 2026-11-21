@@ -33,6 +33,10 @@ sequenceDiagram
     Q->>D: SELECT usuario
     D-->>Q: consulta realizada
     Q-->>S: tecnico encontrado
+    S->>X: esTecnicoAsignado(ticketId, correo)
+    X->>D: SELECT asignacion
+    D-->>X: consulta realizada
+    X-->>S: asignacion verificada
     S->>X: asignar(ticketId, tecnicoId)
     X->>D: UPDATE asignacion
     D-->>X: asignacion anterior reasignada
@@ -41,17 +45,23 @@ sequenceDiagram
     X->>D: UPDATE ticket
     D-->>X: ticket asignado
     X-->>S: ticket asignado
-    S->>N: notificar(ticketId, ticket_asignado)
-    N->>R: crear(notificacion)
-    R->>D: INSERT notificacion
-    D-->>R: notificacion insertada
-    R-->>N: notificacion creada
-    N->>E: enviarNotificacion(email, asunto, cuerpo)
-    E->>C: entregar(email)
-    C-->>E: correo entregado
-    E-->>N: notificacion enviada
+    S->>N: notificar(ticket, ticket_asignado, detalle)
+    N->>X: buscarTecnicoActivo(ticketId)
+    X->>D: SELECT asignacion
+    D-->>X: consulta realizada
+    X-->>N: tecnico encontrado
+    loop cada destinatario
+        N->>R: crear(notificacion)
+        R->>D: INSERT notificacion
+        D-->>R: notificacion insertada
+        R-->>N: notificacion creada
+        N->>E: enviarNotificacion(email, asunto, cuerpo)
+        E->>C: entregar(email)
+        C-->>E: correo entregado
+        E-->>N: notificacion enviada
+    end
     N-->>S: notificacion registrada
-    S->>S: armarRespuesta(titulo, tickets)
+    S->>S: armarRespuesta(ticket, tecnico, reasignado)
     S-->>A: ticket asignado
     A-->>L: respuesta
     L->>E: enviarRespuesta(email, contenido)

@@ -80,12 +80,14 @@ Campos obligatorios por comando (todos los de la sintaxis): `CREAR_TICKET` (`con
 
 | Comando | Título | Tabla |
 |---|---|---|
-| `CREAR_TICKET` | Ticket Creado | `Ticket` (id), `Asunto`, `Estado` (`nuevo`), `Conversación` |
+| `CREAR_TICKET` | Ticket Creado | Tabla del ticket (abajo) |
 | `ASIGNAR_TICKET` | Ticket Asignado | `Ticket`, `Técnico`, `Estado`, `Reasignado` (`sí` / `no`) |
-| `RESPONDER_TICKET` | Respuesta Enviada | `Ticket`, `Estado` |
-| `CLASIFICAR_TICKET` | Ticket Clasificado | `Ticket`, `Categoría` |
-| `RESOLVER_TICKET` | Ticket Resuelto | `Ticket`, `Estado`, `Fecha resuelto` (`yyyy-MM-ddTHH:mm:ss`) |
-| `CERRAR_TICKET` | Ticket Cerrado | `Ticket`, `Estado` |
+| `RESPONDER_TICKET` | Respuesta Enviada | Tabla del ticket |
+| `CLASIFICAR_TICKET` | Ticket Clasificado | Tabla del ticket |
+| `RESOLVER_TICKET` | Ticket Resuelto | Tabla del ticket |
+| `CERRAR_TICKET` | Ticket Cerrado | Tabla del ticket |
+
+Tabla del ticket: `Ticket` (id), `Asunto`, `Estado`, `Conversación` (id), `Categoría` (vacía si no tiene) y `Fecha resuelto` (`yyyy-MM-ddTHH:mm:ss`, vacía si no está resuelto).
 
 ## Respuestas de error
 

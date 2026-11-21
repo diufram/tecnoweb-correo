@@ -6,9 +6,9 @@ Consulta de **incidentes** (tickets) por medio de **bandejas** según el rol, y 
 
 | Nivel | Quién | Comandos |
 |---|---|---|
-| **Director** | `DIRECTOR` activo | `LISTAR_TICKET`, `MOSTRAR_TICKET` (todos los tickets), `LISTAR_CONVERSACION`, `MOSTRAR_CONVERSACION` |
-| **Técnico** | `TECNICO` activo | `LISTAR_TICKET`, `MOSTRAR_TICKET` (solo los que tiene asignados) |
-| **Solicitante** | `DOCENTE` o `ESTUDIANTE` activo | `LISTAR_TICKET`, `MOSTRAR_TICKET` (solo los suyos) |
+| **Director** | `DIRECTOR` | `LISTAR_TICKET`, `MOSTRAR_TICKET` (todos los tickets), `LISTAR_CONVERSACION`, `MOSTRAR_CONVERSACION` |
+| **Técnico** | `TECNICO` | `LISTAR_TICKET`, `MOSTRAR_TICKET` (solo los que tiene asignados) |
+| **Solicitante** | `DOCENTE` o `ESTUDIANTE` | `LISTAR_TICKET`, `MOSTRAR_TICKET` (solo los suyos) |
 
 ## Entidades involucradas
 
@@ -99,7 +99,7 @@ Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consu
 | `MOSTRAR_TICKET` | El remitente no es el Director, el técnico asignado ni el solicitante | No tienes permiso sobre este ticket. |
 | `LISTAR_CONVERSACION` | `estado` no es un estado de conversación | El estado '<estado>' no es válido. Estados válidos: abierta, resuelta, escalada. |
 | `LISTAR_CONVERSACION` | La `faq_id` no existe | No se encontró la FAQ con id <id>. |
-| `LISTAR_CONVERSACION` / `MOSTRAR_CONVERSACION` | El remitente no es un Director activo | No tienes permiso para ejecutar este comando. |
+| `LISTAR_CONVERSACION` / `MOSTRAR_CONVERSACION` | El remitente no tiene el rol `DIRECTOR` | No tienes permiso para ejecutar este comando. |
 | `MOSTRAR_CONVERSACION` | No existe una conversación con ese `id` | No se encontró la conversación <id>. |
 
 ## Reglas de negocio

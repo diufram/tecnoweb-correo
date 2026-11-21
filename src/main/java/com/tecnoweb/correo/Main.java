@@ -1,12 +1,19 @@
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
+import com.tecnoweb.correo.modules.asignacion.AsignacionRepositorio;
+import com.tecnoweb.correo.modules.asignacion.AsignacionServicio;
 import com.tecnoweb.correo.modules.categoria.CategoriaRepositorio;
 import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.conversacion.ConversacionRepositorio;
 import com.tecnoweb.correo.modules.faq.FaqRepositorio;
 import com.tecnoweb.correo.modules.faq.FaqServicio;
+import com.tecnoweb.correo.modules.notificacion.NotificacionRepositorio;
+import com.tecnoweb.correo.modules.notificacion.NotificacionServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
+import com.tecnoweb.correo.modules.ticket.TicketRepositorio;
+import com.tecnoweb.correo.modules.ticket.TicketServicio;
 import com.tecnoweb.correo.modules.usuario.UsuarioRepositorio;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
 import com.tecnoweb.correo.core.database.ConexionBd;
@@ -35,17 +42,28 @@ public class Main {
 
         Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
-        Pop3MailListener mailListener = new Pop3MailListener(construirAnalizador(), new SmtpServicio());
+        SmtpServicio smtpServicio = new SmtpServicio();
+        Pop3MailListener mailListener = new Pop3MailListener(construirAnalizador(smtpServicio), smtpServicio);
         scheduler = Executors.newScheduledThreadPool(1);
         scheduler.scheduleAtFixedRate(mailListener::run, 0, 5, TimeUnit.SECONDS);
 
         Bitacora.exito("SYSTEM", "Pop3MailListener activo");
     }
 
-    private static AnalizadorLexico construirAnalizador() {
-        UsuarioServicio usuarioServicio = new UsuarioServicio(new UsuarioRepositorio());
-        return new AnalizadorLexico(usuarioServicio, new RolServicio(new RolRepositorio()),
-                new FaqServicio(new FaqRepositorio()), new CategoriaServicio(new CategoriaRepositorio()));
+    private static AnalizadorLexico construirAnalizador(SmtpServicio smtpServicio) {
+        UsuarioRepositorio usuarios = new UsuarioRepositorio();
+        CategoriaRepositorio categorias = new CategoriaRepositorio();
+        AsignacionRepositorio asignaciones = new AsignacionRepositorio();
+        TicketRepositorio tickets = new TicketRepositorio();
+        NotificacionServicio notificaciones =
+                new NotificacionServicio(new NotificacionRepositorio(), asignaciones, smtpServicio);
+        TicketServicio ticketServicio = new TicketServicio(tickets, new ConversacionRepositorio(), usuarios,
+                asignaciones, categorias, notificaciones);
+        AsignacionServicio asignacionServicio =
+                new AsignacionServicio(tickets, usuarios, asignaciones, notificaciones);
+        return new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(new RolRepositorio()),
+                new FaqServicio(new FaqRepositorio()), new CategoriaServicio(categorias), ticketServicio,
+                asignacionServicio, notificaciones);
     }
 
     public static void apagar() {

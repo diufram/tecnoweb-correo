@@ -8,6 +8,7 @@ sequenceDiagram
     participant Q as UsuarioRepositorio
     participant S as TicketServicio
     participant P as TicketRepositorio
+    participant X as AsignacionRepositorio
     participant N as NotificacionServicio
     participant R as NotificacionRepositorio
     participant D as PostgreSQL
@@ -38,15 +39,21 @@ sequenceDiagram
     P->>D: UPDATE ticket
     D-->>P: ticket en proceso
     P-->>S: respuesta registrada
-    S->>N: notificar(ticketId, respuesta_solicitante)
-    N->>R: crear(notificacion)
-    R->>D: INSERT notificacion
-    D-->>R: notificacion insertada
-    R-->>N: notificacion creada
-    N->>E: enviarNotificacion(email, asunto, cuerpo)
-    E->>C: entregar(email)
-    C-->>E: correo entregado
-    E-->>N: notificacion enviada
+    S->>N: notificar(ticket, respuesta_solicitante, detalle)
+    N->>X: buscarTecnicoActivo(ticketId)
+    X->>D: SELECT asignacion
+    D-->>X: consulta realizada
+    X-->>N: tecnico encontrado
+    loop cada destinatario
+        N->>R: crear(notificacion)
+        R->>D: INSERT notificacion
+        D-->>R: notificacion insertada
+        R-->>N: notificacion creada
+        N->>E: enviarNotificacion(email, asunto, cuerpo)
+        E->>C: entregar(email)
+        C-->>E: correo entregado
+        E-->>N: notificacion enviada
+    end
     N-->>S: notificacion registrada
     S->>S: armarRespuesta(titulo, tickets)
     S-->>A: respuesta enviada
