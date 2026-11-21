@@ -12,6 +12,10 @@ import com.tecnoweb.correo.core.database.models.Usuario;
 import com.tecnoweb.correo.core.database.seeders.RolSeeder;
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
 import com.tecnoweb.correo.core.email.CorreoEntrante;
+import com.tecnoweb.correo.modules.categoria.CategoriaRepositorio;
+import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.faq.FaqRepositorio;
+import com.tecnoweb.correo.modules.faq.FaqServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.rol.RolSistema;
@@ -28,8 +32,9 @@ class UsuarioIT {
     private static final String DOMINIO = "@integracion.test";
 
     private final UsuarioRepositorio usuarios = new UsuarioRepositorio();
-    private final AnalizadorLexico analizador =
-            new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(new RolRepositorio()));
+    private final AnalizadorLexico analizador = new AnalizadorLexico(new UsuarioServicio(usuarios),
+            new RolServicio(new RolRepositorio()), new FaqServicio(new FaqRepositorio()),
+            new CategoriaServicio(new CategoriaRepositorio()));
 
     private String director;
 

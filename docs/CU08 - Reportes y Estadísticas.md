@@ -16,7 +16,7 @@ Los solicitantes (`DOCENTE`, `ESTUDIANTE`) y los visitantes no pueden ver report
 
 ## Comandos
 
-Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
+Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la declaración del comando. Un valor vacío (`[, , 4]`) significa "no enviado" y solo se permite en campos opcionales. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
 
 | Comando | Quién | Descripción |
 |---|---|---|
@@ -29,10 +29,10 @@ Sin `agrupar`, `REPORTE_TICKET` agrupa por `estado`. Sin fechas se considera tod
 
 ```text
 REPORTE_TICKET[*]
-REPORTE_TICKET[agrupar="categoria"]
-REPORTE_TICKET[agrupar="tecnico", desde="2026-11-01", hasta="2026-11-30"]
+REPORTE_TICKET["categoria"]
+REPORTE_TICKET["tecnico", "2026-11-01", "2026-11-30"]
 REPORTE_BOT[*]
-REPORTE_BOT[desde="2026-11-01", hasta="2026-11-30"]
+REPORTE_BOT["2026-11-01", "2026-11-30"]
 ```
 
 ## Validaciones de los campos
@@ -89,7 +89,7 @@ Si no hay conversaciones en el período, las tasas muestran `N/D`.
 
 ## Respuestas de error
 
-Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del comando: `REPORTE_TICKET[*]` o `REPORTE_TICKET[agrupar: texto, desde: fecha, hasta: fecha]`; `REPORTE_BOT[*]` o `REPORTE_BOT[desde: fecha, hasta: fecha]`.
+Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consulta con `AYUDA[*]`.
 
 Además de los mensajes de validación de campos, hay errores de negocio:
 

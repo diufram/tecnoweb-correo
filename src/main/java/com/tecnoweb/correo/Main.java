@@ -1,6 +1,10 @@
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
+import com.tecnoweb.correo.modules.categoria.CategoriaRepositorio;
+import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.faq.FaqRepositorio;
+import com.tecnoweb.correo.modules.faq.FaqServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.usuario.UsuarioRepositorio;
@@ -40,7 +44,8 @@ public class Main {
 
     private static AnalizadorLexico construirAnalizador() {
         UsuarioServicio usuarioServicio = new UsuarioServicio(new UsuarioRepositorio());
-        return new AnalizadorLexico(usuarioServicio, new RolServicio(new RolRepositorio()));
+        return new AnalizadorLexico(usuarioServicio, new RolServicio(new RolRepositorio()),
+                new FaqServicio(new FaqRepositorio()), new CategoriaServicio(new CategoriaRepositorio()));
     }
 
     public static void apagar() {

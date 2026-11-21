@@ -21,40 +21,40 @@ Una bandeja es el resultado de `LISTAR_TICKET` filtrado por quién lo pide: el s
 | Bandeja | Quién | Comando |
 |---|---|---|
 | Todos los tickets | Director | `LISTAR_TICKET[*]` |
-| Sin asignar | Director | `LISTAR_TICKET[estado="nuevo"]` |
+| Sin asignar | Director | `LISTAR_TICKET["nuevo"]` |
 | Tickets asignados a mí | Técnico | `LISTAR_TICKET[*]` (solo ve los que tienen una `asignacion` `activa` suya) |
 | Mis tickets | Solicitante | `LISTAR_TICKET[*]` (solo ve los que creó) |
 
 ## Comandos
 
-Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
+Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la declaración del comando. Un valor vacío (`[, , 4]`) significa "no enviado" y solo se permite en campos opcionales. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
 
 ### Incidentes
 
 | Comando | Quién | Descripción |
 |---|---|---|
-| `LISTAR_TICKET[*]` | Director, Técnico, Solicitante | Lista los tickets visibles para el remitente. Filtros opcionales: `estado`, `categoria`, `tecnico` |
-| `MOSTRAR_TICKET[ticket]` | Director, técnico asignado, solicitante | Detalle del ticket, sus asignaciones y su hilo de mensajes |
+| `LISTAR_TICKET[*]` | Director, Técnico, Solicitante | Lista los tickets visibles para el remitente. Filtros opcionales, en este orden: `estado`, `categoria_id`, `tecnico_id` |
+| `MOSTRAR_TICKET[ticket_id]` | Director, técnico asignado, solicitante | Detalle del ticket, sus asignaciones y su hilo de mensajes |
 
 ### Auditoría del bot
 
 | Comando | Quién | Descripción |
 |---|---|---|
-| `LISTAR_CONVERSACION[*]` | Director | Lista las conversaciones con el bot. Filtros opcionales: `estado`, `faq` |
-| `MOSTRAR_CONVERSACION[conversacion]` | Director | Muestra una conversación con todos sus mensajes y la FAQ usada |
+| `LISTAR_CONVERSACION[*]` | Director | Lista las conversaciones con el bot. Filtros opcionales, en este orden: `estado`, `faq_id` |
+| `MOSTRAR_CONVERSACION[conversacion_id]` | Director | Muestra una conversación con todos sus mensajes y la FAQ usada |
 
 ### Ejemplos
 
 ```text
 LISTAR_TICKET[*]
-LISTAR_TICKET[estado="nuevo"]
-LISTAR_TICKET[estado="pendiente", categoria=1]
-LISTAR_TICKET[tecnico=4]
-MOSTRAR_TICKET[ticket=7]
+LISTAR_TICKET["nuevo"]
+LISTAR_TICKET["pendiente", 1]
+LISTAR_TICKET[, , 4]
+MOSTRAR_TICKET[7]
 LISTAR_CONVERSACION[*]
-LISTAR_CONVERSACION[estado="resuelta"]
-LISTAR_CONVERSACION[faq=2]
-MOSTRAR_CONVERSACION[conversacion=15]
+LISTAR_CONVERSACION["resuelta"]
+LISTAR_CONVERSACION[, 2]
+MOSTRAR_CONVERSACION[15]
 ```
 
 ## Validaciones de los campos
@@ -64,12 +64,12 @@ Solo lo básico: que el campo venga (no nulo) y que sea del tipo correcto. Regla
 | Comando | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|---|
 | `LISTAR_TICKET` | `estado` | texto | No | — | El campo 'estado' debe ser un texto entre comillas. |
-| `LISTAR_TICKET` | `categoria` | número entero | No | — | El campo 'categoria' debe ser un número entero. |
-| `LISTAR_TICKET` | `tecnico` | número entero | No | — | El campo 'tecnico' debe ser un número entero. |
-| `MOSTRAR_TICKET` | `ticket` | número entero | Sí | El campo 'ticket' es obligatorio. | El campo 'ticket' debe ser un número entero. |
+| `LISTAR_TICKET` | `categoria_id` | número entero | No | — | El campo 'categoria_id' debe ser un número entero. |
+| `LISTAR_TICKET` | `tecnico_id` | número entero | No | — | El campo 'tecnico_id' debe ser un número entero. |
+| `MOSTRAR_TICKET` | `ticket_id` | número entero | Sí | El campo 'ticket_id' es obligatorio. | El campo 'ticket_id' debe ser un número entero. |
 | `LISTAR_CONVERSACION` | `estado` | texto | No | — | El campo 'estado' debe ser un texto entre comillas. |
-| `LISTAR_CONVERSACION` | `faq` | número entero | No | — | El campo 'faq' debe ser un número entero. |
-| `MOSTRAR_CONVERSACION` | `conversacion` | número entero | Sí | El campo 'conversacion' es obligatorio. | El campo 'conversacion' debe ser un número entero. |
+| `LISTAR_CONVERSACION` | `faq_id` | número entero | No | — | El campo 'faq_id' debe ser un número entero. |
+| `MOSTRAR_CONVERSACION` | `conversacion_id` | número entero | Sí | El campo 'conversacion_id' es obligatorio. | El campo 'conversacion_id' debe ser un número entero. |
 
 Los comandos `LISTAR_*` usan `[*]` para listar todo, o los filtros opcionales en lugar del `*`.
 
@@ -86,19 +86,19 @@ La tabla **Asignaciones** de `MOSTRAR_TICKET` deja ver si el ticket fue reasigna
 
 ## Respuestas de error
 
-Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del comando (la de la tabla de comandos, con tipos).
+Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consulta con `AYUDA[*]`.
 
 | Comando | Situación | Mensaje |
 |---|---|---|
 | `LISTAR_TICKET` | `estado` no es un estado de ticket | El estado '<estado>' no es válido. Estados válidos: nuevo, asignado, en_proceso, pendiente, resuelto, cerrado. |
-| `LISTAR_TICKET` | La `categoria` no existe | No se encontró la categoría con id <id>. |
-| `LISTAR_TICKET` | Un remitente que no es Director usa el filtro `tecnico` | Solo el Director puede filtrar por técnico. |
-| `LISTAR_TICKET` | El `tecnico` no existe, no es `TECNICO` o está inactivo | El usuario <id> no es un técnico activo. |
+| `LISTAR_TICKET` | La `categoria_id` no existe | No se encontró la categoría con id <id>. |
+| `LISTAR_TICKET` | Un remitente que no es Director usa el filtro `tecnico_id` | Solo el Director puede filtrar por técnico. |
+| `LISTAR_TICKET` | El `tecnico_id` no existe, no es `TECNICO` o está inactivo | El usuario <id> no es un técnico activo. |
 | `LISTAR_TICKET` / `MOSTRAR_TICKET` | El remitente no es Director, técnico ni solicitante | No tienes permiso para ejecutar este comando. |
 | `MOSTRAR_TICKET` | No existe un ticket con ese `id` | No se encontró el ticket con id <id>. |
 | `MOSTRAR_TICKET` | El remitente no es el Director, el técnico asignado ni el solicitante | No tienes permiso sobre este ticket. |
 | `LISTAR_CONVERSACION` | `estado` no es un estado de conversación | El estado '<estado>' no es válido. Estados válidos: abierta, resuelta, escalada. |
-| `LISTAR_CONVERSACION` | La `faq` no existe | No se encontró la FAQ con id <id>. |
+| `LISTAR_CONVERSACION` | La `faq_id` no existe | No se encontró la FAQ con id <id>. |
 | `LISTAR_CONVERSACION` / `MOSTRAR_CONVERSACION` | El remitente no es un Director activo | No tienes permiso para ejecutar este comando. |
 | `MOSTRAR_CONVERSACION` | No existe una conversación con ese `id` | No se encontró la conversación <id>. |
 
@@ -109,7 +109,7 @@ Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del
 - Un ticket reasignado deja de aparecer en la bandeja del técnico anterior.
 - La auditoría del bot es solo del Director. Muestra qué preguntó el usuario, qué respondió el bot (mensajes con `emisor = bot`), qué FAQ usó (`conversacion.faq_id`) y si la conversación terminó `resuelta` o `escalada`.
 - Las respuestas muestran el correo remitente de las conversaciones solo al Director.
-- Los filtros se combinan con "y": `LISTAR_TICKET[estado="pendiente", categoria=1]` devuelve los tickets que cumplen ambos.
+- Los filtros se combinan con "y": `LISTAR_TICKET["pendiente", 1]` devuelve los tickets que cumplen ambos.
 
 ## Decisiones tomadas
 

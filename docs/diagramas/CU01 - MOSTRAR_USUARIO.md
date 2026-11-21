@@ -10,7 +10,7 @@ sequenceDiagram
     participant E as SmtpServicio
     participant C as ClienteSmtp
 
-    U->>L: MOSTRAR_USUARIO[id]
+    U->>L: MOSTRAR_USUARIO[usuario_id]
     L->>A: analizar(correo)
     A->>A: leerComando(asunto)
     A->>S: verificarAcceso(remitente, roles)
@@ -20,7 +20,7 @@ sequenceDiagram
     P-->>S: rol verificado
     S-->>A: acceso verificado
     A->>S: mostrar(comando)
-    S->>P: buscarPorId(id)
+    S->>P: buscarPorId(usuarioId)
     P->>D: SELECT usuario
     D-->>P: consulta realizada
     P-->>S: usuario encontrado

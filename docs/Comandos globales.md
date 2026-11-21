@@ -4,19 +4,25 @@ Comandos que no pertenecen a un caso de uso en particular: están disponibles pa
 
 | Comando | Acceso | Descripción |
 |---|---|---|
-| `AYUDA[]` | Público | Devuelve el manual con los comandos del sistema |
+| `AYUDA[*]` | Público | Devuelve el manual con los comandos del sistema |
+
+## Sintaxis de los comandos
+
+Los comandos se escriben en el **Asunto** del correo: `COMANDO[valor1, valor2]`. Es solo posicional: el orden de los valores lo define cada comando.
+
+- `[*]` o `[]` significa "sin valores" (todos, en los listados).
+- Un valor vacío (`[3, , "Paz"]`) significa "no enviado" y solo se permite en campos opcionales. Los opcionales van al final del comando.
+- Los nombres de los comandos van en español: `VERBO_ENTIDAD`. Los campos que referencian a otra entidad se llaman `<entidad>_id`: `ticket_id`, `usuario_id`.
 
 ## AYUDA
 
-- **Acceso:** público. Lo puede ejecutar cualquier remitente, aunque no esté registrado, sin pasar por la verificación de usuario.
-- **Qué hace:** es donde se registran y documentan los comandos del sistema. Cada caso de uso agrega aquí sus comandos.
-- **Respuesta:** un correo con el listado de comandos, su sintaxis y un ejemplo de cada uno.
+- **Acceso:** público. Lo puede ejecutar cualquier remitente, aunque no esté registrado.
+- **Qué hace:** lista todos los comandos del sistema.
+- **Respuesta:** una tabla con `Comando`, `Acceso` (`Público` o el rol que lo ejecuta) y `Uso` (la sintaxis con los tipos de cada campo).
 
 ### Pendiente de definir
 
-- Si el listado se filtra según quién lo pide (un remitente no registrado vería solo los comandos públicos; un Director vería todos).
-- Formato exacto de la respuesta (agrupado por caso de uso o por orden alfabético).
-- Cómo se mantiene el listado cuando se agrega un comando nuevo (a mano o generado desde el registro de comandos).
+- Si el listado se filtra según quién lo pide (hoy muestra todos los comandos).
 
 ## Validaciones genéricas de campos
 
@@ -47,16 +53,11 @@ Una fecha debe existir en el calendario: `"2026-02-30"` es inválida aunque teng
 
 Las reglas de negocio (límites, existencia de registros, permisos) no son validaciones de campo y se definen en cada caso de uso.
 
-## Línea `Uso:` de los errores
+## Respuestas de error
 
-Toda respuesta de error termina con la línea `Uso:` del comando, que el sistema **genera** desde los campos declarados del comando (no se escribe a mano):
+Toda respuesta de error tiene el título **Error** y el mensaje. No incluye línea `Uso:`: la sintaxis de cada comando se consulta con `AYUDA[*]`.
 
-- `NOMBRE[campo: tipo, ...]` cuando hay campos obligatorios.
-- Un `?` después del nombre marca un campo opcional: `correo?: correo`.
-- `NOMBRE[*] o NOMBRE[filtro?: tipo, ...]` cuando todos los campos son opcionales (por ejemplo, los listados).
-- `NOMBRE[*]` cuando el comando no tiene campos.
-
-Tipos que se muestran: `texto`, `entero`, `booleano`, `fecha`, `fecha_hora`, `correo`. Las líneas `Uso:` escritas en los documentos de cada caso de uso son orientativas; vale la generada.
+Los errores posibles son cuatro: formato del asunto o comando inexistente, falta de permiso, validación de campos y regla de negocio del caso de uso.
 
 ## Respuesta de los comandos que guardan datos
 

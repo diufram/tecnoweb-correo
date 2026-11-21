@@ -47,7 +47,7 @@ public class UsuarioServicio {
 
     public RespuestaDTO registrarSolicitante(ComandoDTO comando) {
         comando.verificarCantidad(4);
-        long idRol = comando.campo(0, "rol").entero();
+        long idRol = comando.campo(0, "rol_id").entero();
         String nombre = comando.campo(1, "nombre").texto();
         String apellido = comando.campo(2, "apellido").texto();
         String contrasenia = comando.campo(3, "contrasenia").texto();
@@ -79,7 +79,7 @@ public class UsuarioServicio {
 
     public RespuestaDTO mostrar(ComandoDTO comando) {
         comando.verificarCantidad(1);
-        long id = comando.campo(0, "id").entero();
+        long id = comando.campo(0, "usuario_id").entero();
         Usuario usuario = repositorio.buscarPorId(id)
                 .orElseThrow(() -> new ErrorComando("No se encontró el usuario con id " + id + "."));
         return armarRespuesta("Usuario " + id, List.of(usuario));
@@ -87,7 +87,7 @@ public class UsuarioServicio {
 
     public RespuestaDTO actualizar(ComandoDTO comando) {
         comando.verificarCantidad(6);
-        long id = comando.campo(0, "id").entero();
+        long id = comando.campo(0, "usuario_id").entero();
         Optional<String> nombre = comando.campo(1, "nombre").opcional().texto();
         Optional<String> apellido = comando.campo(2, "apellido").opcional().texto();
         Optional<String> correo = comando.campo(3, "correo").opcional().correo();
@@ -120,7 +120,7 @@ public class UsuarioServicio {
 
     public RespuestaDTO desactivar(ComandoDTO comando) {
         comando.verificarCantidad(1);
-        long id = comando.campo(0, "id").entero();
+        long id = comando.campo(0, "usuario_id").entero();
         Usuario usuario = repositorio.buscarPorId(id)
                 .orElseThrow(() -> new ErrorComando("No se encontró el usuario con id " + id + "."));
 

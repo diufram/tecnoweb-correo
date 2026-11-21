@@ -54,3 +54,13 @@ Se envian en el **Asunto** del correo.
 | CU1 Usuarios | `ACTUALIZAR_USUARIO[3, , "Rojas Perez"]` |
 | CU1 Usuarios | `DESACTIVAR_USUARIO[3]` |
 | CU1 Usuarios | `LISTAR_ROL[*]` |
+| CU3 FAQ | `LISTAR_FAQ[*]` |
+| CU3 FAQ | `MOSTRAR_FAQ[1]` |
+| CU3 FAQ | `REGISTRAR_FAQ["Olvidé mi contraseña", "Pulsa Olvidé mi contraseña e ingresa tu correo."]` |
+| CU3 FAQ | `ACTUALIZAR_FAQ[1, , "Texto nuevo de la respuesta"]` |
+| CU3 FAQ | `DESACTIVAR_FAQ[1]` |
+| CU3 Categorías | `LISTAR_CATEGORIA[*]` |
+| CU3 Categorías | `MOSTRAR_CATEGORIA[1]` |
+| CU3 Categorías | `REGISTRAR_CATEGORIA["Acceso y Cuentas", "Problemas de inicio de sesión"]` |
+| CU3 Categorías | `ACTUALIZAR_CATEGORIA[1, , "Cuenta bloqueada o contraseña"]` |
+| CU3 Categorías | `DESACTIVAR_CATEGORIA[1]` |

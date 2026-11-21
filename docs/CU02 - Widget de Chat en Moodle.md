@@ -22,12 +22,12 @@ El visitante conversa con el bot sin tener cuenta. Solo cuando la conversación 
 
 ## Comando
 
-Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENTIDAD`.
+Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la declaración del comando. Un valor vacío (`[, , 4]`) significa "no enviado" y solo se permite en campos opcionales. Nombres en español: `VERBO_ENTIDAD`.
 
 | Comando | Acceso | Descripción |
 |---|---|---|
-| `PREGUNTAR_BOT[nueva, texto]` | Público | Envía una pregunta al bot. `nueva=true` abre una conversación nueva; `nueva=false` continúa la última conversación de ese remitente |
-| `BOT_RESOLVER[conversacion]` | Público | Marca una conversación como resuelta por el bot. Solo cambia `conversacion.estado` |
+| `PREGUNTAR_BOT[nueva, texto]` | Público | Envía una pregunta al bot. `nueva` en `true` abre una conversación nueva; en `false` continúa la última conversación de ese remitente |
+| `BOT_RESOLVER[conversacion_id]` | Público | Marca una conversación como resuelta por el bot. Solo cambia `conversacion.estado` |
 
 ### Parámetros
 
@@ -36,14 +36,14 @@ Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENT
 | `nueva` | booleano (`true` / `false`) | Sí | `true` crea una conversación nueva; `false` continúa la última creada desde el mismo correo remitente |
 | `texto` | texto | Sí | Pregunta del usuario |
 
-`BOT_RESOLVER` recibe solo `conversacion` (entero, obligatorio): el id de la conversación.
+`BOT_RESOLVER` recibe solo `conversacion_id` (entero, obligatorio): el id de la conversación.
 
 ### Ejemplos
 
 ```text
-PREGUNTAR_BOT[nueva=true, texto="No puedo entrar a Moodle"]
-PREGUNTAR_BOT[nueva=false, texto="Ya probé cambiar la contraseña y sigue igual"]
-BOT_RESOLVER[conversacion=15]
+PREGUNTAR_BOT[true, "No puedo entrar a Moodle"]
+PREGUNTAR_BOT[false, "Ya probé cambiar la contraseña y sigue igual"]
+BOT_RESOLVER[15]
 ```
 
 ## Validaciones de los campos
@@ -61,13 +61,13 @@ Un `texto` vacío (`""`) cuenta como ausente.
 
 | Campo | Tipo | Obligatorio | Mensaje si falta | Mensaje si el tipo es incorrecto |
 |---|---|---|---|---|
-| `conversacion` | número entero | Sí | El campo 'conversacion' es obligatorio. | El campo 'conversacion' debe ser un número entero. |
+| `conversacion_id` | número entero | Sí | El campo 'conversacion_id' es obligatorio. | El campo 'conversacion_id' debe ser un número entero. |
 
 ## Estados de la conversación
 
 | Estado | Cuándo se asigna |
 |---|---|
-| `abierta` | Al crear la conversación (`PREGUNTAR_BOT[nueva=true, ...]`) |
+| `abierta` | Al crear la conversación (`PREGUNTAR_BOT[true, ...]`) |
 | `resuelta` | Cuando el usuario ejecuta `BOT_RESOLVER` |
 | `escalada` | Automáticamente al crearse el ticket de la conversación (CU4) |
 
@@ -78,7 +78,7 @@ Reglas de transición: solo una conversación `abierta` puede pasar a `resuelta`
 1. El usuario o visitante envía el correo con `PREGUNTAR_BOT[...]`.
 2. El sistema identifica el comando como público: no exige que el remitente esté registrado.
 3. Valida los campos (*Validaciones de los campos*) y luego las reglas de negocio (límite por hora y conversación previa, ver *Respuestas de error*).
-4. Si `nueva=true`, crea una conversación con el correo del remitente en `correo_remitente`. Si `nueva=false`, usa la última conversación creada con ese correo.
+4. Si `nueva` es `true`, crea una conversación con el correo del remitente en `correo_remitente`. Si `nueva` es `false`, usa la última conversación creada con ese correo.
 5. Arma la respuesta con las **FAQ activas** y los últimos 3 mensajes de la conversación (si es continuación).
 6. Guarda, en una sola transacción: el mensaje de quien pregunta (`emisor` = `docente` o `estudiante` si el remitente está registrado y activo; `visitante` si no) y el mensaje del bot (`emisor` = `bot`).
 7. Si la respuesta salió de una FAQ, actualiza `conversacion.faq_id`.
@@ -95,29 +95,24 @@ Reglas de transición: solo una conversación `abierta` puede pasar a `resuelta`
 Pista (con el id real de la conversación):
 
 ```text
-Para continuar: PREGUNTAR_BOT[nueva=false, texto="..."]
-Si resolvió tu problema: BOT_RESOLVER[conversacion=15]
-Si no resolvió tu problema, crea un ticket: CREAR_TICKET[conversacion=15, asunto="...", descripcion="..."]
+Para continuar: PREGUNTAR_BOT[false, "..."]
+Si resolvió tu problema: BOT_RESOLVER[15]
+Si no resolvió tu problema, crea un ticket: CREAR_TICKET[15, "...", "..."]
 Para crear un ticket debes estar registrado como docente o estudiante. Si no tienes cuenta: REGISTRAR_SOLICITANTE[...]
 ```
 
 ## Respuestas de error
 
-Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del comando.
-
-| Comando | Línea `Uso:` |
-|---|---|
-| `PREGUNTAR_BOT` | `PREGUNTAR_BOT[nueva: booleano, texto: texto]` |
-| `BOT_RESOLVER` | `BOT_RESOLVER[conversacion: entero]` |
+Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consulta con `AYUDA[*]`.
 
 Además de los mensajes de validación de campos, hay errores de negocio:
 
 | Comando | Situación | Mensaje |
 |---|---|---|
 | `PREGUNTAR_BOT` | El remitente superó 20 consultas en la última hora (contadas por `correo_remitente`) | Alcanzaste el límite de 20 consultas por hora. Intenta más tarde o abre un ticket. |
-| `PREGUNTAR_BOT` | `nueva=false` y no existe una conversación previa de ese remitente | No hay una conversación previa. Usa PREGUNTAR_BOT[nueva=true, texto="..."]. |
-| `PREGUNTAR_BOT` | `nueva=false` y la última conversación está `escalada` | Tu última conversación ya fue escalada al ticket <ticket>. Usa RESPONDER_TICKET[ticket=<ticket>, texto="..."]. |
-| `PREGUNTAR_BOT` | `nueva=false` y la última conversación está `resuelta` | Tu última conversación ya está resuelta. Usa PREGUNTAR_BOT[nueva=true, texto="..."]. |
+| `PREGUNTAR_BOT` | `nueva` en `false` y no existe una conversación previa de ese remitente | No hay una conversación previa. Usa PREGUNTAR_BOT[true, "..."]. |
+| `PREGUNTAR_BOT` | `nueva` en `false` y la última conversación está `escalada` | Tu última conversación ya fue escalada al ticket <ticket>. Usa RESPONDER_TICKET[<ticket>, "..."]. |
+| `PREGUNTAR_BOT` | `nueva` en `false` y la última conversación está `resuelta` | Tu última conversación ya está resuelta. Usa PREGUNTAR_BOT[true, "..."]. |
 | `BOT_RESOLVER` | La conversación no existe o no pertenece a ese remitente | No se encontró la conversación <id>. |
 | `BOT_RESOLVER` | La conversación está `escalada` | La conversación ya fue escalada a un ticket y no puede marcarse como resuelta. |
 | `BOT_RESOLVER` | La conversación ya está `resuelta` | La conversación ya está marcada como resuelta. |
@@ -128,7 +123,7 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 |---|---|
 | **Título** | Conversación Resuelta |
 | **Tabla** | Columnas `Conversación` (id) y `Estado` (`resuelta`) |
-| **Texto fijo** | Gracias por confirmar. Si necesitas algo más, usa PREGUNTAR_BOT[nueva=true, texto="..."]. |
+| **Texto fijo** | Gracias por confirmar. Si necesitas algo más, usa PREGUNTAR_BOT[true, "..."]. |
 
 ## Mensajes fijos del bot
 
@@ -146,7 +141,7 @@ El bot no crea el ticket: solo le indica al usuario cómo hacerlo con `CREAR_TIC
 
 | Requisito | Por qué |
 |---|---|
-| `conversacion` con el id de la conversación | Todo ticket nace de una conversación (`ticket.conversacion_id`) |
+| `conversacion_id` con el id de la conversación | Todo ticket nace de una conversación (`ticket.conversacion_id`) |
 | Remitente registrado y activo con rol `DOCENTE` o `ESTUDIANTE` | Es el solicitante del ticket (`ticket.solicitante_id`) |
 | La conversación está `abierta` y no tiene ya un ticket | Una conversación escala como máximo a un ticket, y una `resuelta` no se escala |
 
@@ -165,7 +160,7 @@ Al crearse el ticket, la conversación pasa a `escalada`. Desde ese momento, los
 - **Qué FAQ usó el bot (`faq_id`):** se le pide al modelo que responda con la respuesta y el id de la FAQ usada (o ninguno). El id se valida contra las FAQ activas y se guarda en `conversacion.faq_id`. Solo se actualiza cuando el bot usa una FAQ; nunca se borra.
 - **Visitante y límite por hora:** se cuenta por `correo_remitente`.
 - **Resolución por el bot:** `conversacion.estado` reemplaza a `fecha_fin`. Solo el comando `BOT_RESOLVER` marca una conversación como `resuelta`, y solo si el correo remitente es el mismo que la creó.
-- **Conversación resuelta:** no se puede continuar con `nueva=false`; el usuario abre otra con `nueva=true`.
+- **Conversación resuelta:** no se puede continuar con `nueva` en `false`; el usuario abre otra con `nueva` en `true`.
 - **Conversación escalada:** tampoco se continúa con el bot. Desde el escalado, el solicitante y el técnico hablan con `RESPONDER_TICKET` (CU4); el bot ya no interviene.
 
 ## Pendiente de definir

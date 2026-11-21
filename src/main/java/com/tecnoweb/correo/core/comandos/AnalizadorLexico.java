@@ -5,6 +5,8 @@ import com.tecnoweb.correo.core.dto.RespuestaDTO;
 import com.tecnoweb.correo.core.dto.ValorParametro;
 import com.tecnoweb.correo.core.email.CorreoEntrante;
 import com.tecnoweb.correo.core.logging.Bitacora;
+import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.faq.FaqServicio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.rol.RolSistema;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
@@ -19,24 +21,41 @@ public class AnalizadorLexico {
     private static final String[][] COMANDOS_AYUDA = {
         {"AYUDA", "Público", "AYUDA[*]"},
         {"REGISTRAR_SOLICITANTE", "Público",
-            "REGISTRAR_SOLICITANTE[rol: entero, nombre: texto, apellido: texto, contrasenia: texto]"},
+            "REGISTRAR_SOLICITANTE[rol_id: entero, nombre: texto, apellido: texto, contrasenia: texto]"},
         {"REGISTRAR_TECNICO", DIRECTOR,
             "REGISTRAR_TECNICO[nombre: texto, apellido: texto, correo: correo, contrasenia: texto]"},
         {"LISTAR_USUARIO", DIRECTOR, "LISTAR_USUARIO[*]"},
-        {"MOSTRAR_USUARIO", DIRECTOR, "MOSTRAR_USUARIO[id: entero]"},
+        {"MOSTRAR_USUARIO", DIRECTOR, "MOSTRAR_USUARIO[usuario_id: entero]"},
         {"ACTUALIZAR_USUARIO", DIRECTOR,
-            "ACTUALIZAR_USUARIO[id: entero, nombre?: texto, apellido?: texto, correo?: correo, "
+            "ACTUALIZAR_USUARIO[usuario_id: entero, nombre?: texto, apellido?: texto, correo?: correo, "
                     + "contrasenia?: texto, activo?: booleano]"},
-        {"DESACTIVAR_USUARIO", DIRECTOR, "DESACTIVAR_USUARIO[id: entero]"},
-        {"LISTAR_ROL", DIRECTOR, "LISTAR_ROL[*]"}
+        {"DESACTIVAR_USUARIO", DIRECTOR, "DESACTIVAR_USUARIO[usuario_id: entero]"},
+        {"LISTAR_ROL", DIRECTOR, "LISTAR_ROL[*]"},
+        {"LISTAR_FAQ", DIRECTOR, "LISTAR_FAQ[*] o LISTAR_FAQ[activo?: booleano]"},
+        {"MOSTRAR_FAQ", DIRECTOR, "MOSTRAR_FAQ[faq_id: entero]"},
+        {"REGISTRAR_FAQ", DIRECTOR, "REGISTRAR_FAQ[pregunta: texto, respuesta: texto]"},
+        {"ACTUALIZAR_FAQ", DIRECTOR,
+            "ACTUALIZAR_FAQ[faq_id: entero, pregunta?: texto, respuesta?: texto, activo?: booleano]"},
+        {"DESACTIVAR_FAQ", DIRECTOR, "DESACTIVAR_FAQ[faq_id: entero]"},
+        {"LISTAR_CATEGORIA", DIRECTOR, "LISTAR_CATEGORIA[*] o LISTAR_CATEGORIA[activo?: booleano]"},
+        {"MOSTRAR_CATEGORIA", DIRECTOR, "MOSTRAR_CATEGORIA[categoria_id: entero]"},
+        {"REGISTRAR_CATEGORIA", DIRECTOR, "REGISTRAR_CATEGORIA[nombre: texto, descripcion?: texto]"},
+        {"ACTUALIZAR_CATEGORIA", DIRECTOR,
+            "ACTUALIZAR_CATEGORIA[categoria_id: entero, nombre?: texto, descripcion?: texto, activo?: booleano]"},
+        {"DESACTIVAR_CATEGORIA", DIRECTOR, "DESACTIVAR_CATEGORIA[categoria_id: entero]"}
     };
 
     private final UsuarioServicio usuarioServicio;
     private final RolServicio rolServicio;
+    private final FaqServicio faqServicio;
+    private final CategoriaServicio categoriaServicio;
 
-    public AnalizadorLexico(UsuarioServicio usuarioServicio, RolServicio rolServicio) {
+    public AnalizadorLexico(UsuarioServicio usuarioServicio, RolServicio rolServicio, FaqServicio faqServicio,
+            CategoriaServicio categoriaServicio) {
         this.usuarioServicio = usuarioServicio;
         this.rolServicio = rolServicio;
+        this.faqServicio = faqServicio;
+        this.categoriaServicio = categoriaServicio;
     }
 
     public RespuestaDTO analizar(CorreoEntrante correo) {
@@ -85,6 +104,46 @@ public class AnalizadorLexico {
             case "LISTAR_ROL" -> {
                 usuarioServicio.verificarAcceso(remitente, DIRECTOR);
                 yield rolServicio.listar(comando);
+            }
+            case "LISTAR_FAQ" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield faqServicio.listar(comando);
+            }
+            case "MOSTRAR_FAQ" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield faqServicio.mostrar(comando);
+            }
+            case "REGISTRAR_FAQ" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield faqServicio.registrar(comando);
+            }
+            case "ACTUALIZAR_FAQ" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield faqServicio.actualizar(comando);
+            }
+            case "DESACTIVAR_FAQ" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield faqServicio.desactivar(comando);
+            }
+            case "LISTAR_CATEGORIA" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield categoriaServicio.listar(comando);
+            }
+            case "MOSTRAR_CATEGORIA" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield categoriaServicio.mostrar(comando);
+            }
+            case "REGISTRAR_CATEGORIA" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield categoriaServicio.registrar(comando);
+            }
+            case "ACTUALIZAR_CATEGORIA" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield categoriaServicio.actualizar(comando);
+            }
+            case "DESACTIVAR_CATEGORIA" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield categoriaServicio.desactivar(comando);
             }
             default -> throw new ErrorComando("El comando '" + comando.getComando()
                     + "' no existe. Usa AYUDA[*] para ver los comandos disponibles.");

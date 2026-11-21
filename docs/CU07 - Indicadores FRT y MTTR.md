@@ -33,7 +33,7 @@ Los solicitantes (`DOCENTE`, `ESTUDIANTE`) y los visitantes no pueden ver las m�
 
 ## Comandos
 
-Sintaxis: `COMANDO[clave="valor", clave=valor]`. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
+Sintaxis: `COMANDO[valor1, valor2]`, solo posicional: el orden lo define la declaración del comando. Un valor vacío (`[, , 4]`) significa "no enviado" y solo se permite en campos opcionales. Nombres en español: `VERBO_ENTIDAD`. `[*]` significa "todos".
 
 | Comando | Quién | Descripción |
 |---|---|---|
@@ -46,9 +46,9 @@ El período filtra por la `fecha_creacion` del ticket, de `desde` a las 00:00:00
 
 ```text
 CALCULAR_FRT[*]
-CALCULAR_FRT[desde="2026-11-01", hasta="2026-11-30"]
+CALCULAR_FRT["2026-11-01", "2026-11-30"]
 CALCULAR_MTTR[*]
-CALCULAR_MTTR[desde="2026-11-01"]
+CALCULAR_MTTR["2026-11-01"]
 ```
 
 ## Validaciones de los campos
@@ -94,7 +94,7 @@ Tabla de dos columnas, `Indicador` y `Valor`.
 
 ## Respuestas de error
 
-Estructura: título **Error**, el mensaje y la línea `Uso:` con la sintaxis del comando: `CALCULAR_FRT[*]` o `CALCULAR_FRT[desde: fecha, hasta: fecha]` (igual para `CALCULAR_MTTR`).
+Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consulta con `AYUDA[*]`.
 
 Además de los mensajes de validación de campos, hay errores de negocio:
 

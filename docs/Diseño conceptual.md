@@ -158,7 +158,7 @@ La relación **usuario — ticket** es de muchos a muchos y se resuelve con una 
 ## Notas
 
 - **Solicitante:** el ticket lo crea un `usuario` con rol Docente o Estudiante (`solicitante_id`); por eso no se guardan nombre ni correo en el ticket.
-- **Visitante:** no tiene cuenta ni fila en `usuario`. La conversación con el bot no guarda un usuario sino el `correo_remitente`, con el que se identifica la conversación de un visitante (`nueva=false` continúa la última de ese correo). Si las FAQ no resuelven, el usuario inicia sesión y abre el ticket (`ticket.solicitante_id`); el ticket enlaza la conversación que lo originó.
+- **Visitante:** no tiene cuenta ni fila en `usuario`. La conversación con el bot no guarda un usuario sino el `correo_remitente`, con el que se identifica la conversación de un visitante (`nueva` en `false` continúa la última de ese correo). Si las FAQ no resuelven, el usuario inicia sesión y abre el ticket (`ticket.solicitante_id`); el ticket enlaza la conversación que lo originó.
 - Los correos de notificación se envían al correo del solicitante; su fecha de envío es la `fecha_creacion` de la notificación.
 - `categoria` clasifica tickets; `faq` no tiene categoría en este modelo.
 - **Mensajes del ticket:** no tienen tabla propia. Las respuestas por correo y del técnico son `mensaje` de la misma conversación que originó el ticket (todo ticket nace de una conversación).
