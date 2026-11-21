@@ -9,7 +9,7 @@ import com.tecnoweb.correo.core.dto.RespuestaDTO;
  * Formats and sends HTML system responses, help guides, and errors via SMTP
  * using inline styles aligned with the Helpdesk Campus (theme.css) palette.
  */
-public class ServicioSmtp {
+public class SmtpServicio {
 
         private static final String SYSTEM_TITLE = "Mesa de ayuda";
 
@@ -44,20 +44,17 @@ public class ServicioSmtp {
         private static final String DANGER_800 = "#991b1b";
 
         private final ClienteSmtp clienteSmtp;
-        private final String mailHost;
 
-        public ServicioSmtp() {
+        public SmtpServicio() {
                 this(new CredencialesCorreo());
         }
 
-        public ServicioSmtp(CredencialesCorreo credentials) {
+        public SmtpServicio(CredencialesCorreo credentials) {
                 this(credentials, new ClienteSmtp(credentials));
         }
 
-        public ServicioSmtp(CredencialesCorreo credentials, ClienteSmtp clienteSmtp) {
+        public SmtpServicio(CredencialesCorreo credentials, ClienteSmtp clienteSmtp) {
                 this.clienteSmtp = clienteSmtp != null ? clienteSmtp : new ClienteSmtp(credentials);
-                String host = credentials != null ? credentials.getServidor() : null;
-                this.mailHost = (host == null || host.isBlank()) ? "helpdesk.local" : host.trim();
         }
 
         public void enviarRespuesta(String email, RespuestaDTO contenido) {

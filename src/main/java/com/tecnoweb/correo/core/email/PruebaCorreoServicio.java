@@ -5,23 +5,23 @@ import com.tecnoweb.correo.core.logging.Bitacora;
 /**
  * Sends a basic connectivity test email via SMTP using the Mesa de ayuda template.
  */
-public class ServicioPruebaCorreo {
+public class PruebaCorreoServicio {
 
     private static final String LOG_SOURCE = "EMAIL_TEST";
 
-    private final ServicioSmtp smtpService;
+    private final SmtpServicio smtpServicio;
 
-    public ServicioPruebaCorreo() {
+    public PruebaCorreoServicio() {
         this(new CredencialesCorreo());
     }
 
-    public ServicioPruebaCorreo(CredencialesCorreo credentials) {
-        this.smtpService = new ServicioSmtp(credentials);
+    public PruebaCorreoServicio(CredencialesCorreo credentials) {
+        this.smtpServicio = new SmtpServicio(credentials);
     }
 
     public void enviarCorreoPrueba(String recipient) {
         Bitacora.informar(LOG_SOURCE, "Sending basic test email to " + recipient);
-        smtpService.enviarMensajePrueba(recipient);
+        smtpServicio.enviarMensajePrueba(recipient);
         Bitacora.exito(LOG_SOURCE, "Test email dispatched to " + recipient);
     }
 }

@@ -1,20 +1,20 @@
 /*
  * Helpdesk Mail System
- * Principal application entry point (POP3 / SMTP daemon without web server)
+ * Main application entry point (POP3 / SMTP daemon without web server)
  */
 package com.tecnoweb.correo;
 
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
 import com.tecnoweb.correo.core.comandos.AyudaServicio;
-import com.tecnoweb.correo.core.comandos.ServicioComandos;
+import com.tecnoweb.correo.core.comandos.ComandosServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.usuario.UsuarioRepositorio;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
 import com.tecnoweb.correo.core.database.ConexionBd;
-import com.tecnoweb.correo.core.email.ServicioPruebaCorreo;
+import com.tecnoweb.correo.core.email.PruebaCorreoServicio;
 import com.tecnoweb.correo.core.email.Pop3MailListener;
-import com.tecnoweb.correo.core.email.ServicioSmtp;
+import com.tecnoweb.correo.core.email.SmtpServicio;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 import java.util.ArrayList;
@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-public class Principal {
+public class Main {
 
     private static ScheduledExecutorService scheduler;
 
@@ -47,16 +47,16 @@ public class Principal {
                 return;
             }
             try {
-                new ServicioPruebaCorreo().enviarCorreoPrueba(email);
+                new PruebaCorreoServicio().enviarCorreoPrueba(email);
             } finally {
                 ConexionBd.close();
             }
             return;
         }
 
-        Runtime.getRuntime().addShutdownHook(new Thread(Principal::apagar, "shutdown-hook"));
+        Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
-        Pop3MailListener mailListener = new Pop3MailListener(construirAnalizador(), new ServicioSmtp());
+        Pop3MailListener mailListener = new Pop3MailListener(construirAnalizador(), new SmtpServicio());
         scheduler = Executors.newScheduledThreadPool(1);
         scheduler.scheduleAtFixedRate(mailListener::run, 0, 5, TimeUnit.SECONDS);
 
@@ -68,7 +68,7 @@ public class Principal {
         RolServicio rolServicio = new RolServicio(new RolRepositorio());
         UsuarioServicio usuarioServicio = new UsuarioServicio(new UsuarioRepositorio(), rolServicio);
 
-        List<ServicioComandos> servicios = new ArrayList<>();
+        List<ComandosServicio> servicios = new ArrayList<>();
         servicios.add(new AyudaServicio(() -> servicios, usuarioServicio));
         servicios.add(usuarioServicio);
         return new AnalizadorLexico(servicios);

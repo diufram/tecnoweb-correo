@@ -39,9 +39,9 @@ public class AnalizadorLexico {
 
     private static final String ORIGEN_LOG = "ANALIZADOR";
 
-    private final List<ServicioComandos> servicios;
+    private final List<ComandosServicio> servicios;
 
-    public AnalizadorLexico(List<ServicioComandos> servicios) {
+    public AnalizadorLexico(List<ComandosServicio> servicios) {
         this.servicios = servicios;
     }
 
@@ -52,22 +52,22 @@ public class AnalizadorLexico {
         } catch (ErrorLexico ex) {
             Bitacora.advertir(ORIGEN_LOG, "analizar: la sintaxis del asunto '" + correo.asunto() + "' enviado por "
                     + correo.remitente() + " es incorrecta. Detalle: " + ex.getMessage());
-            return ServicioComandos.respuestaError("Sintaxis incorrecta: " + ex.getMessage(), null);
+            return ComandosServicio.respuestaError("Sintaxis incorrecta: " + ex.getMessage(), null);
         }
 
-        Optional<ServicioComandos> servicio = servicios.stream()
+        Optional<ComandosServicio> servicio = servicios.stream()
                 .filter(candidato -> candidato.atiende(comando.getComando()))
                 .findFirst();
         if (servicio.isEmpty()) {
             Bitacora.advertir(ORIGEN_LOG, "analizar: ningún servicio atiende el comando '" + comando.getComando()
                     + "' enviado por " + correo.remitente());
-            return ServicioComandos.respuestaError("El comando '" + comando.getComando()
+            return ComandosServicio.respuestaError("El comando '" + comando.getComando()
                     + "' no existe. Usa AYUDA[*] para ver los comandos disponibles.", null);
         }
         return ejecutar(servicio.get(), comando.conRemitente(correo.remitente()));
     }
 
-    private RespuestaDTO ejecutar(ServicioComandos servicio, ComandoDTO comando) {
+    private RespuestaDTO ejecutar(ComandosServicio servicio, ComandoDTO comando) {
         try {
             RespuestaDTO respuesta = servicio.ejecutar(comando);
             registrarResultado(comando, respuesta);
@@ -75,7 +75,7 @@ public class AnalizadorLexico {
         } catch (RuntimeException ex) {
             Bitacora.error(ORIGEN_LOG, "ejecutar: falló de forma inesperada el comando '" + comando.getComando()
                     + "' enviado por " + comando.getRemitente() + ". Detalle: " + ex.getMessage(), ex);
-            return ServicioComandos.respuestaError("Error inesperado del sistema: " + ex.getMessage(), null);
+            return ComandosServicio.respuestaError("Error inesperado del sistema: " + ex.getMessage(), null);
         }
     }
 

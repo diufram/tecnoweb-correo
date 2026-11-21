@@ -46,17 +46,17 @@ public class Pop3MailListener implements Runnable {
 
     private final CredencialesCorreo credentials;
     private final AnalizadorLexico analizador;
-    private final ServicioSmtp servicioSmtp;
+    private final SmtpServicio smtpServicio;
     private final AtomicBoolean polling = new AtomicBoolean(false);
 
-    public Pop3MailListener(AnalizadorLexico analizador, ServicioSmtp servicioSmtp) {
-        this(new CredencialesCorreo(), analizador, servicioSmtp);
+    public Pop3MailListener(AnalizadorLexico analizador, SmtpServicio smtpServicio) {
+        this(new CredencialesCorreo(), analizador, smtpServicio);
     }
 
-    public Pop3MailListener(CredencialesCorreo credentials, AnalizadorLexico analizador, ServicioSmtp servicioSmtp) {
+    public Pop3MailListener(CredencialesCorreo credentials, AnalizadorLexico analizador, SmtpServicio smtpServicio) {
         this.credentials = credentials;
         this.analizador = analizador;
-        this.servicioSmtp = servicioSmtp;
+        this.smtpServicio = smtpServicio;
     }
 
     @Override
@@ -120,7 +120,7 @@ public class Pop3MailListener implements Runnable {
             return;
         }
         RespuestaDTO respuesta = analizador.analizar(incomingMail);
-        servicioSmtp.enviarRespuesta(incomingMail.remitente(), respuesta);
+        smtpServicio.enviarRespuesta(incomingMail.remitente(), respuesta);
     }
 
     CorreoEntrante extraerCorreoEntrante(Message message) throws MessagingException, IOException {

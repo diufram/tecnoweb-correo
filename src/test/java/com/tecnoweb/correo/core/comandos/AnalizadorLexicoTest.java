@@ -18,8 +18,8 @@ class AnalizadorLexicoTest {
         return new CorreoEntrante(REMITENTE, "Ana", asunto, "<id@correo.com>", List.of(), "", List.of());
     }
 
-    private static ServicioComandos servicioQueSaluda() {
-        return new ServicioComandos() {
+    private static ComandosServicio servicioQueSaluda() {
+        return new ComandosServicio() {
             @Override
             public List<Comando> comandos() {
                 return List.of(Comando.de("SALUDAR").acceso(Acceso.PUBLICO)
