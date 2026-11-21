@@ -6,7 +6,7 @@ Reportes agregados sobre los tickets y sobre el rendimiento del bot. Se calculan
 
 | Nivel | Quién | Comandos |
 |---|---|---|
-| **Roles internos** | `DIRECTOR` o `TECNICO` activo | `REPORTE_TICKET`, `REPORTE_BOT` |
+| **Roles internos** | `DIRECTOR` o `TECNICO` | `REPORTE_TICKET`, `REPORTE_BOT` |
 
 Los solicitantes (`DOCENTE`, `ESTUDIANTE`) y los visitantes no pueden ver reportes.
 
@@ -70,7 +70,7 @@ Las filas se ordenan de más a menos tickets y termina con una fila `Total`. Sin
 
 Considera las conversaciones cuya `fecha_creacion` está en el período.
 
-Respuesta: título **Estadísticas del bot** y dos tablas.
+Respuesta: título **Estadísticas del bot**, la tabla de indicadores y, debajo, la sección **FAQ más usadas** (una línea por FAQ con su cantidad de conversaciones).
 
 **Indicadores** (`Indicador` y `Valor`)
 
@@ -83,7 +83,7 @@ Respuesta: título **Estadísticas del bot** y dos tablas.
 | Tasa de resolución del bot | Resueltas ÷ total, con un decimal (`62.5 %`) |
 | Tasa de escalamiento | Escaladas ÷ total, con un decimal |
 
-**FAQ más usadas** (`FAQ` y `Conversaciones`): las 5 FAQ con más conversaciones (`conversacion.faq_id`), de mayor a menor. Muestra la `pregunta` de la FAQ.
+**FAQ más usadas** (la `pregunta` y `<n> conversaciones`): las 5 FAQ con más conversaciones (`conversacion.faq_id`), de mayor a menor. Muestra la `pregunta` de la FAQ.
 
 Si no hay conversaciones en el período, las tasas muestran `N/D`.
 
@@ -95,14 +95,14 @@ Además de los mensajes de validación de campos, hay errores de negocio:
 
 | Comando | Situación | Mensaje |
 |---|---|---|
-| Ambos | El remitente no es un Director o Técnico activo | No tienes permiso para ejecutar este comando. |
+| Ambos | El remitente no tiene el rol `DIRECTOR` ni `TECNICO` | No tienes permiso para ejecutar este comando. |
 | `REPORTE_TICKET` | `agrupar` no es un criterio válido | El valor de 'agrupar' no es válido. Valores válidos: estado, categoria, tecnico. |
 | Ambos | `desde` es posterior a `hasta` | El campo 'desde' no puede ser posterior a 'hasta'. |
 
 ## Reglas de negocio
 
 - Solo lectura: ningún comando modifica datos.
-- Solo el Director y los técnicos activos ven los reportes, y son globales (incluyen a todos).
+- Solo el Director y los técnicos ven los reportes, y son globales (incluyen a todos).
 - Los reportes se calculan en el momento de la consulta; no se guardan.
 - `Resueltos` cuenta tickets con `fecha_resuelto`, incluidos los ya `cerrado`.
 - Los porcentajes se calculan sobre el total del período y se redondean a un decimal.

@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -74,5 +75,34 @@ class ComandoDTOTest {
     void masValoresQueLosEsperadosEsRechazado() {
         assertEquals("Se esperaban como máximo 1 valores y llegaron 2.",
                 mensajeDeError("MOSTRAR[1, \"x\"]", c -> c.verificarCantidad(1)));
+    }
+
+    @Test
+    void fechaDebeTenerFormatoYExistirEnElCalendario() {
+        String esperado = "El campo 'desde' debe ser una fecha válida con formato yyyy-MM-dd.";
+
+        assertEquals(esperado, mensajeDeError("CALCULAR[\"20/11/2026\"]", c -> c.campo(0, "desde").opcional().fecha()));
+        assertEquals(esperado, mensajeDeError("CALCULAR[\"2026-02-30\"]", c -> c.campo(0, "desde").opcional().fecha()));
+        assertEquals(esperado, mensajeDeError("CALCULAR[12]", c -> c.campo(0, "desde").opcional().fecha()));
+        assertEquals("2026-11-20", comando("CALCULAR[\"2026-11-20\"]").campo(0, "desde").opcional().fecha()
+                .orElseThrow().toString());
+        assertTrue(comando("CALCULAR[*]").campo(0, "desde").opcional().fecha().isEmpty());
+    }
+
+    @Test
+    void elPeriodoIncluyeElDiaInicialYElFinalCompletos() {
+        Periodo periodo = comando("CALCULAR[\"2026-11-01\", \"2026-11-30\"]").periodo(0);
+
+        assertTrue(periodo.contiene(java.time.LocalDateTime.of(2026, 11, 1, 0, 0, 0)));
+        assertTrue(periodo.contiene(java.time.LocalDateTime.of(2026, 11, 30, 23, 59, 59)));
+        assertFalse(periodo.contiene(java.time.LocalDateTime.of(2026, 10, 31, 23, 59, 59)));
+        assertFalse(periodo.contiene(java.time.LocalDateTime.of(2026, 12, 1, 0, 0, 0)));
+        assertTrue(comando("CALCULAR[*]").periodo(0).contiene(java.time.LocalDateTime.of(2000, 1, 1, 0, 0)));
+    }
+
+    @Test
+    void desdePosteriorAHastaEsRechazado() {
+        assertEquals("El campo 'desde' no puede ser posterior a 'hasta'.",
+                mensajeDeError("CALCULAR[\"2026-12-01\", \"2026-11-30\"]", c -> c.periodo(0)));
     }
 }

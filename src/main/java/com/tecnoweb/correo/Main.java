@@ -6,10 +6,13 @@ import com.tecnoweb.correo.modules.asignacion.AsignacionServicio;
 import com.tecnoweb.correo.modules.categoria.CategoriaRepositorio;
 import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
 import com.tecnoweb.correo.modules.conversacion.ConversacionRepositorio;
+import com.tecnoweb.correo.modules.conversacion.ConversacionServicio;
 import com.tecnoweb.correo.modules.faq.FaqRepositorio;
 import com.tecnoweb.correo.modules.faq.FaqServicio;
+import com.tecnoweb.correo.modules.indicador.IndicadorServicio;
 import com.tecnoweb.correo.modules.notificacion.NotificacionRepositorio;
 import com.tecnoweb.correo.modules.notificacion.NotificacionServicio;
+import com.tecnoweb.correo.modules.reporte.ReporteServicio;
 import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.ticket.TicketRepositorio;
@@ -61,9 +64,13 @@ public class Main {
                 asignaciones, categorias, notificaciones);
         AsignacionServicio asignacionServicio =
                 new AsignacionServicio(tickets, usuarios, asignaciones, notificaciones);
+        FaqRepositorio faqs = new FaqRepositorio();
+        ConversacionRepositorio conversaciones = new ConversacionRepositorio();
+        ConversacionServicio conversacionServicio = new ConversacionServicio(conversaciones, tickets, faqs);
         return new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(new RolRepositorio()),
-                new FaqServicio(new FaqRepositorio()), new CategoriaServicio(categorias), ticketServicio,
-                asignacionServicio, notificaciones);
+                new FaqServicio(faqs), new CategoriaServicio(categorias), ticketServicio, asignacionServicio,
+                notificaciones, conversacionServicio, new IndicadorServicio(tickets, conversaciones),
+                new ReporteServicio(tickets, asignaciones, conversaciones));
     }
 
     public static void apagar() {

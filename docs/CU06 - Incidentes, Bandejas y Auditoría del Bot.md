@@ -78,11 +78,11 @@ Los comandos `LISTAR_*` usan `[*]` para listar todo, o los filtros opcionales en
 | Comando | Título | Tabla |
 |---|---|---|
 | `LISTAR_TICKET` | Tickets | `Id`, `Asunto`, `Estado`, `Categoría`, `Solicitante`, `Técnico` (el de la asignación `activa`), `Fecha` (`fecha_creacion`) |
-| `MOSTRAR_TICKET` | Ticket <id> | Datos del ticket (`Asunto`, `Descripción`, `Estado`, `Categoría`, `Solicitante`, `Fecha`, `Fecha resuelto`); tabla **Asignaciones** (`Técnico`, `Estado`, `Fecha`); tabla **Mensajes** (`Fecha`, `Emisor`, `Mensaje`) |
+| `MOSTRAR_TICKET` | Ticket <id> | Tarjeta con los datos del ticket (`Asunto`, `Descripción`, `Estado`, `Categoría`, `Solicitante`, `Fecha`, `Fecha resuelto`) y una línea `Asignación <n>` por cada asignación (`Técnico - estado - fecha`); tabla de **Mensajes** (`Fecha`, `Emisor`, `Mensaje`) |
 | `LISTAR_CONVERSACION` | Conversaciones | `Id`, `Correo remitente`, `Estado`, `FAQ usada` (pregunta), `Ticket` (id o vacío), `Fecha` |
-| `MOSTRAR_CONVERSACION` | Conversación <id> | Datos (`Correo remitente`, `Estado`, `FAQ usada`, `Ticket`, `Fecha`); tabla **Mensajes** (`Fecha`, `Emisor`, `Mensaje`) |
+| `MOSTRAR_CONVERSACION` | Conversación <id> | Tarjeta con los datos (`Correo remitente`, `Estado`, `FAQ usada`, `Ticket`, `Fecha`); tabla de **Mensajes** (`Fecha`, `Emisor`, `Mensaje`) |
 
-La tabla **Asignaciones** de `MOSTRAR_TICKET` deja ver si el ticket fue reasignado: hay más de una fila, y las anteriores están `reasignada`. Las fechas se muestran con formato `yyyy-MM-ddTHH:mm:ss`.
+Las líneas `Asignación <n>` de `MOSTRAR_TICKET` dejan ver si el ticket fue reasignado: hay más de una, y las anteriores están `reasignada`. Las fechas se muestran con formato `yyyy-MM-ddTHH:mm:ss`.
 
 ## Respuestas de error
 
@@ -93,7 +93,7 @@ Estructura: título **Error** y el mensaje. La sintaxis de cada comando se consu
 | `LISTAR_TICKET` | `estado` no es un estado de ticket | El estado '<estado>' no es válido. Estados válidos: nuevo, asignado, en_proceso, pendiente, resuelto, cerrado. |
 | `LISTAR_TICKET` | La `categoria_id` no existe | No se encontró la categoría con id <id>. |
 | `LISTAR_TICKET` | Un remitente que no es Director usa el filtro `tecnico_id` | Solo el Director puede filtrar por técnico. |
-| `LISTAR_TICKET` | El `tecnico_id` no existe, no es `TECNICO` o está inactivo | El usuario <id> no es un técnico activo. |
+| `LISTAR_TICKET` | El `tecnico_id` no existe o no es `TECNICO` | El usuario <id> no es un técnico. |
 | `LISTAR_TICKET` / `MOSTRAR_TICKET` | El remitente no es Director, técnico ni solicitante | No tienes permiso para ejecutar este comando. |
 | `MOSTRAR_TICKET` | No existe un ticket con ese `id` | No se encontró el ticket con id <id>. |
 | `MOSTRAR_TICKET` | El remitente no es el Director, el técnico asignado ni el solicitante | No tienes permiso sobre este ticket. |

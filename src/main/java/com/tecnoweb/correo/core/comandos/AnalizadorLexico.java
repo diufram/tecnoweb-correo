@@ -7,8 +7,11 @@ import com.tecnoweb.correo.core.email.CorreoEntrante;
 import com.tecnoweb.correo.core.logging.Bitacora;
 import com.tecnoweb.correo.modules.asignacion.AsignacionServicio;
 import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.conversacion.ConversacionServicio;
 import com.tecnoweb.correo.modules.faq.FaqServicio;
+import com.tecnoweb.correo.modules.indicador.IndicadorServicio;
 import com.tecnoweb.correo.modules.notificacion.NotificacionServicio;
+import com.tecnoweb.correo.modules.reporte.ReporteServicio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.modules.rol.RolSistema;
 import com.tecnoweb.correo.modules.ticket.TicketServicio;
@@ -57,7 +60,21 @@ public class AnalizadorLexico {
         {"CLASIFICAR_TICKET", TECNICO, "CLASIFICAR_TICKET[ticket_id: entero, categoria_id: entero]"},
         {"RESOLVER_TICKET", TECNICO, "RESOLVER_TICKET[ticket_id: entero]"},
         {"CERRAR_TICKET", DOCENTE + ", " + ESTUDIANTE, "CERRAR_TICKET[ticket_id: entero]"},
-        {"LISTAR_NOTIFICACION", DIRECTOR, "LISTAR_NOTIFICACION[*] o LISTAR_NOTIFICACION[ticket_id?: entero]"}
+        {"LISTAR_NOTIFICACION", DIRECTOR, "LISTAR_NOTIFICACION[*] o LISTAR_NOTIFICACION[ticket_id?: entero]"},
+        {"LISTAR_TICKET", TECNICO + ", " + DOCENTE + ", " + ESTUDIANTE + ", " + DIRECTOR,
+            "LISTAR_TICKET[*] o LISTAR_TICKET[estado?: texto, categoria_id?: entero, tecnico_id?: entero]"},
+        {"MOSTRAR_TICKET", TECNICO + ", " + DOCENTE + ", " + ESTUDIANTE + ", " + DIRECTOR,
+            "MOSTRAR_TICKET[ticket_id: entero]"},
+        {"LISTAR_CONVERSACION", DIRECTOR, "LISTAR_CONVERSACION[*] o LISTAR_CONVERSACION[estado?: texto, faq_id?: entero]"},
+        {"MOSTRAR_CONVERSACION", DIRECTOR, "MOSTRAR_CONVERSACION[conversacion_id: entero]"},
+        {"CALCULAR_FRT", DIRECTOR + ", " + TECNICO,
+            "CALCULAR_FRT[*] o CALCULAR_FRT[desde?: fecha, hasta?: fecha]"},
+        {"CALCULAR_MTTR", DIRECTOR + ", " + TECNICO,
+            "CALCULAR_MTTR[*] o CALCULAR_MTTR[desde?: fecha, hasta?: fecha]"},
+        {"REPORTE_TICKET", DIRECTOR + ", " + TECNICO,
+            "REPORTE_TICKET[*] o REPORTE_TICKET[agrupar?: texto, desde?: fecha, hasta?: fecha]"},
+        {"REPORTE_BOT", DIRECTOR + ", " + TECNICO,
+            "REPORTE_BOT[*] o REPORTE_BOT[desde?: fecha, hasta?: fecha]"}
     };
 
     private final UsuarioServicio usuarioServicio;
@@ -67,10 +84,18 @@ public class AnalizadorLexico {
     private final TicketServicio ticketServicio;
     private final AsignacionServicio asignacionServicio;
     private final NotificacionServicio notificacionServicio;
+    private final ConversacionServicio conversacionServicio;
+    private final IndicadorServicio indicadorServicio;
+    private final ReporteServicio reporteServicio;
 
     public AnalizadorLexico(UsuarioServicio usuarioServicio, RolServicio rolServicio, FaqServicio faqServicio,
             CategoriaServicio categoriaServicio, TicketServicio ticketServicio,
-            AsignacionServicio asignacionServicio, NotificacionServicio notificacionServicio) {
+            AsignacionServicio asignacionServicio, NotificacionServicio notificacionServicio,
+            ConversacionServicio conversacionServicio, IndicadorServicio indicadorServicio,
+            ReporteServicio reporteServicio) {
+        this.indicadorServicio = indicadorServicio;
+        this.reporteServicio = reporteServicio;
+        this.conversacionServicio = conversacionServicio;
         this.ticketServicio = ticketServicio;
         this.asignacionServicio = asignacionServicio;
         this.notificacionServicio = notificacionServicio;
@@ -194,6 +219,38 @@ public class AnalizadorLexico {
             case "LISTAR_NOTIFICACION" -> {
                 usuarioServicio.verificarAcceso(remitente, DIRECTOR);
                 yield notificacionServicio.listar(comando);
+            }
+            case "LISTAR_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR, TECNICO, DOCENTE, ESTUDIANTE);
+                yield ticketServicio.listar(comando);
+            }
+            case "MOSTRAR_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR, TECNICO, DOCENTE, ESTUDIANTE);
+                yield ticketServicio.mostrar(comando);
+            }
+            case "LISTAR_CONVERSACION" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield conversacionServicio.listar(comando);
+            }
+            case "MOSTRAR_CONVERSACION" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR);
+                yield conversacionServicio.mostrar(comando);
+            }
+            case "CALCULAR_FRT" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR, TECNICO);
+                yield indicadorServicio.calcularFrt(comando);
+            }
+            case "CALCULAR_MTTR" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR, TECNICO);
+                yield indicadorServicio.calcularMttr(comando);
+            }
+            case "REPORTE_TICKET" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR, TECNICO);
+                yield reporteServicio.reporteTicket(comando);
+            }
+            case "REPORTE_BOT" -> {
+                usuarioServicio.verificarAcceso(remitente, DIRECTOR, TECNICO);
+                yield reporteServicio.reporteBot(comando);
             }
             default -> throw new ErrorComando("El comando '" + comando.getComando()
                     + "' no existe. Usa AYUDA[*] para ver los comandos disponibles.");

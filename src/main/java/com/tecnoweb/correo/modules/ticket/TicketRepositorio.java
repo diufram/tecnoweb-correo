@@ -6,6 +6,7 @@ import com.tecnoweb.correo.core.database.models.Ticket;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -30,6 +31,33 @@ public class TicketRepositorio {
                                     + "LEFT JOIN FETCH t.categoria WHERE t.id = :id",
                             Ticket.class)
                     .setParameter("id", id)
+                    .getResultStream()
+                    .findFirst();
+        } finally {
+            gestor.close();
+        }
+    }
+
+    public List<Ticket> listar() {
+        EntityManager gestor = fabricaGestores.get();
+        try {
+            return gestor.createQuery(
+                            "SELECT t FROM Ticket t JOIN FETCH t.solicitante JOIN FETCH t.conversacion "
+                                    + "LEFT JOIN FETCH t.categoria ORDER BY t.id",
+                            Ticket.class)
+                    .getResultList();
+        } finally {
+            gestor.close();
+        }
+    }
+
+    public Optional<Ticket> buscarPorConversacion(long conversacionId) {
+        EntityManager gestor = fabricaGestores.get();
+        try {
+            return gestor.createQuery(
+                            "SELECT t FROM Ticket t JOIN FETCH t.conversacion WHERE t.conversacion.id = :conversacionId",
+                            Ticket.class)
+                    .setParameter("conversacionId", conversacionId)
                     .getResultStream()
                     .findFirst();
         } finally {

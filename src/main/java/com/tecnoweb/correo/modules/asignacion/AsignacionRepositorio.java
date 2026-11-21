@@ -7,6 +7,7 @@ import com.tecnoweb.correo.core.database.models.Usuario;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -45,6 +46,33 @@ public class AsignacionRepositorio {
                     .setParameter("ticketId", ticketId)
                     .getResultStream()
                     .findFirst();
+        } finally {
+            gestor.close();
+        }
+    }
+
+    public List<Asignacion> listarActivas() {
+        EntityManager gestor = fabricaGestores.get();
+        try {
+            return gestor.createQuery(
+                            "SELECT a FROM Asignacion a JOIN FETCH a.usuario JOIN FETCH a.ticket "
+                                    + "WHERE a.estado = 'activa'",
+                            Asignacion.class)
+                    .getResultList();
+        } finally {
+            gestor.close();
+        }
+    }
+
+    public List<Asignacion> listarPorTicket(long ticketId) {
+        EntityManager gestor = fabricaGestores.get();
+        try {
+            return gestor.createQuery(
+                            "SELECT a FROM Asignacion a JOIN FETCH a.usuario WHERE a.ticket.id = :ticketId "
+                                    + "ORDER BY a.id",
+                            Asignacion.class)
+                    .setParameter("ticketId", ticketId)
+                    .getResultList();
         } finally {
             gestor.close();
         }
