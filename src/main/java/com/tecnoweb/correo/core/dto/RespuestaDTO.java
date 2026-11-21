@@ -3,7 +3,6 @@ package com.tecnoweb.correo.core.dto;
 import java.util.Map;
 
 public class RespuestaDTO {
-
     private String title;
     private String[][] data;
     private String error;
@@ -19,7 +18,6 @@ public class RespuestaDTO {
     }
 
     public RespuestaDTO() {
-
     }
 
     public String getTitulo() {

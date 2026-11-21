@@ -6,7 +6,6 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 
 public class ReiniciadorBd {
-
     public static void reiniciarEsquemaPublico() {
         Dotenv dotenv = Dotenv.load();
         String host = dotenv.get("DB_HOST", "localhost");

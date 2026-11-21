@@ -17,7 +17,6 @@ import java.util.Set;
 import com.tecnoweb.correo.core.logging.Bitacora;
 
 public class ClienteSmtp {
-
     private static final int SMTP_TIMEOUT_MS = 10_000;
 
     public enum EstadoEntrega {

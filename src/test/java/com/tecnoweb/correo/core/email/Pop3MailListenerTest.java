@@ -17,7 +17,6 @@ import javax.mail.util.ByteArrayDataSource;
 import org.junit.jupiter.api.Test;
 
 class Pop3MailListenerTest {
-
     @Test
     void extractsThreadHeadersSenderNameBodyAndAttachmentsFromMultipartMessage() throws Exception {
         Session session = Session.getInstance(new Properties());

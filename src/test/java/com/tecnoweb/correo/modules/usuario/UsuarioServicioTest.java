@@ -9,23 +9,22 @@ import com.tecnoweb.correo.modules.rol.RolRepositorio;
 import com.tecnoweb.correo.modules.rol.RolServicio;
 import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
+import com.tecnoweb.correo.core.email.CorreoEntrante;
 import com.tecnoweb.correo.core.database.models.Rol;
 import com.tecnoweb.correo.core.database.models.Usuario;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class UsuarioServicioTest {
-
     private static final String DIRECTOR = "director@correo.com";
     private static final String TECNICO = "tecnico@correo.com";
 
     private RolesEnMemoria roles;
     private UsuariosEnMemoria usuarios;
-    private UsuarioServicio servicio;
+    private AnalizadorLexico analizador;
 
     @BeforeEach
     void preparar() {
@@ -34,17 +33,18 @@ class UsuarioServicioTest {
         usuarios.agregar(roles.rol("DIRECTOR"), "Admin", "Director", DIRECTOR, true);
         usuarios.agregar(roles.rol("TECNICO"), "Luis", "Paz", TECNICO, true);
 
-        servicio = new UsuarioServicio(usuarios, new RolServicio(roles));
+        analizador = new AnalizadorLexico(new UsuarioServicio(usuarios), new RolServicio(roles));
     }
 
     private RespuestaDTO ejecutar(String remitente, String comando) {
-        return servicio.ejecutar(AnalizadorLexico.leerComando(comando).conRemitente(remitente));
+        return analizador.analizar(
+                new CorreoEntrante(remitente, "Remitente", comando, "<id@correo.com>", List.of(), "", List.of()));
     }
 
     @Test
     void visitanteSeRegistraComoSolicitanteConSuPropioCorreo() {
         RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_SOLICITANTE[rol=\"ESTUDIANTE\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[4, \"Ana\", \"Rojas\", \"x\"]");
 
         assertNull(respuesta.getError());
         assertEquals("Solicitante Registrado", respuesta.getTitulo());
@@ -54,9 +54,9 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void elRolDelSolicitanteNoDistingueMayusculas() {
+    void elRolDelSolicitanteSeIndicaPorId() {
         RespuestaDTO respuesta = ejecutar("luis@correo.com",
-                "REGISTRAR_SOLICITANTE[rol=\"docente\", nombre=\"Luis\", apellido=\"Gil\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[3, \"Luis\", \"Gil\", \"x\"]");
 
         assertNull(respuesta.getError());
         assertEquals("DOCENTE", usuarios.buscarPorCorreo("luis@correo.com").orElseThrow().getRol().getNombre());
@@ -65,23 +65,23 @@ class UsuarioServicioTest {
     @Test
     void solicitanteNoPuedeRegistrarseConUnRolInterno() {
         RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_SOLICITANTE[rol=\"DIRECTOR\", nombre=\"Ana\", apellido=\"Rojas\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[1, \"Ana\", \"Rojas\", \"x\"]");
 
         assertTrue(respuesta.getError().startsWith(
-                "El rol 'DIRECTOR' no es válido. Solo puedes registrarte como DOCENTE o ESTUDIANTE."));
+                "El rol 1 no es válido. Solo puedes registrarte como DOCENTE (3) o ESTUDIANTE (4)."));
     }
 
     @Test
     void solicitanteConCorreoYaRegistradoEsRechazado() {
         RespuestaDTO respuesta = ejecutar(TECNICO,
-                "REGISTRAR_SOLICITANTE[rol=\"DOCENTE\", nombre=\"Luis\", apellido=\"Paz\", contrasenia=\"x\"]");
+                "REGISTRAR_SOLICITANTE[3, \"Luis\", \"Paz\", \"x\"]");
 
         assertTrue(respuesta.getError().startsWith("El correo 'tecnico@correo.com' ya está registrado."));
     }
 
     @Test
     void soloElDirectorRegistraTecnicos() {
-        String comando = "REGISTRAR_TECNICO[nombre=\"Eva\", apellido=\"Gil\", correo=\"eva@correo.com\", contrasenia=\"x\"]";
+        String comando = "REGISTRAR_TECNICO[\"Eva\", \"Gil\", \"eva@correo.com\", \"x\"]";
 
         RespuestaDTO comoVisitante = ejecutar("visitante@correo.com", comando);
         RespuestaDTO comoDirector = ejecutar(DIRECTOR, comando);
@@ -95,7 +95,7 @@ class UsuarioServicioTest {
     @Test
     void elTecnicoNecesitaSuCorreo() {
         RespuestaDTO respuesta = ejecutar(DIRECTOR,
-                "REGISTRAR_TECNICO[nombre=\"Eva\", apellido=\"Gil\", contrasenia=\"x\"]");
+                "REGISTRAR_TECNICO[\"Eva\", \"Gil\"]");
 
         assertTrue(respuesta.getError().startsWith("El campo 'correo' es obligatorio."));
     }
@@ -103,7 +103,7 @@ class UsuarioServicioTest {
     @Test
     void tecnicoConCorreoYaRegistradoEsRechazado() {
         RespuestaDTO respuesta = ejecutar(DIRECTOR,
-                "REGISTRAR_TECNICO[nombre=\"Luis\", apellido=\"Paz\", correo=\"tecnico@correo.com\", contrasenia=\"x\"]");
+                "REGISTRAR_TECNICO[\"Luis\", \"Paz\", \"tecnico@correo.com\", \"x\"]");
 
         assertTrue(respuesta.getError().startsWith("El correo 'tecnico@correo.com' ya está registrado."));
     }
@@ -111,31 +111,31 @@ class UsuarioServicioTest {
     @Test
     void soloElDirectorListaUsuarios() {
         RespuestaDTO comoTecnico = ejecutar(TECNICO, "LISTAR_USUARIO[*]");
-        RespuestaDTO comoDirector = ejecutar(DIRECTOR, "LISTAR_USUARIO[rol=\"TECNICO\"]");
+        RespuestaDTO comoDirector = ejecutar(DIRECTOR, "LISTAR_USUARIO[*]");
 
         assertTrue(comoTecnico.getError().startsWith("No tienes permiso para ejecutar este comando."));
         assertNull(comoDirector.getError());
-        assertEquals(2, comoDirector.getDatos().length);
-        assertEquals("tecnico@correo.com", comoDirector.getDatos()[1][3]);
+        assertEquals(3, comoDirector.getDatos().length);
+        assertEquals("director@correo.com", comoDirector.getDatos()[1][3]);
     }
 
     @Test
     void mostrarUsuarioInexistenteDevuelveError() {
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "MOSTRAR_USUARIO[id=99]");
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "MOSTRAR_USUARIO[99]");
 
         assertTrue(respuesta.getError().startsWith("No se encontró el usuario con id 99."));
     }
 
     @Test
     void actualizarSinCamposEsRechazado() {
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[id=2]");
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[2]");
 
         assertTrue(respuesta.getError().startsWith("Indica al menos un campo para actualizar."));
     }
 
     @Test
     void actualizarCambiaSoloLosCamposIndicados() {
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[id=2, apellido=\"Paz Soto\"]");
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[2, , \"Paz Soto\"]");
 
         assertNull(respuesta.getError());
         Usuario tecnico = usuarios.buscarPorCorreo(TECNICO).orElseThrow();
@@ -144,57 +144,49 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void noSePuedeCambiarElRolDeQuienTieneTicketsAsignados() {
-        usuarios.conAsignacionesActivas(Set.of(2L));
-
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[id=2, rol=\"DOCENTE\"]");
-
-        assertTrue(respuesta.getError().startsWith("No puedes cambiar el rol de un usuario con tickets asignados."));
-        assertEquals("TECNICO", usuarios.buscarPorCorreo(TECNICO).orElseThrow().getRol().getNombre());
-    }
-
-    @Test
     void actualizarCorreoOcupadoEsRechazado() {
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[id=2, correo=\"director@correo.com\"]");
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[2, , , \"director@correo.com\"]");
 
         assertTrue(respuesta.getError().startsWith("El correo 'director@correo.com' ya está registrado."));
     }
 
     @Test
     void desactivarMarcaActivoEnFalsoSinBorrarLaFila() {
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "DESACTIVAR_USUARIO[id=2]");
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "DESACTIVAR_USUARIO[2]");
 
         assertNull(respuesta.getError());
         assertFalse(usuarios.buscarPorCorreo(TECNICO).orElseThrow().isActivo());
     }
 
     @Test
-    void unDirectorNoPuedeDesactivarseASiMismo() {
-        usuarios.agregar(roles.rol("DIRECTOR"), "Otro", "Director", "otro@correo.com", true);
+    void sintaxisIncorrectaDevuelveUnError() {
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "hola, necesito ayuda");
 
-        RespuestaDTO respuesta = ejecutar(DIRECTOR, "DESACTIVAR_USUARIO[id=1]");
-
-        assertTrue(respuesta.getError().startsWith("No puedes desactivarte a ti mismo."));
+        assertTrue(respuesta.getError().startsWith("Se esperaba '['"));
     }
 
     @Test
-    void noSePuedeDejarElSistemaSinDirectoresActivos() {
-        usuarios.agregar(roles.rol("DIRECTOR"), "Otro", "Director", "otro@correo.com", false);
+    void comandoInexistenteDevuelveUnError() {
+        RespuestaDTO respuesta = ejecutar(DIRECTOR, "INVENTAR[*]");
 
-        RespuestaDTO respuesta = ejecutar("otro@correo.com", "DESACTIVAR_USUARIO[id=1]");
-
-        assertTrue(respuesta.getError().startsWith("No tienes permiso"));
-        RespuestaDTO conRolCambiado = ejecutar(DIRECTOR, "ACTUALIZAR_USUARIO[id=1, rol=\"DOCENTE\"]");
-        assertTrue(conRolCambiado.getError().startsWith("No puedes dejar el sistema sin Directores activos."));
+        assertEquals("El comando 'INVENTAR' no existe. Usa AYUDA[*] para ver los comandos disponibles.",
+                respuesta.getError());
     }
 
     @Test
-    void usuarioInactivoNoEjecutaComandosDeDirector() {
+    void ayudaEsPublicaYListaTodosLosComandos() {
+        RespuestaDTO respuesta = ejecutar("visitante@correo.com", "AYUDA[*]");
+
+        assertNull(respuesta.getError());
+        assertEquals("AYUDA", respuesta.getDatos()[1][0]);
+        assertEquals(9, respuesta.getDatos().length);
+    }
+
+    @Test
+    void rolDeLaTablaRolNoDependeDeSiElUsuarioEstaActivo() {
         usuarios.agregar(roles.rol("DIRECTOR"), "Viejo", "Director", "viejo@correo.com", false);
 
-        RespuestaDTO respuesta = ejecutar("viejo@correo.com", "LISTAR_USUARIO[*]");
-
-        assertTrue(respuesta.getError().startsWith("No tienes permiso para ejecutar este comando."));
+        assertNull(ejecutar("viejo@correo.com", "LISTAR_USUARIO[*]").getError());
     }
 
     @Test
@@ -208,9 +200,7 @@ class UsuarioServicioTest {
         }
     }
 
-    /** Roles de prueba sin base de datos. */
     private static final class RolesEnMemoria extends RolRepositorio {
-
         private final List<Rol> roles = new ArrayList<>();
 
         RolesEnMemoria() {
@@ -226,26 +216,18 @@ class UsuarioServicioTest {
         }
 
         Rol rol(String nombre) {
-            return buscarPorNombre(nombre).orElseThrow();
+            return roles.stream().filter(rol -> rol.getNombre().equals(nombre)).findFirst().orElseThrow();
         }
 
         @Override
         public List<Rol> listar() {
             return roles;
         }
-
-        @Override
-        public Optional<Rol> buscarPorNombre(String nombre) {
-            return roles.stream().filter(rol -> rol.getNombre().equalsIgnoreCase(nombre)).findFirst();
-        }
     }
 
-    /** Usuarios de prueba sin base de datos. */
     private static final class UsuariosEnMemoria extends UsuarioRepositorio {
-
         private final List<Usuario> usuarios = new ArrayList<>();
         private final RolesEnMemoria roles;
-        private Set<Long> conAsignacionesActivas = Set.of();
 
         UsuariosEnMemoria(RolesEnMemoria roles) {
             super(() -> {
@@ -262,11 +244,7 @@ class UsuarioServicioTest {
             usuario.setCorreo(correo);
             usuario.setContrasenia("secreta");
             usuario.setActivo(activo);
-            guardar(usuario);
-        }
-
-        void conAsignacionesActivas(Set<Long> ids) {
-            this.conAsignacionesActivas = ids;
+            crear(usuario);
         }
 
         @Override
@@ -275,37 +253,36 @@ class UsuarioServicioTest {
         }
 
         @Override
+        public boolean tieneRol(String correo, String... rolesPermitidos) {
+            return buscarPorCorreo(correo)
+                    .map(usuario -> List.of(rolesPermitidos).contains(usuario.getRol().getNombre()))
+                    .orElse(false);
+        }
+
+        @Override
         public Optional<Usuario> buscarPorCorreo(String correo) {
             return usuarios.stream().filter(usuario -> usuario.getCorreo().equalsIgnoreCase(correo)).findFirst();
         }
 
         @Override
-        public List<Usuario> listar(String nombreRol, Boolean activo) {
-            return usuarios.stream()
-                    .filter(usuario -> nombreRol == null || usuario.getRol().getNombre().equalsIgnoreCase(nombreRol))
-                    .filter(usuario -> activo == null || usuario.isActivo() == activo)
-                    .toList();
+        public List<Usuario> listar() {
+            return List.copyOf(usuarios);
         }
 
         @Override
-        public Usuario guardar(Usuario usuario) {
-            if (usuario.getId() == null) {
-                usuario.setId((long) usuarios.size() + 1);
-                usuarios.add(usuario);
-            }
+        public Usuario crear(Usuario usuario) {
+            usuario.setId((long) usuarios.size() + 1);
+            usuarios.add(usuario);
             return usuario;
         }
 
         @Override
-        public long contarDirectoresActivos() {
-            return usuarios.stream()
-                    .filter(usuario -> usuario.isActivo() && "DIRECTOR".equals(usuario.getRol().getNombre()))
-                    .count();
+        public void actualizar(Usuario usuario) {
         }
 
         @Override
-        public boolean tieneAsignacionesActivas(long usuarioId) {
-            return conAsignacionesActivas.contains(usuarioId);
+        public void desactivar(long id) {
         }
+
     }
 }

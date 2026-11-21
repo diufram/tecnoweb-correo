@@ -5,12 +5,7 @@ import java.util.Map;
 
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
 
-/**
- * Formats and sends HTML system responses, help guides, and errors via SMTP
- * using inline styles aligned with the Helpdesk Campus (theme.css) palette.
- */
 public class SmtpServicio {
-
         private static final String SYSTEM_TITLE = "Mesa de ayuda";
 
         private static final String PRIMARY_100 = "#e0f2fe";
@@ -246,9 +241,7 @@ public class SmtpServicio {
                 String normalizedHeader = header.trim().toLowerCase(Locale.ROOT);
                 String normalizedValue = value.trim().toUpperCase(Locale.ROOT);
 
-                if ("active".equals(normalizedHeader) || "activo".equals(normalizedHeader)
-                                || "internal".equals(normalizedHeader) || "es_interno".equals(normalizedHeader)
-                                || "session".equals(normalizedHeader) || "sesion".equals(normalizedHeader)) {
+                if ("active".equals(normalizedHeader) || "activo".equals(normalizedHeader)) {
                         if ("TRUE".equals(normalizedValue)) {
                                 return insignia(safe, SUCCESS_100, SUCCESS_800);
                         }

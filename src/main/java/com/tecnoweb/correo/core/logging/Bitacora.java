@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Bitacora {
-
     private static final int BOX_WIDTH = 62;
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final DateTimeFormatter FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
@@ -43,11 +42,6 @@ public final class Bitacora {
         useColors = colors;
     }
 
-    /**
-     * Also writes the log lines shown in the console inside {@code directory}: errors (with stack
-     * trace) go to {@code error.log}, everything else (processed mail, executed commands, warnings)
-     * to {@code access.log}. Pass {@code null} to disable file logging.
-     */
     public static void configurarLogEnArchivo(Path directory) {
         accessLogFile = directory == null ? null : new EscritorArchivoLog(directory.resolve(ACCESS_LOG_FILE_NAME));
         errorLogFile = directory == null ? null : new EscritorArchivoLog(directory.resolve(ERROR_LOG_FILE_NAME));
@@ -69,7 +63,6 @@ public final class Bitacora {
         imprimirLogServicio(service, message, RED, "ERROR", null);
     }
 
-    /** Like {@link #error(String, String)}; the full stack trace goes to {@code error.log}. */
     public static void error(String service, String message, Throwable cause) {
         imprimirLogServicio(service, message, RED, "ERROR", cause);
     }
@@ -108,7 +101,6 @@ public final class Bitacora {
         target.write(entry.toString());
     }
 
-    /** Collapses line breaks so text coming from an email cannot forge extra log entries. */
     private static String unaLinea(String text) {
         return text == null ? "" : text.replaceAll("[\\r\\n]+", " ");
     }

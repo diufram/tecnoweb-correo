@@ -7,11 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import java.util.List;
 
-/**
- * Inserta las preguntas frecuentes iniciales en la tabla {@code faq} si aun no existen.
- */
 public final class FaqSeeder {
-
     private static final String ORIGEN_LOG = "FAQ_SEEDER";
 
     private record DefinicionFaq(String pregunta, String respuesta) {

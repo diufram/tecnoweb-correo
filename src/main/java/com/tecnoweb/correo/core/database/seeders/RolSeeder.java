@@ -9,14 +9,9 @@ import com.tecnoweb.correo.modules.rol.RolSistema;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Inserta los roles base del sistema en la tabla {@code rol} si aun no existen.
- */
 public final class RolSeeder {
-
     private static final String ORIGEN_LOG = "ROL_SEEDER";
 
-    /** Se siembran en el orden de {@link RolSistema}: sus ids fijos (1 a 4) dependen de este orden. */
     private static final List<String> ROLES_POR_DEFECTO = Arrays.stream(RolSistema.values()).map(Enum::name).toList();
 
     private RolSeeder() {

@@ -4,7 +4,6 @@ import io.github.cdimascio.dotenv.Dotenv;
 import java.util.Locale;
 
 public class CredencialesCorreo {
-
     private final String mailHost;
     private final String mailEmail;
     private final String mailUser;
@@ -15,7 +14,7 @@ public class CredencialesCorreo {
 
     public CredencialesCorreo() {
         Dotenv dotenv = Dotenv.load();
-        
+
         this.mailHost = dotenv.get("MAIL_HOST");
         this.mailEmail = dotenv.get("MAIL_EMAIL");
         this.mailUser = dotenv.get("MAIL_USER");

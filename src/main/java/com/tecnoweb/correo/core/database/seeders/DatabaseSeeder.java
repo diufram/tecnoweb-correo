@@ -2,11 +2,7 @@ package com.tecnoweb.correo.core.database.seeders;
 
 import com.tecnoweb.correo.core.logging.Bitacora;
 
-/**
- * Coordina las semillas de la base de datos: roles, usuarios, categorias y FAQ.
- */
 public final class DatabaseSeeder {
-
     private static volatile boolean sembrado = false;
 
     private DatabaseSeeder() {

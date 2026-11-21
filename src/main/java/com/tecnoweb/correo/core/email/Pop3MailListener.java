@@ -33,14 +33,7 @@ import com.tecnoweb.correo.core.comandos.AnalizadorLexico;
 import com.tecnoweb.correo.core.dto.RespuestaDTO;
 import com.tecnoweb.correo.core.logging.Bitacora;
 
-/**
- * Background POP3 polling listener that extracts the UTF-8 decoded Subject of
- * incoming emails,
- * delegates command processing to {@link AnalizadorLexico}, and deletes
- * processed messages.
- */
 public class Pop3MailListener implements Runnable {
-
     private static final String LOG_SOURCE = "POP3";
     private static final Pattern MESSAGE_ID_TOKEN_PATTERN = Pattern.compile("<[^>\\s]+>");
 
@@ -112,7 +105,6 @@ public class Pop3MailListener implements Runnable {
         }
     }
 
-    /** Pasa el correo al analizador y envía por SMTP la respuesta que este devuelve. */
     private void responderCorreo(CorreoEntrante incomingMail) {
         if (incomingMail.remitente() == null || incomingMail.remitente().isBlank()) {
             Bitacora.advertir(LOG_SOURCE, "responderCorreo: el correo con asunto '" + incomingMail.asunto()

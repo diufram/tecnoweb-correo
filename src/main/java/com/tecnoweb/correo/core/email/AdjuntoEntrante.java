@@ -2,9 +2,6 @@ package com.tecnoweb.correo.core.email;
 
 import java.util.Arrays;
 
-/**
- * Immutable representation of an email attachment extracted from an incoming MIME message.
- */
 public record AdjuntoEntrante(
         String nombreOriginal,
         String extension,

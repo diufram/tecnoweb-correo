@@ -2,10 +2,6 @@ package com.tecnoweb.correo.core.email;
 
 import java.util.List;
 
-/**
- * Immutable representation of an incoming email parsed from POP3, including
- * RFC 5322 thread headers, body text, and extracted attachments.
- */
 public record CorreoEntrante(
         String remitente,
         String nombreRemitente,
