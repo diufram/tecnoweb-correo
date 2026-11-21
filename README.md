@@ -25,13 +25,13 @@ Ejecutar (compilar primero: `exec:java` solo no copia `persistence.xml`):
 Resetear base de datos (borra y recrea el esquema `public`; destructivo, solo pruebas):
 
 ```bash
-./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.db.ConsolaBd" -Dexec.args="reset --confirm"
 ```
 
 Cargar seeders (roles, usuario admin, usuario estudiante de prueba, FAQ; solo inserta lo que falta):
 
 ```bash
-./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.db.ConsolaBd" -Dexec.args="seed"
 ```
 
 Enviar correo de prueba:
@@ -60,33 +60,26 @@ Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
 [Cliente] --correo con comando en el Asunto--> [Servidor de correo]
                                                       | POP3 (polling cada 5 s)
                                                       v
-                          Pop3MailListener -> LexicalAnalyzer -> Lexer (parser)
+                          Pop3MailListener -> AnalizadorLexico -> servicio del modulo
                                                       |
-                                    CommandInputValidator (tipos / claves / largos)
+                                    ServicioComandos.validar (acceso y campos) -> reglas de negocio
                                                       |
-                                  Services -> Repositories (JPQL parametrizado) -> PostgreSQL
+                                  Servicio -> Repositorio (JPQL parametrizado) -> PostgreSQL
                                                       |
-                                    SMTPService --correo de exito / error--> [Cliente]
+                                    ServicioSmtp --correo de exito / error--> [Cliente]
 ```
 
 Paquetes en `src/main/java/com/tecnoweb/correo/`:
 
-- `shared/infra/email`: lectura POP3 (`Pop3MailListener`) y envio SMTP (`SMTPService`).
-- `shared/core/command`: analizador (`Lexer`, `PositionalArguments`, `LexicalAnalyzer`).
-- `shared/core/validation`: validacion de tipos (`CommandInputValidator`).
-- `modules/*`: casos de uso por entidad (usuarios, categorias, prioridades, tickets, FAQ, bot, conversaciones, metricas, reportes).
-- `shared/infra/db`: Hibernate/JPA y semillas. `shared/infra/logging`: `access.log` y `error.log`.
+- `core/comandos`: lectura del comando (`Lexer`), analizador del correo (`AnalizadorLexico`) y base de los servicios que atienden comandos (`ServicioComandos`: acceso, campos y regla de negocio).
+- `core/validacion`: motor de validacion de campos (`MotorValidacion`, `TipoCampo`).
+- `core/email`: lectura POP3 (`Pop3MailListener`) y envio SMTP directo, sin cola (`ServicioSmtp`). `core/llm`: asistente de lenguaje natural. `core/logging`: `access.log` y `error.log`.
+- `core/db`: Hibernate/JPA, modelos (`core/db/modelos`) y semillas (`core/db/semillas`).
+- `modules/*`: un modulo por entidad o caso de uso (`rol`, `usuario`, ...), cada uno con su servicio, su repositorio y la declaracion de sus comandos.
 
 ## Base de datos
 
-PostgreSQL con 15 tablas, creadas por Hibernate (`hbm2ddl.auto=update`) a partir de las entidades en `shared/infra/db/models`:
-
-- Catalogos: `rol`, `usuario`, `categoria`, `prioridad`.
-- Competencias del tecnico (N:M): `usuario_categoria`, `usuario_prioridad`.
-- Tickets: `ticket`, `ticket_categoria`, `ticket_mensaje`, `ticket_adjuntos`, `ticket_reasignaciones`.
-- Bot y otros: `conversacion`, `mensaje`, `faq`, `notificaciones`.
-
-El diagrama entidad-relacion completo esta en `docs/DATABASE-ANALISIS.md`.
+PostgreSQL, con las tablas creadas por Hibernate (`hbm2ddl.auto=update`) a partir de las entidades en `core/db/modelos`. El diseno esta en `docs/Diseño conceptual.md` y los casos de uso en `docs/CU0*.md`.
 
 ## Sintaxis del comando (Asunto)
 
