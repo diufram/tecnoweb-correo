@@ -16,7 +16,7 @@ import java.util.Optional;
  * {@link #ejecutar} aplica siempre los mismos tres pasos: acceso, campos y regla de negocio.
  * El servicio solo arma la respuesta; quien la envía por correo es quien recibió el mensaje.
  */
-public abstract class ServicioComandos {
+public abstract class ComandosServicio {
 
     static final String MENSAJE_SIN_PERMISO = "No tienes permiso para ejecutar este comando.";
 
@@ -35,7 +35,7 @@ public abstract class ServicioComandos {
 
     public final RespuestaDTO ejecutar(ComandoDTO solicitado) {
         Comando comando = buscar(solicitado.getComando()).orElseThrow(
-                () -> new IllegalArgumentException("ServicioComandos.ejecutar: el servicio "
+                () -> new IllegalArgumentException("ComandosServicio.ejecutar: el servicio "
                         + getClass().getSimpleName() + " no declara el comando '" + solicitado.getComando() + "'"));
 
         try {

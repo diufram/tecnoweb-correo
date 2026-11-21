@@ -3,7 +3,7 @@ package com.tecnoweb.correo.modules.usuario;
 import com.tecnoweb.correo.core.comandos.Acceso;
 import com.tecnoweb.correo.core.comandos.Comando;
 import com.tecnoweb.correo.core.comandos.ProveedorRoles;
-import com.tecnoweb.correo.core.comandos.ServicioComandos;
+import com.tecnoweb.correo.core.comandos.ComandosServicio;
 import com.tecnoweb.correo.core.comandos.Solicitud;
 import com.tecnoweb.correo.core.validacion.Parametros;
 import com.tecnoweb.correo.core.validacion.ReglaNegocioError;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Reglas de negocio del CU1: gestión de usuarios (ver {@code docs/CU01 - Gestión de Usuarios.md}). */
-public class UsuarioServicio extends ServicioComandos implements ProveedorRoles {
+public class UsuarioServicio extends ComandosServicio implements ProveedorRoles {
 
     static final String ROL_DIRECTOR = "DIRECTOR";
     private static final List<RolSistema> ROLES_SOLICITANTE = List.of(RolSistema.DOCENTE, RolSistema.ESTUDIANTE);

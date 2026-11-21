@@ -8,14 +8,14 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /** Comando global {@code AYUDA}: lista los comandos que el remitente puede ejecutar, tomados de los servicios. */
-public class AyudaServicio extends ServicioComandos {
+public class AyudaServicio extends ComandosServicio {
 
     private static final String[] ENCABEZADO = {"Comando", "Acceso", "Uso"};
 
-    private final Supplier<Collection<ServicioComandos>> servicios;
+    private final Supplier<Collection<ComandosServicio>> servicios;
     private final ProveedorRoles proveedorRoles;
 
-    public AyudaServicio(Supplier<Collection<ServicioComandos>> servicios, ProveedorRoles proveedorRoles) {
+    public AyudaServicio(Supplier<Collection<ComandosServicio>> servicios, ProveedorRoles proveedorRoles) {
         this.servicios = servicios;
         this.proveedorRoles = proveedorRoles;
     }

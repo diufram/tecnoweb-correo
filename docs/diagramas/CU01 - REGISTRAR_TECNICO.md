@@ -8,7 +8,7 @@ Convenciones:
 - Solo se dibuja el **caso óptimo**: los retornos de la base de datos no describen ausencias ni errores (por eso dicen "consulta realizada").
 - Todo comando que crea o modifica un registro responde con **el registro guardado** (ver `docs/Comandos globales.md`).
 - `enviarRespuesta` devuelve `void`, por eso no tiene retorno.
-- Se omiten los logs (`Bitacora`), el borrado del correo del servidor POP3 (`marcarComoBorrado`), los pasos internos de `Pop3MailListener` antes de `analizar`, la búsqueda del servicio (`atiende`), el armado del HTML dentro de `enviarRespuesta` (`dibujarRespuesta`), el `MotorValidacion` que `verificarCampos` usa por dentro, el método del comando que `ejecutar` invoca y el auxiliar que arma el usuario nuevo. `ejecutar` es de `ServicioComandos`, de la que hereda `UsuarioServicio`.
+- Se omiten los logs (`Bitacora`), el borrado del correo del servidor POP3 (`marcarComoBorrado`), los pasos internos de `Pop3MailListener` antes de `analizar`, la búsqueda del servicio (`atiende`), el armado del HTML dentro de `enviarRespuesta` (`dibujarRespuesta`), el `MotorValidacion` que `verificarCampos` usa por dentro, el método del comando que `ejecutar` invoca y el auxiliar que arma el usuario nuevo. `ejecutar` es de `ComandosServicio`, de la que hereda `UsuarioServicio`.
 
 ```mermaid
 sequenceDiagram
@@ -19,7 +19,7 @@ sequenceDiagram
     participant S as UsuarioServicio
     participant P as UsuarioRepositorio
     participant D as PostgreSQL
-    participant E as ServicioSmtp
+    participant E as SmtpServicio
     participant C as ClienteSmtp
 
     U->>L: REGISTRAR_TECNICO[nombre, apellido, correo, contrasenia]

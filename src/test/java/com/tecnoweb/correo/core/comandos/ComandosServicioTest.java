@@ -15,12 +15,12 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-class ServicioComandosTest {
+class ComandosServicioTest {
 
     private static final Map<String, String> ROLES = Map.of("director@correo.com", "DIRECTOR");
 
     private final ProveedorRoles proveedor = correo -> Optional.ofNullable(ROLES.get(correo));
-    private final ServicioDePrueba servicio = new ServicioDePrueba(proveedor);
+    private final ComandosServicioFalso servicio = new ComandosServicioFalso(proveedor);
 
     private RespuestaDTO ejecutar(String remitente, String comando) {
         return servicio.ejecutar(AnalizadorLexico.leerComando(comando).conRemitente(remitente));
@@ -88,8 +88,8 @@ class ServicioComandosTest {
 
     @Test
     void ayudaMuestraSoloLosComandosQueElRemitentePuedeUsar() {
-        List<ServicioComandos> servicios = new java.util.ArrayList<>();
-        AyudaServicio ayuda = new AyudaServicio(() -> (Collection<ServicioComandos>) servicios, proveedor);
+        List<ComandosServicio> servicios = new java.util.ArrayList<>();
+        AyudaServicio ayuda = new AyudaServicio(() -> (Collection<ComandosServicio>) servicios, proveedor);
         servicios.add(ayuda);
         servicios.add(servicio);
 
@@ -104,11 +104,11 @@ class ServicioComandosTest {
     }
 
     /** Servicio con dos comandos de ejemplo: uno público y uno solo para el Director. */
-    private static final class ServicioDePrueba extends ServicioComandos {
+    private static final class ComandosServicioFalso extends ComandosServicio {
 
         private final ProveedorRoles proveedorRoles;
 
-        ServicioDePrueba(ProveedorRoles proveedorRoles) {
+        ComandosServicioFalso(ProveedorRoles proveedorRoles) {
             this.proveedorRoles = proveedorRoles;
         }
 
