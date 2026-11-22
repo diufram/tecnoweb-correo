@@ -22,7 +22,7 @@ public class NotificacionServicio {
     public static final String TICKET_CERRADO = "ticket_cerrado";
 
     private static final String ORIGEN_LOG = "NOTIFICACION";
-    private static final String[] ENCABEZADO = {"Id", "Ticket", "Destinatario", "Asunto", "Fecha"};
+    private static final String[] ENCABEZADO = { "Id", "Ticket", "Destinatario", "Asunto", "Fecha" };
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private final NotificacionRepositorio repositorio;
