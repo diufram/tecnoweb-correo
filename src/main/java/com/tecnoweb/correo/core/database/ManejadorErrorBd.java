@@ -12,7 +12,7 @@ public class ManejadorErrorBd implements ManejadorDeError<ErrorBaseDatos> {
 
     @Override
     public ResultadoManejo manejar(ErrorBaseDatos error, Logger logger) {
-        if (error.getTipo().esRecuperable()) {
+        if (error.getTipo().esReintentable()) {
             logger.advertir("Fallo recuperable de la base de datos (" + error.getTipo() + "); se reintentará");
             return ResultadoManejo.reintentarEnSilencio();
         }
