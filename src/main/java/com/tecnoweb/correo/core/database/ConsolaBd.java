@@ -27,7 +27,7 @@ public class ConsolaBd {
     }
 
     private static void migrar(ConfiguracionBd configuracion, Logger logger) {
-        try (ConexionBd conexion = new ConexionBd(configuracion, logger)) {
+        try (ConexionDatabase conexion = new ConexionDatabase(configuracion, logger)) {
             conexion.conectar();
             logger.exito("migrar: el esquema está creado y actualizado según los modelos");
         }

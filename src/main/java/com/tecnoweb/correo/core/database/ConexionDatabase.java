@@ -8,10 +8,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Level;
 
-public class ConexionBd implements AutoCloseable {
+public class ConexionDatabase implements AutoCloseable {
     private static final String UNIDAD_PERSISTENCIA = "sanamedPU";
     private static final String TIEMPO_ESPERA_CONEXION_MS = "5000";
-    private static final String CONSULTA_VERIFICACION = "SELECT 1";
 
     static {
         silenciarRegistrosDeHibernate();
@@ -21,7 +20,7 @@ public class ConexionBd implements AutoCloseable {
     private final Logger logger;
     private EntityManagerFactory fabrica;
 
-    public ConexionBd(ConfiguracionBd configuracion, Logger logger) {
+    public ConexionDatabase(ConfiguracionBd configuracion, Logger logger) {
         this.configuracion = configuracion;
         this.logger = logger;
     }
@@ -36,18 +35,7 @@ public class ConexionBd implements AutoCloseable {
         } catch (ErrorBaseDatos ex) {
             throw ex;
         } catch (RuntimeException ex) {
-            throw new ErrorBaseDatos(ex, TipoErrorBd.CONEXION);
-        }
-    }
-
-    public boolean verificar() {
-        try {
-            if (!hayFabricaAbierta()) {
-                abrirFabrica();
-            }
-            return consultarVerificacion();
-        } catch (RuntimeException ex) {
-            return false;
+            throw new ErrorBaseDatos(ex, ErrorBaseDatos.Tipo.CONEXION);
         }
     }
 
@@ -81,18 +69,11 @@ public class ConexionBd implements AutoCloseable {
                 espera *= 2;
             }
         }
-        throw new ErrorBaseDatos(ultimoFallo, TipoErrorBd.CONEXION);
+        throw new ErrorBaseDatos(ultimoFallo, ErrorBaseDatos.Tipo.CONEXION);
     }
 
     private synchronized void abrirFabrica() {
         fabrica = Persistence.createEntityManagerFactory(UNIDAD_PERSISTENCIA, armarPropiedades());
-    }
-
-    private boolean consultarVerificacion() {
-        try (EntityManager gestor = fabrica.createEntityManager()) {
-            gestor.createNativeQuery(CONSULTA_VERIFICACION).getSingleResult();
-            return true;
-        }
     }
 
     private boolean hayFabricaAbierta() {
@@ -120,7 +101,7 @@ public class ConexionBd implements AutoCloseable {
             Thread.sleep(milisegundos);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new ErrorBaseDatos(ex, TipoErrorBd.CONEXION);
+            throw new ErrorBaseDatos(ex, ErrorBaseDatos.Tipo.CONEXION);
         }
     }
 

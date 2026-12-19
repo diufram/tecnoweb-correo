@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.core.database.ErrorBaseDatos;
 import com.tecnoweb.correo.core.database.ManejadorErrorBd;
-import com.tecnoweb.correo.core.database.TipoErrorBd;
 import com.tecnoweb.correo.core.logging.DestinoConsola;
 import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.validacion.ErrorValidacion;
@@ -51,7 +50,7 @@ class ManejadorDeErroresTest {
 
     @Test
     void unFalloRecuperableDeLaBdSeReintentaSinResponderAlUsuario() {
-        ResultadoManejo resultado = manejador.manejar(new ErrorBaseDatos(new RuntimeException("sin red"), TipoErrorBd.CONEXION));
+        ResultadoManejo resultado = manejador.manejar(new ErrorBaseDatos(new RuntimeException("sin red"), ErrorBaseDatos.Tipo.CONEXION));
 
         assertTrue(resultado.mensajeParaUsuario().isEmpty());
         assertTrue(resultado.reintentar());
@@ -59,7 +58,7 @@ class ManejadorDeErroresTest {
 
     @Test
     void otroFalloDeLaBdResponde​ConUnMensajeGenericoYRegistraLaTraza() {
-        ResultadoManejo resultado = manejador.manejar(new ErrorBaseDatos(new RuntimeException("clave duplicada"), TipoErrorBd.DATO_DUPLICADO));
+        ResultadoManejo resultado = manejador.manejar(new ErrorBaseDatos(new RuntimeException("clave duplicada"), ErrorBaseDatos.Tipo.DATO_DUPLICADO));
 
         assertEquals(Optional.of("Ya existe un registro con esos datos."), resultado.mensajeParaUsuario());
         assertFalse(resultado.reintentar());

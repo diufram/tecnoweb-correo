@@ -1,14 +1,96 @@
 package com.tecnoweb.correo.core.database;
 
-public class ErrorBaseDatos extends RuntimeException {
-    private final TipoErrorBd tipo;
+import java.net.ConnectException;
+import java.net.SocketException;
+import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
+import java.sql.SQLTransientConnectionException;
+import org.hibernate.exception.JDBCConnectionException;
 
-    public ErrorBaseDatos(Throwable causa, TipoErrorBd tipo) {
+public class ErrorBaseDatos extends RuntimeException {
+    public enum Tipo {
+        CONEXION(null),
+        CONCURRENCIA(null),
+        TIEMPO_AGOTADO(null),
+        DATO_DUPLICADO("Ya existe un registro con esos datos."),
+        REFERENCIA_INVALIDA("La operación afecta a datos relacionados o hace referencia a datos que no existen."),
+        DATO_OBLIGATORIO("Falta un dato obligatorio."),
+        DATO_DEMASIADO_LARGO("Uno de los datos supera el largo permitido."),
+        DATO_INVALIDO("Uno de los datos no tiene un valor válido."),
+        DESCONOCIDO("Ocurrió un error, inténtalo nuevamente.");
+
+        private final String mensajeParaUsuario;
+
+        Tipo(String mensajeParaUsuario) {
+            this.mensajeParaUsuario = mensajeParaUsuario;
+        }
+
+        public String getMensajeParaUsuario() {
+            return mensajeParaUsuario;
+        }
+
+        public boolean esReintentable() {
+            return mensajeParaUsuario == null;
+        }
+    }
+
+    private static final String MENSAJE_SIN_CONEXION_DISPONIBLE = "Unable to acquire JDBC Connection";
+
+    private final Tipo tipo;
+
+    public ErrorBaseDatos(Throwable causa, Tipo tipo) {
         super("Falló una operación con la base de datos (" + tipo + ")", causa);
         this.tipo = tipo;
     }
 
-    public TipoErrorBd getTipo() {
+    public static ErrorBaseDatos desde(Throwable causa) {
+        return new ErrorBaseDatos(causa, clasificar(causa));
+    }
+
+    public static Tipo clasificar(Throwable error) {
+        for (Throwable actual = error; actual != null; actual = actual.getCause()) {
+            Tipo tipo = clasificarEslabon(actual);
+            if (tipo != Tipo.DESCONOCIDO) {
+                return tipo;
+            }
+        }
+        return Tipo.DESCONOCIDO;
+    }
+
+    public Tipo getTipo() {
         return tipo;
+    }
+
+    private static Tipo clasificarEslabon(Throwable eslabon) {
+        if (esFalloDeConexion(eslabon)) {
+            return Tipo.CONEXION;
+        }
+        if (eslabon instanceof SQLException sql && sql.getSQLState() != null) {
+            return clasificarPorEstadoSql(sql.getSQLState());
+        }
+        return Tipo.DESCONOCIDO;
+    }
+
+    private static Tipo clasificarPorEstadoSql(String estado) {
+        return switch (estado) {
+            case "23505" -> Tipo.DATO_DUPLICADO;
+            case "23503" -> Tipo.REFERENCIA_INVALIDA;
+            case "23502" -> Tipo.DATO_OBLIGATORIO;
+            case "22001" -> Tipo.DATO_DEMASIADO_LARGO;
+            case "23514", "22003", "22P02", "22007", "22008" -> Tipo.DATO_INVALIDO;
+            case "40001", "40P01" -> Tipo.CONCURRENCIA;
+            case "57014" -> Tipo.TIEMPO_AGOTADO;
+            case "57P01", "57P02", "57P03" -> Tipo.CONEXION;
+            default -> estado.startsWith("08") ? Tipo.CONEXION : Tipo.DESCONOCIDO;
+        };
+    }
+
+    private static boolean esFalloDeConexion(Throwable error) {
+        return error instanceof JDBCConnectionException
+                || error instanceof SQLTransientConnectionException
+                || error instanceof SQLNonTransientConnectionException
+                || error instanceof ConnectException
+                || error instanceof SocketException
+                || (error.getMessage() != null && error.getMessage().contains(MENSAJE_SIN_CONEXION_DISPONIBLE));
     }
 }

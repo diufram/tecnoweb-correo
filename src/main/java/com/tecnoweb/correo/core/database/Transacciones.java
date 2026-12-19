@@ -6,32 +6,21 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.hibernate.HibernateException;
 
-public class EjecutorTransaccion {
-    private final ConexionBd conexion;
-    private final ClasificadorErrorBd clasificador = new ClasificadorErrorBd();
+public class Transacciones {
+    private final ConexionDatabase conexion;
     private final ThreadLocal<EntityManager> gestorActual = new ThreadLocal<>();
 
-    public EjecutorTransaccion(ConexionBd conexion) {
+    public Transacciones(ConexionDatabase conexion) {
         this.conexion = conexion;
     }
 
-    public <T> T enTransaccion(Function<EntityManager, T> accion) {
+    public <T> T ejecutar(Function<EntityManager, T> accion) {
         EntityManager existente = gestorActual.get();
-        if (existente != null) {
-            return accion.apply(existente);
-        }
-        return ejecutarEnTransaccionNueva(accion);
+        return existente != null ? accion.apply(existente) : ejecutarEnTransaccionNueva(accion);
     }
 
-    public <T> T enTransaccion(Supplier<T> accion) {
-        return enTransaccion(gestor -> accion.get());
-    }
-
-    public void ejecutar(Runnable accion) {
-        enTransaccion(gestor -> {
-            accion.run();
-            return null;
-        });
+    public <T> T ejecutar(Supplier<T> accion) {
+        return ejecutar(gestor -> accion.get());
     }
 
     private <T> T ejecutarEnTransaccionNueva(Function<EntityManager, T> accion) {
@@ -62,9 +51,7 @@ public class EjecutorTransaccion {
     }
 
     private RuntimeException traducir(RuntimeException error) {
-        if (error instanceof PersistenceException || error instanceof HibernateException) {
-            return new ErrorBaseDatos(error, clasificador.clasificar(error));
-        }
-        return error;
+        boolean esFalloDePersistencia = error instanceof PersistenceException || error instanceof HibernateException;
+        return esFalloDePersistencia ? ErrorBaseDatos.desde(error) : error;
     }
 }
