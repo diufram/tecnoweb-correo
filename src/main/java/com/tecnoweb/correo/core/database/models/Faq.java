@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.database.models;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -17,10 +18,10 @@ public class Faq {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "pregunta", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "pregunta", nullable = false, length = Limites.TEXTO_MAX)
     private String pregunta;
 
-    @Column(name = "respuesta", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "respuesta", nullable = false, length = Limites.TEXTO_MAX)
     private String respuesta;
 
     @Column(name = "activo", nullable = false)

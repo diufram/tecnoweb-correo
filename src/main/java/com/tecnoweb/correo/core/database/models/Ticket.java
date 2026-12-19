@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.database.models;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -33,13 +34,13 @@ public class Ticket {
     @JoinColumn(name = "categoria_id")
     private Categoria categoria;
 
-    @Column(name = "asunto", nullable = false, length = 200)
+    @Column(name = "asunto", nullable = false, length = Limites.ASUNTO_MAX)
     private String asunto;
 
-    @Column(name = "descripcion", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "descripcion", nullable = false, length = Limites.TEXTO_MAX)
     private String descripcion;
 
-    @Column(name = "estado", nullable = false, length = 30)
+    @Column(name = "estado", nullable = false, length = Limites.ESTADO_MAX)
     private String estado;
 
     @Column(name = "fecha_resuelto")

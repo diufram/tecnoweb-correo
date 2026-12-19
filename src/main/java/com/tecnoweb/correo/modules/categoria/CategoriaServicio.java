@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.modules.categoria;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import com.tecnoweb.correo.core.comandos.ErrorComando;
 import com.tecnoweb.correo.core.database.models.Categoria;
 import com.tecnoweb.correo.core.dto.ComandoDTO;
@@ -34,8 +35,8 @@ public class CategoriaServicio {
 
     public RespuestaDTO registrar(ComandoDTO comando) {
         comando.verificarCantidad(2);
-        String nombre = comando.campo(0, "nombre").texto();
-        Optional<String> descripcion = comando.campo(1, "descripcion").opcional().texto();
+        String nombre = comando.campo(0, "nombre").texto(Limites.NOMBRE_CATEGORIA_MIN, Limites.NOMBRE_CATEGORIA_MAX);
+        Optional<String> descripcion = comando.campo(1, "descripcion").opcional().texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
 
         Categoria categoria = new Categoria();
         categoria.setNombre(nombre);
@@ -47,8 +48,8 @@ public class CategoriaServicio {
     public RespuestaDTO actualizar(ComandoDTO comando) {
         comando.verificarCantidad(4);
         long id = comando.campo(0, "categoria_id").entero();
-        Optional<String> nombre = comando.campo(1, "nombre").opcional().texto();
-        Optional<String> descripcion = comando.campo(2, "descripcion").opcional().texto();
+        Optional<String> nombre = comando.campo(1, "nombre").opcional().texto(Limites.NOMBRE_CATEGORIA_MIN, Limites.NOMBRE_CATEGORIA_MAX);
+        Optional<String> descripcion = comando.campo(2, "descripcion").opcional().texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
         Optional<Boolean> activo = comando.campo(3, "activo").opcional().booleano();
         if (nombre.isEmpty() && descripcion.isEmpty() && activo.isEmpty()) {
             throw new ErrorComando("Indica al menos un campo para actualizar.");

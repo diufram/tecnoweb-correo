@@ -249,13 +249,13 @@ class MetricasIT {
     private Long crearTicketAsignadoConRespuesta() {
         Long ticketId = crearTicket();
         ejecutar(director, "ASIGNAR_TICKET[" + ticketId + ", " + tecnicoId + "]");
-        ejecutar(tecnico, "RESPONDER_TICKET[" + ticketId + ", \"Hola\"]");
+        ejecutar(tecnico, "RESPONDER_TICKET[" + ticketId + ", \"Hola, buen dia\"]");
         return ticketId;
     }
 
     private Long crearTicket() {
         Long conversacionId = crearConversacion(solicitante, "abierta", null, null);
-        RespuestaDTO creado = ejecutar(solicitante, "CREAR_TICKET[" + conversacionId + ", \"Asunto\", \"d\"]");
+        RespuestaDTO creado = ejecutar(solicitante, "CREAR_TICKET[" + conversacionId + ", \"Asunto\", \"Detalle\"]");
         return Long.valueOf(creado.getDatos()[1][0]);
     }
 

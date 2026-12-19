@@ -75,7 +75,7 @@ class UsuarioIT {
     @Test
     void directorRegistraTecnicoYVisitanteNo() {
         String tecnico = correoUnico();
-        String comando = "REGISTRAR_TECNICO[\"Eva\", \"Gil\", \"" + tecnico + "\", \"x\"]";
+        String comando = "REGISTRAR_TECNICO[\"Eva\", \"Gil\", \"" + tecnico + "\", \"clave123\"]";
 
         RespuestaDTO comoVisitante = ejecutar(correoUnico(), comando);
         RespuestaDTO comoDirector = ejecutar(director, comando);
@@ -90,7 +90,7 @@ class UsuarioIT {
     @Test
     void solicitanteSeRegistraUnaVezConSuPropioCorreo() {
         String solicitante = correoUnico();
-        String comando = "REGISTRAR_SOLICITANTE[4, \"Ana\", \"Rojas\", \"x\"]";
+        String comando = "REGISTRAR_SOLICITANTE[4, \"Ana\", \"Rojas\", \"clave123\"]";
 
         RespuestaDTO primera = ejecutar(solicitante, comando);
         RespuestaDTO repetida = ejecutar(solicitante, comando);

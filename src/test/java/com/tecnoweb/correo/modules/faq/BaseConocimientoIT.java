@@ -89,7 +89,7 @@ class BaseConocimientoIT {
     void soloElDirectorAdministraFaqYCategorias() {
         String visitante = "it-" + UUID.randomUUID() + DOMINIO;
 
-        RespuestaDTO faq = ejecutar(visitante, "REGISTRAR_FAQ[\"" + MARCA + "p\", \"r\"]");
+        RespuestaDTO faq = ejecutar(visitante, "REGISTRAR_FAQ[\"" + MARCA + "p\", \"Respuesta\"]");
         RespuestaDTO categoria = ejecutar(visitante, "REGISTRAR_CATEGORIA[\"" + MARCA + "c\"]");
 
         assertTrue(faq.getError().startsWith("No tienes permiso para ejecutar este comando."));
@@ -123,8 +123,8 @@ class BaseConocimientoIT {
     void faqConLaMismaPreguntaSePermite() {
         String pregunta = MARCA + UUID.randomUUID();
 
-        RespuestaDTO primera = ejecutar(director, "REGISTRAR_FAQ[\"" + pregunta + "\", \"a\"]");
-        RespuestaDTO repetida = ejecutar(director, "REGISTRAR_FAQ[\"" + pregunta + "\", \"b\"]");
+        RespuestaDTO primera = ejecutar(director, "REGISTRAR_FAQ[\"" + pregunta + "\", \"Respuesta a\"]");
+        RespuestaDTO repetida = ejecutar(director, "REGISTRAR_FAQ[\"" + pregunta + "\", \"Respuesta b\"]");
 
         assertNull(primera.getError());
         assertNull(repetida.getError());

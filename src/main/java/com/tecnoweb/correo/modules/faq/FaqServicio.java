@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.modules.faq;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import com.tecnoweb.correo.core.comandos.ErrorComando;
 import com.tecnoweb.correo.core.database.models.Faq;
 import com.tecnoweb.correo.core.dto.ComandoDTO;
@@ -34,8 +35,8 @@ public class FaqServicio {
 
     public RespuestaDTO registrar(ComandoDTO comando) {
         comando.verificarCantidad(2);
-        String pregunta = comando.campo(0, "pregunta").texto();
-        String respuesta = comando.campo(1, "respuesta").texto();
+        String pregunta = comando.campo(0, "pregunta").texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
+        String respuesta = comando.campo(1, "respuesta").texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
 
         Faq faq = new Faq();
         faq.setPregunta(pregunta);
@@ -47,8 +48,8 @@ public class FaqServicio {
     public RespuestaDTO actualizar(ComandoDTO comando) {
         comando.verificarCantidad(4);
         long id = comando.campo(0, "faq_id").entero();
-        Optional<String> pregunta = comando.campo(1, "pregunta").opcional().texto();
-        Optional<String> respuesta = comando.campo(2, "respuesta").opcional().texto();
+        Optional<String> pregunta = comando.campo(1, "pregunta").opcional().texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
+        Optional<String> respuesta = comando.campo(2, "respuesta").opcional().texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
         Optional<Boolean> activo = comando.campo(3, "activo").opcional().booleano();
         if (pregunta.isEmpty() && respuesta.isEmpty() && activo.isEmpty()) {
             throw new ErrorComando("Indica al menos un campo para actualizar.");

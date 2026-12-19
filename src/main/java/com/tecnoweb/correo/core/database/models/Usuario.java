@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.database.models;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -24,13 +25,13 @@ public class Usuario {
     @JoinColumn(name = "rol_id", nullable = false)
     private Rol rol;
 
-    @Column(name = "nombre", nullable = false, length = 100)
+    @Column(name = "nombre", nullable = false, length = Limites.NOMBRE_PERSONA_MAX)
     private String nombre;
 
-    @Column(name = "apellido", nullable = false, length = 100)
+    @Column(name = "apellido", nullable = false, length = Limites.NOMBRE_PERSONA_MAX)
     private String apellido;
 
-    @Column(name = "correo", nullable = false, unique = true, length = 150)
+    @Column(name = "correo", nullable = false, unique = true, length = Limites.CORREO_MAX)
     private String correo;
 
     @Column(name = "contrasenia", nullable = false, length = 255)

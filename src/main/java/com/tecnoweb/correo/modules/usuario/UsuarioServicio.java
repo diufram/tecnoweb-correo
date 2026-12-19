@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.modules.usuario;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import com.tecnoweb.correo.modules.rol.RolSistema;
 import com.tecnoweb.correo.core.comandos.ErrorComando;
 import com.tecnoweb.correo.core.dto.ComandoDTO;
@@ -27,10 +28,10 @@ public class UsuarioServicio {
 
     public RespuestaDTO registrarTecnico(ComandoDTO comando) {
         comando.verificarCantidad(4);
-        String nombre = comando.campo(0, "nombre").texto();
-        String apellido = comando.campo(1, "apellido").texto();
+        String nombre = comando.campo(0, "nombre").texto(Limites.NOMBRE_PERSONA_MIN, Limites.NOMBRE_PERSONA_MAX);
+        String apellido = comando.campo(1, "apellido").texto(Limites.NOMBRE_PERSONA_MIN, Limites.NOMBRE_PERSONA_MAX);
         String correo = comando.campo(2, "correo").correo();
-        String contrasenia = comando.campo(3, "contrasenia").texto();
+        String contrasenia = comando.campo(3, "contrasenia").texto(Limites.CONTRASENIA_MIN, Limites.CONTRASENIA_MAX);
         if (repositorio.buscarPorCorreo(correo).isPresent()) {
             throw new ErrorComando("El correo '" + correo + "' ya está registrado.");
         }
@@ -48,9 +49,9 @@ public class UsuarioServicio {
     public RespuestaDTO registrarSolicitante(ComandoDTO comando) {
         comando.verificarCantidad(4);
         long idRol = comando.campo(0, "rol_id").entero();
-        String nombre = comando.campo(1, "nombre").texto();
-        String apellido = comando.campo(2, "apellido").texto();
-        String contrasenia = comando.campo(3, "contrasenia").texto();
+        String nombre = comando.campo(1, "nombre").texto(Limites.NOMBRE_PERSONA_MIN, Limites.NOMBRE_PERSONA_MAX);
+        String apellido = comando.campo(2, "apellido").texto(Limites.NOMBRE_PERSONA_MIN, Limites.NOMBRE_PERSONA_MAX);
+        String contrasenia = comando.campo(3, "contrasenia").texto(Limites.CONTRASENIA_MIN, Limites.CONTRASENIA_MAX);
         RolSistema rol = ROLES_SOLICITANTE.stream()
                 .filter(candidato -> candidato.getId() == idRol)
                 .findFirst()
@@ -88,10 +89,10 @@ public class UsuarioServicio {
     public RespuestaDTO actualizar(ComandoDTO comando) {
         comando.verificarCantidad(6);
         long id = comando.campo(0, "usuario_id").entero();
-        Optional<String> nombre = comando.campo(1, "nombre").opcional().texto();
-        Optional<String> apellido = comando.campo(2, "apellido").opcional().texto();
+        Optional<String> nombre = comando.campo(1, "nombre").opcional().texto(Limites.NOMBRE_PERSONA_MIN, Limites.NOMBRE_PERSONA_MAX);
+        Optional<String> apellido = comando.campo(2, "apellido").opcional().texto(Limites.NOMBRE_PERSONA_MIN, Limites.NOMBRE_PERSONA_MAX);
         Optional<String> correo = comando.campo(3, "correo").opcional().correo();
-        Optional<String> contrasenia = comando.campo(4, "contrasenia").opcional().texto();
+        Optional<String> contrasenia = comando.campo(4, "contrasenia").opcional().texto(Limites.CONTRASENIA_MIN, Limites.CONTRASENIA_MAX);
         Optional<Boolean> activo = comando.campo(5, "activo").opcional().booleano();
         if (nombre.isEmpty() && apellido.isEmpty() && correo.isEmpty() && contrasenia.isEmpty() && activo.isEmpty()) {
             throw new ErrorComando("Indica al menos un campo para actualizar.");

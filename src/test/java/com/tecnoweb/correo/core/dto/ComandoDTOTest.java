@@ -58,8 +58,32 @@ class ComandoDTOTest {
     @Test
     void correoDebeTenerFormatoValido() {
         assertEquals("El campo 'correo' debe ser un correo válido.",
-                mensajeDeError("REGISTRAR[\"ana@\"]", c -> c.campo(0, "correo").correo()));
+                mensajeDeError("REGISTRAR[\"ana@correo\"]", c -> c.campo(0, "correo").correo()));
         assertEquals("ana@correo.com", comando("REGISTRAR[\"ana@correo.com\"]").campo(0, "correo").correo());
+    }
+
+    @Test
+    void textoFueraDeLosLimitesDeLongitudEsRechazado() {
+        String mensaje = "El campo 'nombre' debe tener entre 2 y 5 caracteres.";
+
+        assertEquals(mensaje, mensajeDeError("X[\"A\"]", c -> c.campo(0, "nombre").texto(2, 5)));
+        assertEquals(mensaje, mensajeDeError("X[\"Abcdef\"]", c -> c.campo(0, "nombre").texto(2, 5)));
+        assertEquals(mensaje, mensajeDeError("X[\"\"]", c -> c.campo(0, "nombre").opcional().texto(2, 5)));
+        assertEquals("Abcde", comando("X[\"Abcde\"]").campo(0, "nombre").texto(2, 5));
+    }
+
+    @Test
+    void correoMasLargoQueElLimiteEsRechazado() {
+        String largo = "a".repeat(Limites.CORREO_MAX) + "@correo.com";
+
+        assertEquals("El campo 'correo' debe tener entre 5 y 100 caracteres.",
+                mensajeDeError("X[\"" + largo + "\"]", c -> c.campo(0, "correo").correo()));
+    }
+
+    @Test
+    void enteroMenorAUnoEsRechazado() {
+        assertEquals("El campo 'id' debe ser un número entero mayor que 0.",
+                mensajeDeError("X[0]", c -> c.campo(0, "id").entero()));
     }
 
     @Test

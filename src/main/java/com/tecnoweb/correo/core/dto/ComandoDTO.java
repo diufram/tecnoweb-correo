@@ -84,6 +84,10 @@ public class ComandoDTO {
             return exigir(opcional().texto());
         }
 
+        public String texto(int minimo, int maximo) {
+            return exigir(opcional().texto(minimo, maximo));
+        }
+
         public String correo() {
             return exigir(opcional().correo());
         }
@@ -123,8 +127,18 @@ public class ComandoDTO {
             });
         }
 
-        public Optional<String> correo() {
+        public Optional<String> texto(int minimo, int maximo) {
             return texto().map(texto -> {
+                if (texto.length() < minimo || texto.length() > maximo) {
+                    throw new ErrorComando("El campo '" + nombre + "' debe tener entre " + minimo + " y "
+                            + maximo + " caracteres.");
+                }
+                return texto;
+            });
+        }
+
+        public Optional<String> correo() {
+            return texto(Limites.CORREO_MIN, Limites.CORREO_MAX).map(texto -> {
                 if (!FORMATO_CORREO.matcher(texto).matches()) {
                     throw new ErrorComando("El campo '" + nombre + "' debe ser un correo válido.");
                 }
@@ -156,6 +170,11 @@ public class ComandoDTO {
                 } catch (NumberFormatException ex) {
                     throw new ErrorComando("El campo '" + nombre + "' debe ser un número entero.");
                 }
+            }).map(numero -> {
+                if (numero < Limites.ID_MIN) {
+                    throw new ErrorComando("El campo '" + nombre + "' debe ser un número entero mayor que 0.");
+                }
+                return numero;
             });
         }
 

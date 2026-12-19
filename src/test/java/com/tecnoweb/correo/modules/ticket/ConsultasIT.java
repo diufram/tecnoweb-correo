@@ -104,7 +104,7 @@ class ConsultasIT {
         ticketId = crearTicket(conversacionId, asuntoDelTicket, solicitante);
         otroTicketId = crearTicket(crearConversacion(otroSolicitante), asuntoDelOtroTicket, otroSolicitante);
         ejecutar(director, "ASIGNAR_TICKET[" + ticketId + ", " + tecnicoId + "]");
-        ejecutar(tecnico, "RESPONDER_TICKET[" + ticketId + ", \"Hola\"]");
+        ejecutar(tecnico, "RESPONDER_TICKET[" + ticketId + ", \"Hola, buen dia\"]");
     }
 
     @AfterEach
@@ -189,7 +189,7 @@ class ConsultasIT {
             assertEquals(asuntoDelTicket, detalle.getCamposResumen().get("Asunto"));
             assertTrue(detalle.getCamposResumen().get("Asignación 1").contains("activa"));
             assertEquals("tecnico", detalle.getDatos()[1][1]);
-            assertEquals("Hola", detalle.getDatos()[1][2]);
+            assertEquals("Hola, buen dia", detalle.getDatos()[1][2]);
         }
         assertTrue(ejecutar(otroTecnico, "MOSTRAR_TICKET[" + ticketId + "]").getError().startsWith(SIN_PERMISO));
         assertTrue(ejecutar(otroSolicitante, "MOSTRAR_TICKET[" + ticketId + "]").getError()
@@ -246,7 +246,7 @@ class ConsultasIT {
         assertEquals(solicitante, detalle.getCamposResumen().get("Correo remitente"));
         assertEquals(faq.getPregunta(), detalle.getCamposResumen().get("FAQ usada"));
         assertEquals(String.valueOf(ticketId), detalle.getCamposResumen().get("Ticket"));
-        assertEquals("Hola", detalle.getDatos()[1][2]);
+        assertEquals("Hola, buen dia", detalle.getDatos()[1][2]);
         assertTrue(ejecutar(director, "MOSTRAR_CONVERSACION[2000000000]").getError()
                 .startsWith("No se encontró la conversación 2000000000."));
         assertTrue(ejecutar(solicitante, "MOSTRAR_CONVERSACION[" + conversacionId + "]").getError()
@@ -264,7 +264,7 @@ class ConsultasIT {
     }
 
     private Long crearTicket(Long conversacion, String asunto, String remitente) {
-        RespuestaDTO creado = ejecutar(remitente, "CREAR_TICKET[" + conversacion + ", \"" + asunto + "\", \"d\"]");
+        RespuestaDTO creado = ejecutar(remitente, "CREAR_TICKET[" + conversacion + ", \"" + asunto + "\", \"Detalle\"]");
         return Long.valueOf(creado.getDatos()[1][0]);
     }
 
