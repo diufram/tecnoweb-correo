@@ -30,19 +30,21 @@ public class UsuarioServicio {
         this.hash = hash;
     }
 
-    public Usuario registrarSolicitante(Long rolId, String nombre, String apellido, String contrasenia,
+    public Usuario registrarSolicitante(String rolCodigo, String ci, String nombre, String apellido, String contrasenia,
             String correoRemitente) {
         return transacciones.ejecutar(() -> {
-            Rol rol = buscarRolDeAutorregistro(rolId);
+            Rol rol = buscarRolDeAutorregistro(rolCodigo);
             exigirCorreoLibre(correoRemitente);
-            return crear(rol, nombre, apellido, correoRemitente, contrasenia);
+            exigirCiLibre(ci);
+            return crear(rol, ci, nombre, apellido, correoRemitente, contrasenia);
         });
     }
 
-    public Usuario registrarTecnico(String nombre, String apellido, String correo, String contrasenia) {
+    public Usuario registrarTecnico(String ci, String nombre, String apellido, String correo, String contrasenia) {
         return transacciones.ejecutar(() -> {
             exigirCorreoLibre(correo);
-            return crear(buscarRol(RolSistema.TECNICO), nombre, apellido, correo, contrasenia);
+            exigirCiLibre(ci);
+            return crear(buscarRol(RolSistema.TECNICO), ci, nombre, apellido, correo, contrasenia);
         });
     }
 
@@ -50,14 +52,14 @@ public class UsuarioServicio {
         return usuarios.listar();
     }
 
-    public Usuario mostrar(Long usuarioId) {
-        return buscarUsuario(usuarioId);
+    public Usuario mostrar(String ci) {
+        return buscarUsuario(ci);
     }
 
-    public Usuario actualizar(Long usuarioId, String nombre, String apellido, String correo, String contrasenia,
+    public Usuario actualizar(String ci, String nombre, String apellido, String correo, String contrasenia,
             Boolean activo) {
         return transacciones.ejecutar(() -> {
-            Usuario usuario = buscarUsuario(usuarioId);
+            Usuario usuario = buscarUsuario(ci);
             if (correo != null && !correo.equalsIgnoreCase(usuario.getCorreo())) {
                 exigirCorreoLibre(correo);
                 usuario.setCorreo(correo);
@@ -78,9 +80,9 @@ public class UsuarioServicio {
         });
     }
 
-    public Usuario desactivar(Long usuarioId) {
+    public Usuario desactivar(String ci) {
         return transacciones.ejecutar(() -> {
-            Usuario usuario = buscarUsuario(usuarioId);
+            Usuario usuario = buscarUsuario(ci);
             usuario.setActivo(false);
             return usuarios.actualizar(usuario);
         });
@@ -90,9 +92,11 @@ public class UsuarioServicio {
         return roles.listar();
     }
 
-    private Usuario crear(Rol rol, String nombre, String apellido, String correo, String contrasenia) {
+    private Usuario crear(Rol rol, String ci, String nombre, String apellido, String correo, String contrasenia) {
         Usuario usuario = new Usuario();
         usuario.setRol(rol);
+        usuario.setCi(ci);
+        usuario.setSesion(rol.isEsInterno());
         usuario.setNombre(nombre);
         usuario.setApellido(apellido);
         usuario.setCorreo(correo);
@@ -101,14 +105,20 @@ public class UsuarioServicio {
         return usuarios.crear(usuario);
     }
 
-    private Usuario buscarUsuario(Long usuarioId) {
-        return usuarios.buscarPorId(usuarioId)
-                .orElseThrow(() -> new ErrorAplicacion("No existe un usuario con id " + usuarioId + "."));
+    private Usuario buscarUsuario(String ci) {
+        return usuarios.buscarPorCi(ci)
+                .orElseThrow(() -> new ErrorAplicacion("No existe un usuario con CI " + ci + "."));
     }
 
     private void exigirCorreoLibre(String correo) {
         if (usuarios.existePorCorreo(correo)) {
             throw new ErrorAplicacion("El correo '" + correo + "' ya está registrado.");
+        }
+    }
+
+    private void exigirCiLibre(String ci) {
+        if (usuarios.existePorCi(ci)) {
+            throw new ErrorAplicacion("El CI '" + ci + "' ya está registrado.");
         }
     }
 
@@ -118,10 +128,10 @@ public class UsuarioServicio {
                         + " en la base de datos. Ejecuta el comando seed."));
     }
 
-    private Rol buscarRolDeAutorregistro(Long rolId) {
-        return roles.buscarPorId(rolId)
+    private Rol buscarRolDeAutorregistro(String rolCodigo) {
+        return roles.buscarPorCodigo(rolCodigo)
                 .filter(rol -> esDeAutorregistro(rol.getNombre()))
-                .orElseThrow(() -> new ErrorAplicacion("El rol " + rolId + " no es válido. Puedes registrarte como: "
+                .orElseThrow(() -> new ErrorAplicacion("El rol '" + rolCodigo + "' no es válido. Puedes registrarte como: "
                         + describirRolesDeAutorregistro() + "."));
     }
 
@@ -132,7 +142,7 @@ public class UsuarioServicio {
     private String describirRolesDeAutorregistro() {
         return roles.listar().stream()
                 .filter(rol -> esDeAutorregistro(rol.getNombre()))
-                .map(rol -> rol.getNombre() + " (" + rol.getId() + ")")
+                .map(rol -> rol.getNombre() + " (" + rol.getCodigo() + ")")
                 .collect(Collectors.joining(", "));
     }
 }

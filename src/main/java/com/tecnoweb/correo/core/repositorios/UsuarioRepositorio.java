@@ -23,10 +23,10 @@ public class UsuarioRepositorio {
         return transacciones.ejecutar(gestor -> gestor.merge(usuario));
     }
 
-    public Optional<Usuario> buscarPorId(Long id) {
+    public Optional<Usuario> buscarPorCi(String ci) {
         return transacciones.ejecutar(gestor -> gestor
-                .createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol WHERE u.id = :id", Usuario.class)
-                .setParameter("id", id)
+                .createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol WHERE u.ci = :ci", Usuario.class)
+                .setParameter("ci", ci)
                 .getResultStream()
                 .findFirst());
     }
@@ -41,13 +41,20 @@ public class UsuarioRepositorio {
                 .findFirst());
     }
 
+    public boolean existePorCi(String ci) {
+        return transacciones.ejecutar(gestor -> gestor
+                .createQuery("SELECT COUNT(u) > 0 FROM Usuario u WHERE u.ci = :ci", Boolean.class)
+                .setParameter("ci", ci)
+                .getSingleResult());
+    }
+
     public boolean existePorCorreo(String correo) {
         return buscarPorCorreo(correo).isPresent();
     }
 
     public List<Usuario> listar() {
         return transacciones.ejecutar(gestor -> gestor
-                .createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol ORDER BY u.id", Usuario.class)
+                .createQuery("SELECT u FROM Usuario u JOIN FETCH u.rol ORDER BY u.ci", Usuario.class)
                 .getResultList());
     }
 }

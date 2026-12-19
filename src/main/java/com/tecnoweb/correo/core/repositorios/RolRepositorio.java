@@ -19,8 +19,13 @@ public class RolRepositorio {
         });
     }
 
-    public Optional<Rol> buscarPorId(Long id) {
-        return transacciones.ejecutar(gestor -> Optional.ofNullable(gestor.find(Rol.class, id)));
+    public Optional<Rol> buscarPorCodigo(String codigo) {
+        return transacciones.ejecutar(gestor -> gestor
+                .createQuery("SELECT r FROM Rol r WHERE UPPER(r.codigo) = UPPER(:codigo)", Rol.class)
+                .setParameter("codigo", codigo)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst());
     }
 
     public Optional<Rol> buscarPorNombre(String nombre) {
@@ -34,7 +39,7 @@ public class RolRepositorio {
 
     public List<Rol> listar() {
         return transacciones.ejecutar(gestor -> gestor
-                .createQuery("SELECT r FROM Rol r ORDER BY r.id", Rol.class)
+                .createQuery("SELECT r FROM Rol r ORDER BY r.codigo", Rol.class)
                 .getResultList());
     }
 }
