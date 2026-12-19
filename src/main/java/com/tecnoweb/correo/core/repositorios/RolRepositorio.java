@@ -19,6 +19,10 @@ public class RolRepositorio {
         });
     }
 
+    public Optional<Rol> buscarPorId(Long id) {
+        return transacciones.ejecutar(gestor -> Optional.ofNullable(gestor.find(Rol.class, id)));
+    }
+
     public Optional<Rol> buscarPorNombre(String nombre) {
         return transacciones.ejecutar(gestor -> gestor
                 .createQuery("SELECT r FROM Rol r WHERE UPPER(r.nombre) = UPPER(:nombre)", Rol.class)

@@ -2,10 +2,18 @@ package com.tecnoweb.correo.core.database;
 
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 import com.tecnoweb.correo.core.logging.Logger;
+import com.tecnoweb.correo.core.repositorios.RolRepositorio;
+import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
+import com.tecnoweb.correo.core.seeders.DatabaseSeeder;
+import com.tecnoweb.correo.core.seeders.RolSeeder;
+import com.tecnoweb.correo.core.seeders.UsuarioSeeder;
+import com.tecnoweb.correo.core.seguridad.HashContrasenia;
+import io.github.cdimascio.dotenv.Dotenv;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.function.Function;
 
 public class ConsolaBd {
     private static final String COMANDO_BASE =
@@ -18,9 +26,11 @@ public class ConsolaBd {
             return;
         }
 
-        ConfiguracionBd configuracion = ConfiguracionBd.desdeEntorno();
+        Function<String, String> entorno = Dotenv.configure().ignoreIfMissing().load()::get;
+        ConfiguracionBd configuracion = ConfiguracionBd.desde(entorno);
         switch (args[0]) {
             case "migrar" -> migrar(configuracion, logger);
+            case "seed" -> sembrar(configuracion, entorno, logger);
             case "reset" -> reiniciar(configuracion, args, logger);
             default -> mostrarUso(logger);
         }
@@ -30,6 +40,18 @@ public class ConsolaBd {
         try (ConexionDatabase conexion = new ConexionDatabase(configuracion, logger)) {
             conexion.conectar();
             logger.exito("migrar: el esquema está creado y actualizado según los modelos");
+        }
+    }
+
+    private static void sembrar(ConfiguracionBd configuracion, Function<String, String> entorno, Logger logger) {
+        try (ConexionDatabase conexion = new ConexionDatabase(configuracion, logger)) {
+            conexion.conectar();
+            Transacciones transacciones = new Transacciones(conexion);
+            RolRepositorio roles = new RolRepositorio(transacciones);
+            UsuarioRepositorio usuarios = new UsuarioRepositorio(transacciones);
+            RolSeeder rolSeeder = new RolSeeder(roles, logger);
+            UsuarioSeeder usuarioSeeder = new UsuarioSeeder(usuarios, roles, new HashContrasenia(), entorno, logger);
+            new DatabaseSeeder(rolSeeder, usuarioSeeder, logger).sembrarSiNoExiste();
         }
     }
 
@@ -57,6 +79,7 @@ public class ConsolaBd {
 
     private static void mostrarUso(Logger logger) {
         logger.informar("Migrar: " + COMANDO_BASE + "migrar\"");
+        logger.informar("Seed: " + COMANDO_BASE + "seed\"");
         logger.informar("Reset: " + COMANDO_BASE + "reset --confirm\"");
     }
 }

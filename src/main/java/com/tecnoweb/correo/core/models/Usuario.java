@@ -16,10 +16,15 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "usuario")
 public class Usuario {
+    public static final int NOMBRE_MIN = 2;
     public static final int NOMBRE_MAX = 50;
+    public static final int APELLIDO_MIN = 2;
     public static final int APELLIDO_MAX = 50;
+    public static final int CORREO_MIN = 5;
     public static final int CORREO_MAX = 100;
-    public static final int CONTRASENIA_MAX = 255;
+    public static final int CONTRASENIA_MIN = 6;
+    public static final int CONTRASENIA_MAX = 50;
+    public static final int HASH_CONTRASENIA_MAX = 255;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,7 +43,7 @@ public class Usuario {
     @Column(name = "correo", nullable = false, unique = true, length = CORREO_MAX)
     private String correo;
 
-    @Column(name = "contrasenia", nullable = false, length = CONTRASENIA_MAX)
+    @Column(name = "contrasenia", nullable = false, length = HASH_CONTRASENIA_MAX)
     private String contrasenia;
 
     @Column(name = "activo", nullable = false)

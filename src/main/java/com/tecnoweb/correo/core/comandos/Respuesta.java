@@ -1,4 +1,17 @@
 package com.tecnoweb.correo.core.comandos;
 
-public record Respuesta(String titulo, String[][] datos) {
+import java.util.List;
+import java.util.Map;
+
+public sealed interface Respuesta {
+    String titulo();
+
+    record Tabla(String titulo, List<String> encabezados, List<List<String>> filas) implements Respuesta {
+    }
+
+    record Detalle(String titulo, Map<String, String> campos) implements Respuesta {
+    }
+
+    record Mensaje(String titulo, String subtitulo) implements Respuesta {
+    }
 }

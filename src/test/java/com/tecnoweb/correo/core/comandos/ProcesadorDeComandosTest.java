@@ -8,6 +8,7 @@ import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
 import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
 import com.tecnoweb.correo.core.seguridad.RolSistema;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -18,10 +19,10 @@ class ProcesadorDeComandosTest {
     ProcesadorDeComandosTest() {
         registrador.comando("registrar_solicitante").publico()
                 .uso("REGISTRAR_SOLICITANTE[nombre: texto]")
-                .ejecuta((comando, remitente) -> new Respuesta("Registrado " + comando.valor(0), null));
+                .ejecuta((comando, remitente) -> new Respuesta.Mensaje("Registrado " + comando.valor(0), ""));
         registrador.comando("listar_usuario").roles(RolSistema.DIRECTOR)
                 .uso("LISTAR_USUARIO[*]")
-                .ejecuta((comando, remitente) -> new Respuesta("Lista para " + remitente, null));
+                .ejecuta((comando, remitente) -> new Respuesta.Mensaje("Lista para " + remitente, ""));
     }
 
     @Test
@@ -62,14 +63,14 @@ class ProcesadorDeComandosTest {
 
     @Test
     void ayudaListaLosComandosRegistradosConSuAccesoYUso() {
-        Respuesta respuesta = procesador.procesar("AYUDA[*]", "nadie@correo.com");
+        Respuesta.Tabla ayuda = (Respuesta.Tabla) procesador.procesar("AYUDA[*]", "nadie@correo.com");
 
-        assertEquals("Ayuda de Comandos", respuesta.titulo());
-        assertEquals(4, respuesta.datos().length);
-        assertEquals("LISTAR_USUARIO", respuesta.datos()[2][0]);
-        assertEquals("DIRECTOR", respuesta.datos()[2][1]);
-        assertEquals("Público", respuesta.datos()[3][1]);
-        assertEquals("REGISTRAR_SOLICITANTE[nombre: texto]", respuesta.datos()[3][2]);
+        assertEquals("Ayuda de Comandos", ayuda.titulo());
+        assertEquals(List.of("Comando", "Acceso", "Uso"), ayuda.encabezados());
+        assertEquals(3, ayuda.filas().size());
+        assertEquals(List.of("LISTAR_USUARIO", "DIRECTOR", "LISTAR_USUARIO[*]"), ayuda.filas().get(1));
+        assertEquals(List.of("REGISTRAR_SOLICITANTE", "Público", "REGISTRAR_SOLICITANTE[nombre: texto]"),
+                ayuda.filas().get(2));
     }
 
     @Test

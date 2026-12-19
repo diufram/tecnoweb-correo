@@ -1,0 +1,69 @@
+package com.tecnoweb.correo;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.tecnoweb.correo.core.comandos.Respuesta;
+import com.tecnoweb.correo.core.email.gmail.ProveedorGmail;
+import com.tecnoweb.correo.core.email.propio.ProveedorPropio;
+import com.tecnoweb.correo.core.errores.ErrorAplicacion;
+import com.tecnoweb.correo.core.errores.ManejadorErrorInesperado;
+import com.tecnoweb.correo.core.logging.Logger;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class SistemaTest {
+    private final Logger logger = new Logger("TEST", List.of());
+
+    @Test
+    void armaElSistemaCompletoYLaAyudaListaLosComandosDelModuloDeUsuario() {
+        Sistema sistema = Sistema.construir(entorno("propio")::get, logger);
+
+        Respuesta.Tabla ayuda = (Respuesta.Tabla) sistema.procesador().procesar("AYUDA[*]", "cualquiera@correo.com");
+
+        assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("REGISTRAR_SOLICITANTE")));
+        assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("LISTAR_USUARIO")));
+        assertInstanceOf(ProveedorPropio.class, sistema.correo());
+    }
+
+    @Test
+    void elProveedorDeCorreoSeEligeConLaConfiguracion() {
+        assertInstanceOf(ProveedorGmail.class, Sistema.construir(entorno("gmail")::get, logger).correo());
+    }
+
+    @Test
+    void elManejadorDeErroresTraduceUnErrorDeNegocioAlMensajeDelUsuario() {
+        Sistema sistema = Sistema.construir(entorno("propio")::get, logger);
+
+        assertEquals("El correo ya existe.",
+                sistema.manejadorDeErrores().manejar(new ErrorAplicacion("El correo ya existe."))
+                        .mensajeParaUsuario().orElseThrow());
+        assertEquals(ManejadorErrorInesperado.MENSAJE_PARA_USUARIO,
+                sistema.manejadorDeErrores().manejar(new IllegalStateException("x")).mensajeParaUsuario().orElseThrow());
+    }
+
+    @Test
+    void unProveedorDeCorreoDesconocidoSeRechazaAlConstruir() {
+        assertThrows(IllegalArgumentException.class, () -> Sistema.construir(entorno("yahoo")::get, logger));
+    }
+
+    private Map<String, String> entorno(String proveedor) {
+        Map<String, String> entorno = new HashMap<>();
+        entorno.put("MAIL_PROVIDER", proveedor);
+        entorno.put("MAIL_HOST", "localhost");
+        entorno.put("MAIL_EMAIL", "mesa@tecnoweb.org.bo");
+        entorno.put("MAIL_USER", "usuario");
+        entorno.put("MAIL_PASS", "clave");
+        entorno.put("MAIL_PORT_POP3", "110");
+        entorno.put("MAIL_PORT_SMTP", "25");
+        entorno.put("GMAIL_ADDRESS", "mesa@gmail.com");
+        entorno.put("GMAIL_CLIENT_ID", "id");
+        entorno.put("GMAIL_CLIENT_SECRET", "secreto");
+        entorno.put("GMAIL_REFRESH_TOKEN", "refresco");
+        return entorno;
+    }
+}

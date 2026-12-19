@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 public class GeneradorDeAyuda {
     public static final String NOMBRE_COMANDO = "AYUDA";
 
-    private static final String[] ENCABEZADO = {"Comando", "Acceso", "Uso"};
+    private static final List<String> ENCABEZADO = List.of("Comando", "Acceso", "Uso");
     private static final String ACCESO_PUBLICO = "Público";
     private static final String TITULO = "Ayuda de Comandos";
 
@@ -20,15 +20,14 @@ public class GeneradorDeAyuda {
     }
 
     public Respuesta generar() {
-        List<String[]> filas = new ArrayList<>();
-        filas.add(ENCABEZADO);
-        filas.add(new String[] {NOMBRE_COMANDO, ACCESO_PUBLICO, NOMBRE_COMANDO + "[*]"});
+        List<List<String>> filas = new ArrayList<>();
+        filas.add(List.of(NOMBRE_COMANDO, ACCESO_PUBLICO, NOMBRE_COMANDO + "[*]"));
         registrador.listar().forEach(comando -> filas.add(describir(comando)));
-        return new Respuesta(TITULO, filas.toArray(new String[0][]));
+        return new Respuesta.Tabla(TITULO, ENCABEZADO, filas);
     }
 
-    private String[] describir(ComandoRegistrado comando) {
-        return new String[] {comando.nombre(), describirAcceso(comando), comando.uso()};
+    private List<String> describir(ComandoRegistrado comando) {
+        return List.of(comando.nombre(), describirAcceso(comando), comando.uso());
     }
 
     private String describirAcceso(ComandoRegistrado comando) {

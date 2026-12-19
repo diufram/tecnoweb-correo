@@ -79,15 +79,79 @@ public class PlantillaHtml {
                                 + "</body></html>";
         }
 
-        public String renderizarRespuesta(Respuesta contenido) {
+        public String renderizar(Respuesta respuesta) {
+                String cuerpo;
+                if (respuesta instanceof Respuesta.Tabla tabla) {
+                        cuerpo = dibujarTabla(tabla.titulo(), aMatriz(tabla));
+                } else if (respuesta instanceof Respuesta.Detalle detalle) {
+                        cuerpo = dibujarDetalle(detalle);
+                } else {
+                        cuerpo = dibujarMensaje((Respuesta.Mensaje) respuesta);
+                }
+                return envolver(
+                                TITULO_SISTEMA + " - Resultado",
+                                "Detalle de la consulta o modificacion",
+                                PRIMARY_600,
+                                PRIMARY_700,
+                                PRIMARY_100,
+                                cuerpo);
+        }
+
+        private String[][] aMatriz(Respuesta.Tabla tabla) {
+                if (tabla.filas().isEmpty()) {
+                        return new String[0][];
+                }
+                String[][] matriz = new String[tabla.filas().size() + 1][];
+                matriz[0] = tabla.encabezados().toArray(new String[0]);
+                for (int i = 0; i < tabla.filas().size(); i++) {
+                        matriz[i + 1] = tabla.filas().get(i).toArray(new String[0]);
+                }
+                return matriz;
+        }
+
+        private String dibujarDetalle(Respuesta.Detalle detalle) {
+                StringBuilder body = new StringBuilder();
+                body.append(titulo(detalle.titulo()));
+                body.append("<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='width:100%;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:13px;margin:10px 0 18px;'>");
+                detalle.campos().forEach((campo, valor) -> body
+                                .append("<tr><td style='width:30%;padding:10px 12px;border:1px solid ")
+                                .append(SLATE_200)
+                                .append(";background:")
+                                .append(SLATE_100)
+                                .append(";color:")
+                                .append(SLATE_700)
+                                .append(";font-weight:700;'>")
+                                .append(escapar(campo))
+                                .append("</td><td style='padding:10px 12px;border:1px solid ")
+                                .append(SLATE_200)
+                                .append(";color:")
+                                .append(SLATE_900)
+                                .append(";'>")
+                                .append(formatearCeldaTabla(campo, valor))
+                                .append("</td></tr>"));
+                body.append("</table>");
+                return body.toString();
+        }
+
+        private String dibujarMensaje(Respuesta.Mensaje mensaje) {
+                return titulo(mensaje.titulo())
+                                + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
+                                + ";font-size:14px;line-height:1.6;'>" + escapar(mensaje.subtitulo()) + "</p>";
+        }
+
+        private String titulo(String texto) {
+                return "<h2 style='margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_900
+                                + ";font-size:18px;'>" + escapar(texto) + "</h2>";
+        }
+
+        private String dibujarTabla(String titulo, String[][] data) {
                 StringBuilder body = new StringBuilder();
                 body.append("<h2 style='margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;color:")
                                 .append(SLATE_900)
                                 .append(";font-size:18px;'>")
-                                .append(escapar(contenido.titulo()))
+                                .append(escapar(titulo))
                                 .append("</h2>");
 
-                String[][] data = contenido.datos();
                 if (data == null || data.length == 0) {
                         body.append("<div style='background:")
                                         .append(SLATE_50)
@@ -131,13 +195,7 @@ public class PlantillaHtml {
                         body.append("</tbody></table></div>");
                 }
 
-                return envolver(
-                                TITULO_SISTEMA + " - Resultado",
-                                "Detalle de la consulta o modificacion",
-                                PRIMARY_600,
-                                PRIMARY_700,
-                                PRIMARY_100,
-                                body.toString());
+                return body.toString();
         }
 
         private String formatearCeldaTabla(String header, String value) {
