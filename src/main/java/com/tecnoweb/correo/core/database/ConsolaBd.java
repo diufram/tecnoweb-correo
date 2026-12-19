@@ -30,7 +30,7 @@ public class ConsolaBd {
         ConfiguracionBd configuracion = ConfiguracionBd.desde(entorno);
         switch (args[0]) {
             case "migrar" -> migrar(configuracion, logger);
-            case "seed" -> sembrar(configuracion, entorno, logger);
+            case "seed" -> sembrar(configuracion, logger);
             case "reset" -> reiniciar(configuracion, args, logger);
             default -> mostrarUso(logger);
         }
@@ -43,14 +43,14 @@ public class ConsolaBd {
         }
     }
 
-    private static void sembrar(ConfiguracionBd configuracion, Function<String, String> entorno, Logger logger) {
+    private static void sembrar(ConfiguracionBd configuracion, Logger logger) {
         try (ConexionDatabase conexion = new ConexionDatabase(configuracion, logger)) {
             conexion.conectar();
             Transacciones transacciones = new Transacciones(conexion);
             RolRepositorio roles = new RolRepositorio(transacciones);
             UsuarioRepositorio usuarios = new UsuarioRepositorio(transacciones);
             RolSeeder rolSeeder = new RolSeeder(roles, logger);
-            UsuarioSeeder usuarioSeeder = new UsuarioSeeder(usuarios, roles, new HashContrasenia(), entorno, logger);
+            UsuarioSeeder usuarioSeeder = new UsuarioSeeder(usuarios, roles, new HashContrasenia(), logger);
             new DatabaseSeeder(rolSeeder, usuarioSeeder, logger).sembrarSiNoExiste();
         }
     }

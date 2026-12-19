@@ -3,7 +3,6 @@ package com.tecnoweb.correo.core.email.gmail;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ResultadoEnvio;
 import com.tecnoweb.correo.core.logging.Logger;
-import java.io.IOException;
 import java.util.Properties;
 import javax.mail.AuthenticationFailedException;
 import javax.mail.Message;
@@ -19,12 +18,10 @@ public class EnviadorGmail implements EnviadorDeCorreo {
     private static final String CODIFICACION = "UTF-8";
 
     private final ConfiguracionGmail configuracion;
-    private final TokenOAuthGoogle token;
-    private final Logger logger;
+        private final Logger logger;
 
-    public EnviadorGmail(ConfiguracionGmail configuracion, TokenOAuthGoogle token, Logger logger) {
+    public EnviadorGmail(ConfiguracionGmail configuracion, Logger logger) {
         this.configuracion = configuracion;
-        this.token = token;
         this.logger = logger;
     }
 
@@ -34,7 +31,7 @@ public class EnviadorGmail implements EnviadorDeCorreo {
             MimeMessage mensaje = armarMensaje(destinatario, asunto, cuerpoHtml);
             try (Transport transporte = Session.getInstance(armarPropiedades()).getTransport("smtp")) {
                 transporte.connect(configuracion.servidorSmtp(), configuracion.puertoSmtp(), configuracion.correo(),
-                        token.tokenDeAcceso());
+                        configuracion.contrasenia());
                 transporte.sendMessage(mensaje, mensaje.getAllRecipients());
             }
             logger.informar("Correo enviado a " + destinatario);
@@ -42,7 +39,7 @@ public class EnviadorGmail implements EnviadorDeCorreo {
         } catch (AddressException | SendFailedException ex) {
             logger.error("Gmail rechazó el correo para " + destinatario + ": " + ex.getMessage());
             return ResultadoEnvio.errorPermanente(ex.getMessage());
-        } catch (AuthenticationFailedException | IOException ex) {
+        } catch (AuthenticationFailedException ex) {
             logger.error("No se pudo autenticar con Gmail: " + ex.getMessage());
             return ResultadoEnvio.errorTransitorio(ex.getMessage());
         } catch (MessagingException ex) {
@@ -66,7 +63,6 @@ public class EnviadorGmail implements EnviadorDeCorreo {
         propiedades.put("mail.smtp.auth", "true");
         propiedades.put("mail.smtp.starttls.enable", "true");
         propiedades.put("mail.smtp.starttls.required", "true");
-        propiedades.put("mail.smtp.auth.mechanisms", "XOAUTH2");
         propiedades.put("mail.smtp.connectiontimeout", "10000");
         propiedades.put("mail.smtp.timeout", "10000");
         return propiedades;

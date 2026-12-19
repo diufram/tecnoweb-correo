@@ -18,7 +18,6 @@ import com.tecnoweb.correo.core.repositorios.RolRepositorio;
 import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,16 +50,14 @@ class SeedersTest {
         rol.setNombre("DIRECTOR");
         when(usuarios.existePorCorreo(any())).thenReturn(false);
         when(roles.buscarPorNombre(any())).thenReturn(Optional.of(rol));
-        Map<String, String> entorno = Map.of("SEED_ADMIN_EMAIL", "jefe@correo.com", "SEED_CONTRASENIA", "clave-segura");
 
-        new UsuarioSeeder(usuarios, roles, hash, entorno::get, logger).sembrarSiNoExiste();
+        new UsuarioSeeder(usuarios, roles, hash, logger).sembrarSiNoExiste();
 
         ArgumentCaptor<Usuario> creados = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarios, times(3)).crear(creados.capture());
         Usuario director = creados.getAllValues().get(0);
-        assertEquals("jefe@correo.com", director.getCorreo());
-        assertNotEqualsPlano(director.getContrasenia(), "clave-segura");
-        assertTrue(hash.coincide("clave-segura", director.getContrasenia()));
+        assertNotEqualsPlano(director.getContrasenia(), "cambiar-esta-contrasenia");
+        assertTrue(hash.coincide("cambiar-esta-contrasenia", director.getContrasenia()));
         assertTrue(director.isActivo());
     }
 
@@ -68,7 +65,7 @@ class SeedersTest {
     void noVuelveACrearUsuariosQueYaExisten() {
         when(usuarios.existePorCorreo(any())).thenReturn(true);
 
-        new UsuarioSeeder(usuarios, roles, hash, clave -> null, logger).sembrarSiNoExiste();
+        new UsuarioSeeder(usuarios, roles, hash, logger).sembrarSiNoExiste();
 
         verify(usuarios, never()).crear(any());
     }
@@ -79,7 +76,7 @@ class SeedersTest {
         when(roles.buscarPorNombre(any())).thenReturn(Optional.empty());
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> new UsuarioSeeder(usuarios, roles, hash, clave -> null, logger).sembrarSiNoExiste());
+                () -> new UsuarioSeeder(usuarios, roles, hash, logger).sembrarSiNoExiste());
 
         assertTrue(error.getMessage().contains("RolSeeder"));
     }

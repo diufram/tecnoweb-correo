@@ -61,9 +61,7 @@ class SistemaTest {
         entorno.put("MAIL_PORT_POP3", "110");
         entorno.put("MAIL_PORT_SMTP", "25");
         entorno.put("GMAIL_ADDRESS", "mesa@gmail.com");
-        entorno.put("GMAIL_CLIENT_ID", "id");
-        entorno.put("GMAIL_CLIENT_SECRET", "secreto");
-        entorno.put("GMAIL_REFRESH_TOKEN", "refresco");
+        entorno.put("GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop");
         return entorno;
     }
 }

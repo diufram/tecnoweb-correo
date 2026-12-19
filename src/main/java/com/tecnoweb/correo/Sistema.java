@@ -44,11 +44,13 @@ public record Sistema(
                 new ManejadorErrorAplicacion(),
                 new ManejadorErrorInesperado()), logger.paraOrigen("ERRORES"));
 
-        ProveedoresDeCorreo proveedores = new ProveedoresDeCorreo(Map.of(
+        return new Sistema(conexion, new ProcesadorDeComandos(registrador, usuarios), manejadorDeErrores,
+                proveedoresDeCorreo().crearElConfigurado(entorno, logger));
+    }
+
+    public static ProveedoresDeCorreo proveedoresDeCorreo() {
+        return new ProveedoresDeCorreo(Map.of(
                 "propio", ProveedorPropio::new,
                 "gmail", ProveedorGmail::new));
-
-        return new Sistema(conexion, new ProcesadorDeComandos(registrador, usuarios), manejadorDeErrores,
-                proveedores.crearElConfigurado(entorno, logger));
     }
 }

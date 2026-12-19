@@ -45,6 +45,22 @@ public class LectorJavaMail implements LectorDeCorreo {
         }
     }
 
+    @Override
+    public int contarPendientes() {
+        Store almacen = null;
+        Folder bandeja = null;
+        try {
+            almacen = apertura.abrir();
+            bandeja = almacen.getFolder(CARPETA_ENTRADA);
+            bandeja.open(Folder.READ_ONLY);
+            return bandeja.getMessageCount();
+        } catch (MessagingException ex) {
+            throw new IllegalStateException("No se pudo consultar el buzón: " + ex.getMessage(), ex);
+        } finally {
+            cerrar(bandeja, almacen);
+        }
+    }
+
     private void procesar(Message mensaje, Consumer<CorreoRecibido> alRecibir) {
         if (estaBorrado(mensaje)) {
             return;
