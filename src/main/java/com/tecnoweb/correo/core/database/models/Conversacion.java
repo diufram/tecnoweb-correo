@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.database.models;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -24,10 +25,10 @@ public class Conversacion {
     @JoinColumn(name = "faq_id")
     private Faq faq;
 
-    @Column(name = "correo_remitente", nullable = false, length = 150)
+    @Column(name = "correo_remitente", nullable = false, length = Limites.CORREO_MAX)
     private String correoRemitente;
 
-    @Column(name = "estado", nullable = false, length = 20)
+    @Column(name = "estado", nullable = false, length = Limites.ESTADO_MAX)
     private String estado;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false,

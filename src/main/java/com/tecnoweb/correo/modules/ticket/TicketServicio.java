@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.modules.ticket;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import com.tecnoweb.correo.core.comandos.ErrorComando;
 import com.tecnoweb.correo.core.database.models.Asignacion;
 import com.tecnoweb.correo.core.database.models.Categoria;
@@ -115,8 +116,8 @@ public class TicketServicio {
     public RespuestaDTO crear(ComandoDTO comando) {
         comando.verificarCantidad(3);
         long conversacionId = comando.campo(0, "conversacion_id").entero();
-        String asunto = comando.campo(1, "asunto").texto();
-        String descripcion = comando.campo(2, "descripcion").texto();
+        String asunto = comando.campo(1, "asunto").texto(Limites.ASUNTO_MIN, Limites.ASUNTO_MAX);
+        String descripcion = comando.campo(2, "descripcion").texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
         String remitente = comando.getRemitente();
         Conversacion conversacion = conversaciones.buscarPorId(conversacionId)
                 .filter(candidata -> candidata.getCorreoRemitente().equalsIgnoreCase(remitente))
@@ -145,7 +146,7 @@ public class TicketServicio {
     public RespuestaDTO responder(ComandoDTO comando) {
         comando.verificarCantidad(2);
         long ticketId = comando.campo(0, "ticket_id").entero();
-        String texto = comando.campo(1, "texto").texto();
+        String texto = comando.campo(1, "texto").texto(Limites.TEXTO_MIN, Limites.TEXTO_MAX);
         Ticket ticket = tickets.buscarPorId(ticketId)
                 .orElseThrow(() -> new ErrorComando("No se encontró el ticket con id " + ticketId + "."));
         if (ticket.getEstado().equals("resuelto") || ticket.getEstado().equals("cerrado")) {

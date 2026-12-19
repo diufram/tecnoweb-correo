@@ -201,16 +201,16 @@ class TicketIT {
         Long ticketId = crearTicketAsignado();
 
         assertTrue(ejecutar("visitante-" + UUID.randomUUID() + DOMINIO,
-                "CREAR_TICKET[" + conversacionAjena + ", \"a\", \"b\"]").getError()
+                "CREAR_TICKET[" + conversacionAjena + ", \"Asunto valido\", \"Detalle valido\"]").getError()
                 .startsWith("No tienes permiso para ejecutar este comando."));
-        assertTrue(ejecutar(solicitante, "CREAR_TICKET[" + conversacionAjena + ", \"a\", \"b\"]").getError()
+        assertTrue(ejecutar(solicitante, "CREAR_TICKET[" + conversacionAjena + ", \"Asunto valido\", \"Detalle valido\"]").getError()
                 .startsWith("No se encontró la conversación " + conversacionAjena));
         assertTrue(ejecutar(otroTecnico, "RESOLVER_TICKET[" + ticketId + "]").getError().startsWith(SIN_PERMISO));
         assertTrue(ejecutar(otroTecnico, "CLASIFICAR_TICKET[" + ticketId + ", 1]").getError()
                 .startsWith(SIN_PERMISO));
-        assertTrue(ejecutar(otroTecnico, "RESPONDER_TICKET[" + ticketId + ", \"x\"]").getError()
+        assertTrue(ejecutar(otroTecnico, "RESPONDER_TICKET[" + ticketId + ", \"Mensaje de prueba\"]").getError()
                 .startsWith(SIN_PERMISO));
-        assertTrue(ejecutar(otroSolicitante, "RESPONDER_TICKET[" + ticketId + ", \"x\"]").getError()
+        assertTrue(ejecutar(otroSolicitante, "RESPONDER_TICKET[" + ticketId + ", \"Mensaje de prueba\"]").getError()
                 .startsWith(SIN_PERMISO));
         assertTrue(ejecutar(otroSolicitante, "CERRAR_TICKET[" + ticketId + "]").getError().startsWith(SIN_PERMISO));
         assertTrue(ejecutar(tecnico, "ASIGNAR_TICKET[" + ticketId + ", " + tecnicoId + "]").getError()
@@ -226,11 +226,11 @@ class TicketIT {
         assertNull(ejecutar(tecnico, "RESOLVER_TICKET[" + ticketId + "]").getError());
         assertTrue(ejecutar(tecnico, "RESOLVER_TICKET[" + ticketId + "]").getError()
                 .startsWith("Solo se puede resolver un ticket asignado, en proceso o pendiente."));
-        assertTrue(ejecutar(solicitante, "RESPONDER_TICKET[" + ticketId + ", \"x\"]").getError()
+        assertTrue(ejecutar(solicitante, "RESPONDER_TICKET[" + ticketId + ", \"Mensaje de prueba\"]").getError()
                 .startsWith("El ticket está resuelto y no admite respuestas."));
         assertTrue(ejecutar(director, "ASIGNAR_TICKET[" + ticketId + ", " + otroTecnicoId + "]").getError()
                 .startsWith("El ticket está resuelto y no admite cambios."));
-        assertTrue(ejecutar(solicitante, "CREAR_TICKET[" + conversacionDe(ticketId) + ", \"a\", \"b\"]").getError()
+        assertTrue(ejecutar(solicitante, "CREAR_TICKET[" + conversacionDe(ticketId) + ", \"Asunto valido\", \"Detalle valido\"]").getError()
                 .startsWith("La conversación ya tiene un ticket."));
     }
 
@@ -240,7 +240,7 @@ class TicketIT {
         Long ticketId = Long.valueOf(ejecutar(solicitante,
                 "CREAR_TICKET[" + conversacionId + ", \"Asunto\", \"Detalle\"]").getDatos()[1][0]);
 
-        assertTrue(ejecutar(tecnico, "RESPONDER_TICKET[" + ticketId + ", \"x\"]").getError()
+        assertTrue(ejecutar(tecnico, "RESPONDER_TICKET[" + ticketId + ", \"Mensaje de prueba\"]").getError()
                 .startsWith("El ticket aún no tiene técnico asignado."));
 
         ejecutar(director, "ASIGNAR_TICKET[" + ticketId + ", " + tecnicoId + "]");
@@ -250,7 +250,7 @@ class TicketIT {
                 .startsWith("La categoría '" + inactiva.getNombre() + "' está inactiva."));
         assertTrue(ejecutar(tecnico, "CLASIFICAR_TICKET[" + ticketId + ", 2000000000]").getError()
                 .startsWith("No se encontró la categoría"));
-        assertTrue(ejecutar(solicitante, "CREAR_TICKET[2000000000, \"a\", \"b\"]").getError()
+        assertTrue(ejecutar(solicitante, "CREAR_TICKET[2000000000, \"Asunto valido\", \"Detalle valido\"]").getError()
                 .startsWith("No se encontró la conversación"));
     }
 

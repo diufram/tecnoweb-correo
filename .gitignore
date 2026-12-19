@@ -8,3 +8,7 @@ target/
 ARCHITECTURE.md
 credentials.txt
 logs/
+docs
+*.docx
+*.pdf
+~$*

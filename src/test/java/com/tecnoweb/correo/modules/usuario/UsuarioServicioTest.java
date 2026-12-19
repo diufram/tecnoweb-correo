@@ -55,7 +55,7 @@ class UsuarioServicioTest {
     @Test
     void visitanteSeRegistraComoSolicitanteConSuPropioCorreo() {
         RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_SOLICITANTE[4, \"Ana\", \"Rojas\", \"x\"]");
+                "REGISTRAR_SOLICITANTE[4, \"Ana\", \"Rojas\", \"clave123\"]");
 
         assertNull(respuesta.getError());
         assertEquals("Solicitante Registrado", respuesta.getTitulo());
@@ -67,7 +67,7 @@ class UsuarioServicioTest {
     @Test
     void elRolDelSolicitanteSeIndicaPorId() {
         RespuestaDTO respuesta = ejecutar("luis@correo.com",
-                "REGISTRAR_SOLICITANTE[3, \"Luis\", \"Gil\", \"x\"]");
+                "REGISTRAR_SOLICITANTE[3, \"Luis\", \"Gil\", \"clave123\"]");
 
         assertNull(respuesta.getError());
         assertEquals("DOCENTE", usuarios.buscarPorCorreo("luis@correo.com").orElseThrow().getRol().getNombre());
@@ -76,7 +76,7 @@ class UsuarioServicioTest {
     @Test
     void solicitanteNoPuedeRegistrarseConUnRolInterno() {
         RespuestaDTO respuesta = ejecutar("ana@correo.com",
-                "REGISTRAR_SOLICITANTE[1, \"Ana\", \"Rojas\", \"x\"]");
+                "REGISTRAR_SOLICITANTE[1, \"Ana\", \"Rojas\", \"clave123\"]");
 
         assertTrue(respuesta.getError().startsWith(
                 "El rol 1 no es válido. Solo puedes registrarte como DOCENTE (3) o ESTUDIANTE (4)."));
@@ -85,14 +85,14 @@ class UsuarioServicioTest {
     @Test
     void solicitanteConCorreoYaRegistradoEsRechazado() {
         RespuestaDTO respuesta = ejecutar(TECNICO,
-                "REGISTRAR_SOLICITANTE[3, \"Luis\", \"Paz\", \"x\"]");
+                "REGISTRAR_SOLICITANTE[3, \"Luis\", \"Paz\", \"clave123\"]");
 
         assertTrue(respuesta.getError().startsWith("El correo 'tecnico@correo.com' ya está registrado."));
     }
 
     @Test
     void soloElDirectorRegistraTecnicos() {
-        String comando = "REGISTRAR_TECNICO[\"Eva\", \"Gil\", \"eva@correo.com\", \"x\"]";
+        String comando = "REGISTRAR_TECNICO[\"Eva\", \"Gil\", \"eva@correo.com\", \"clave123\"]";
 
         RespuestaDTO comoVisitante = ejecutar("visitante@correo.com", comando);
         RespuestaDTO comoDirector = ejecutar(DIRECTOR, comando);
@@ -114,7 +114,7 @@ class UsuarioServicioTest {
     @Test
     void tecnicoConCorreoYaRegistradoEsRechazado() {
         RespuestaDTO respuesta = ejecutar(DIRECTOR,
-                "REGISTRAR_TECNICO[\"Luis\", \"Paz\", \"tecnico@correo.com\", \"x\"]");
+                "REGISTRAR_TECNICO[\"Luis\", \"Paz\", \"tecnico@correo.com\", \"clave123\"]");
 
         assertTrue(respuesta.getError().startsWith("El correo 'tecnico@correo.com' ya está registrado."));
     }

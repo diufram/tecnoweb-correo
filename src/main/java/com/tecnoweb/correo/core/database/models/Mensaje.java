@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.database.models;
 
+import com.tecnoweb.correo.core.dto.Limites;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -27,7 +28,7 @@ public class Mensaje {
     @Column(name = "emisor", nullable = false, length = 20)
     private String emisor;
 
-    @Column(name = "contenido", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "contenido", nullable = false, length = Limites.TEXTO_MAX)
     private String contenido;
 
     @Column(name = "correo_id_mensaje", length = 255)
