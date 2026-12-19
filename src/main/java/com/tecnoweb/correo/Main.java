@@ -1,12 +1,11 @@
 package com.tecnoweb.correo;
 
-import com.tecnoweb.correo.core.database.ConexionDatabase;
-import com.tecnoweb.correo.core.database.ConfiguracionBd;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 import com.tecnoweb.correo.core.logging.Logger;
+import io.github.cdimascio.dotenv.Dotenv;
 
 public class Main {
-    private static ConexionDatabase conexion;
+    private static Sistema sistema;
     private static Logger logger;
 
     public static void main(String[] args) {
@@ -15,18 +14,16 @@ public class Main {
                 (hilo, error) -> logger.error("Excepción no controlada en " + hilo.getName(), error));
         logger.informar("Iniciando el sistema de mesa de ayuda por correo");
 
-        conexion = new ConexionDatabase(ConfiguracionBd.desdeEntorno(), logger.paraOrigen("DATABASE"));
-        conexion.conectar();
+        sistema = Sistema.construir(Dotenv.configure().ignoreIfMissing().load()::get, logger);
+        sistema.conexion().conectar();
         Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
-        logger.exito("Sistema activo");
+        logger.exito("Sistema listo. La lectura periódica del correo se activará con la cola.");
     }
 
     public static void apagar() {
         logger.informar("Apagando el sistema");
-        if (conexion != null) {
-            conexion.close();
-        }
+        sistema.conexion().close();
         logger.informar("Apagado completado");
     }
 }
