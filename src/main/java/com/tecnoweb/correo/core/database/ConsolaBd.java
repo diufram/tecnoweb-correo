@@ -1,72 +1,62 @@
 package com.tecnoweb.correo.core.database;
 
-import com.tecnoweb.correo.core.database.seeders.DatabaseSeeder;
-import com.tecnoweb.correo.core.logging.Bitacora;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
+import com.tecnoweb.correo.core.logging.Logger;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.Arrays;
 
 public class ConsolaBd {
+    private static final String COMANDO_BASE =
+            "./mvnw exec:java -Dexec.mainClass=\"com.tecnoweb.correo.core.database.ConsolaBd\" -Dexec.args=\"";
+
     public static void main(String[] args) {
-        ConfiguradorLogs.configurar();
-        Bitacora.configurar(true);
-
+        Logger logger = ConfiguradorLogs.crearLogger("DATABASE");
         if (args.length == 0) {
-            mostrarUso();
+            mostrarUso(logger);
             return;
         }
 
-        String command = args[0];
-        if ("migrar".equals(command)) {
-            migrar();
-            return;
-        }
-
-        if ("seed".equals(command)) {
-            try {
-                ConexionBd.getGestorEntidades().close();
-                Bitacora.exito("DATABASE", "Conexion verificada");
-                DatabaseSeeder.sembrarSiNoExiste();
-            } finally {
-                ConexionBd.close();
-            }
-            return;
-        }
-
-        if ("reset".equals(command)) {
-            if (!tieneArgumento(args, "--confirm")) {
-                Bitacora.error("DATABASE", "Para resetear la base usa: reset --confirm");
-                return;
-            }
-            ReiniciadorBd.reiniciarEsquemaPublico();
-            Bitacora.exito("DATABASE", "Base de datos reseteada");
-            return;
-        }
-
-        mostrarUso();
-    }
-
-    private static void migrar() {
-        try {
-            ConexionBd.getGestorEntidades().close();
-            Bitacora.exito("DATABASE", "migrar: el esquema de la base de datos está creado y actualizado según los modelos");
-        } finally {
-            ConexionBd.close();
+        ConfiguracionBd configuracion = ConfiguracionBd.desdeEntorno();
+        switch (args[0]) {
+            case "migrar" -> migrar(configuracion, logger);
+            case "reset" -> reiniciar(configuracion, args, logger);
+            default -> mostrarUso(logger);
         }
     }
 
-    private static boolean tieneArgumento(String[] args, String expected) {
-        for (String arg : args) {
-            if (expected.equals(arg)) {
-                return true;
-            }
+    private static void migrar(ConfiguracionBd configuracion, Logger logger) {
+        try (ConexionBd conexion = new ConexionBd(configuracion, logger)) {
+            conexion.conectar();
+            logger.exito("migrar: el esquema está creado y actualizado según los modelos");
         }
-        return false;
     }
 
-    private static void mostrarUso() {
-        Bitacora.cajaInicio("DATABASE CLI");
-        Bitacora.cajaLinea("Migrar", "./mvnw exec:java -Dexec.mainClass=\"com.tecnoweb.correo.core.database.ConsolaBd\" -Dexec.args=\"migrar\"");
-        Bitacora.cajaLinea("Seed", "./mvnw exec:java -Dexec.mainClass=\"com.tecnoweb.correo.core.database.ConsolaBd\" -Dexec.args=\"seed\"");
-        Bitacora.cajaLinea("Reset", "./mvnw exec:java -Dexec.mainClass=\"com.tecnoweb.correo.core.database.ConsolaBd\" -Dexec.args=\"reset --confirm\"");
-        Bitacora.cajaFin("INFO", "Comandos disponibles");
+    private static void reiniciar(ConfiguracionBd configuracion, String[] args, Logger logger) {
+        if (!Arrays.asList(args).contains("--confirm")) {
+            logger.error("Para resetear la base usa: reset --confirm");
+            return;
+        }
+        try (Connection conexion = DriverManager.getConnection(
+                configuracion.url(), configuracion.usuario(), configuracion.contrasenia());
+                Statement sentencia = conexion.createStatement()) {
+            sentencia.execute("DROP SCHEMA public CASCADE");
+            sentencia.execute("CREATE SCHEMA public");
+            sentencia.execute("GRANT ALL ON SCHEMA public TO public");
+            sentencia.execute("GRANT ALL ON SCHEMA public TO " + entrecomillar(configuracion.usuario()));
+            logger.exito("Base de datos reseteada");
+        } catch (Exception ex) {
+            logger.error("No se pudo resetear la base de datos", ex);
+        }
+    }
+
+    private static String entrecomillar(String identificador) {
+        return '"' + identificador.replace("\"", "\"\"") + '"';
+    }
+
+    private static void mostrarUso(Logger logger) {
+        logger.informar("Migrar: " + COMANDO_BASE + "migrar\"");
+        logger.informar("Reset: " + COMANDO_BASE + "reset --confirm\"");
     }
 }
