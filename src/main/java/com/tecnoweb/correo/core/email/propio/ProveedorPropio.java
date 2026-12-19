@@ -1,0 +1,47 @@
+package com.tecnoweb.correo.core.email.propio;
+
+import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
+import com.tecnoweb.correo.core.email.ExtractorCorreo;
+import com.tecnoweb.correo.core.email.LectorDeCorreo;
+import com.tecnoweb.correo.core.email.LectorJavaMail;
+import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
+import com.tecnoweb.correo.core.logging.Logger;
+import java.util.Properties;
+import java.util.function.Function;
+import javax.mail.MessagingException;
+import javax.mail.Session;
+import javax.mail.Store;
+
+public class ProveedorPropio implements ProveedorDeCorreo {
+    private static final String TIEMPO_ESPERA_MS = "10000";
+
+    private final LectorDeCorreo lector;
+    private final EnviadorDeCorreo enviador;
+
+    public ProveedorPropio(Function<String, String> entorno, Logger logger) {
+        ConfiguracionServidorPropio configuracion = ConfiguracionServidorPropio.desde(entorno);
+        this.lector = new LectorJavaMail(() -> abrirPop3(configuracion), new ExtractorCorreo(),
+                logger.paraOrigen("POP3"));
+        this.enviador = new EnviadorSmtp(configuracion, logger.paraOrigen("SMTP"));
+    }
+
+    @Override
+    public LectorDeCorreo lector() {
+        return lector;
+    }
+
+    @Override
+    public EnviadorDeCorreo enviador() {
+        return enviador;
+    }
+
+    private static Store abrirPop3(ConfiguracionServidorPropio configuracion) throws MessagingException {
+        Properties propiedades = new Properties();
+        propiedades.put("mail.pop3.connectiontimeout", TIEMPO_ESPERA_MS);
+        propiedades.put("mail.pop3.timeout", TIEMPO_ESPERA_MS);
+        Store almacen = Session.getInstance(propiedades).getStore("pop3");
+        almacen.connect(configuracion.servidor(), configuracion.puertoPop3(), configuracion.usuario(),
+                configuracion.contrasenia());
+        return almacen;
+    }
+}
