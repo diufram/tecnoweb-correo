@@ -1,7 +1,6 @@
 package com.tecnoweb.correo.core.seeders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,11 +29,11 @@ class SeedersTest {
 
     @Test
     void elSeederDeRolesInsertaSoloLosQueFaltan() {
-        when(roles.buscarPorNombre("DIRECTOR")).thenReturn(Optional.of(new Rol()));
-        when(roles.buscarPorNombre("TECNICO")).thenReturn(Optional.of(new Rol()));
-        when(roles.buscarPorNombre("DOCENTE")).thenReturn(Optional.empty());
-        when(roles.buscarPorNombre("ESTUDIANTE")).thenReturn(Optional.empty());
-        when(roles.buscarPorNombre("VISITANTE")).thenReturn(Optional.empty());
+        when(roles.buscarPorCodigo("DIR")).thenReturn(Optional.of(new Rol()));
+        when(roles.buscarPorCodigo("TEC")).thenReturn(Optional.of(new Rol()));
+        when(roles.buscarPorCodigo("DOC")).thenReturn(Optional.empty());
+        when(roles.buscarPorCodigo("EST")).thenReturn(Optional.empty());
+        when(roles.buscarPorCodigo("VIS")).thenReturn(Optional.empty());
 
         new RolSeeder(roles, logger).sembrarSiNoExiste();
 
@@ -42,23 +41,29 @@ class SeedersTest {
         verify(roles, times(3)).crear(creados.capture());
         assertEquals(List.of("DOCENTE", "ESTUDIANTE", "VISITANTE"),
                 creados.getAllValues().stream().map(Rol::getNombre).toList());
+        assertEquals(List.of("DOC", "EST", "VIS"), creados.getAllValues().stream().map(Rol::getCodigo).toList());
+        assertTrue(creados.getAllValues().stream().noneMatch(Rol::isEsInterno));
+        assertTrue(creados.getAllValues().stream().allMatch(rol -> !rol.getDescripcion().isBlank()));
     }
 
     @Test
     void elSeederDeUsuariosGuardaLaContraseniaConHashYElRolCorrespondiente() {
         Rol rol = new Rol();
         rol.setNombre("DIRECTOR");
+        rol.setEsInterno(true);
         when(usuarios.existePorCorreo(any())).thenReturn(false);
-        when(roles.buscarPorNombre(any())).thenReturn(Optional.of(rol));
+        when(roles.buscarPorCodigo(any())).thenReturn(Optional.of(rol));
 
         new UsuarioSeeder(usuarios, roles, hash, logger).sembrarSiNoExiste();
 
         ArgumentCaptor<Usuario> creados = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarios, times(3)).crear(creados.capture());
         Usuario director = creados.getAllValues().get(0);
-        assertNotEqualsPlano(director.getContrasenia(), "cambiar-esta-contrasenia");
-        assertTrue(hash.coincide("cambiar-esta-contrasenia", director.getContrasenia()));
+        assertTrue(director.getContrasenia().startsWith("$2"));
+        assertTrue(creados.getAllValues().stream().map(Usuario::getContrasenia).distinct().count() == 3);
         assertTrue(director.isActivo());
+        assertEquals("0000001", director.getCi());
+        assertTrue(director.isSesion());
     }
 
     @Test
@@ -73,7 +78,7 @@ class SeedersTest {
     @Test
     void fallaConUnMensajeClaroSiLosRolesAunNoSeSembraron() {
         when(usuarios.existePorCorreo(any())).thenReturn(false);
-        when(roles.buscarPorNombre(any())).thenReturn(Optional.empty());
+        when(roles.buscarPorCodigo(any())).thenReturn(Optional.empty());
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> new UsuarioSeeder(usuarios, roles, hash, logger).sembrarSiNoExiste());
@@ -81,7 +86,4 @@ class SeedersTest {
         assertTrue(error.getMessage().contains("RolSeeder"));
     }
 
-    private void assertNotEqualsPlano(String guardado, String plano) {
-        assertFalse(guardado.equals(plano));
-    }
 }

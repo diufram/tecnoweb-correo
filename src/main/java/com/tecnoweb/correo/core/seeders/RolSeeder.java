@@ -21,11 +21,14 @@ public class RolSeeder {
     }
 
     private boolean sembrar(RolSistema rolSistema) {
-        if (roles.buscarPorNombre(rolSistema.name()).isPresent()) {
+        if (roles.buscarPorCodigo(rolSistema.getCodigo()).isPresent()) {
             return false;
         }
         Rol rol = new Rol();
+        rol.setCodigo(rolSistema.getCodigo());
         rol.setNombre(rolSistema.name());
+        rol.setDescripcion(rolSistema.getDescripcion());
+        rol.setEsInterno(rolSistema.esInterno());
         roles.crear(rol);
         return true;
     }
