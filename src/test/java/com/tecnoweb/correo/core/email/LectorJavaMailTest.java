@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.email;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -97,6 +98,27 @@ class LectorJavaMailTest {
         sinBuzon.leerPendientes(recibidos::add);
 
         assertEquals(0, recibidos.size());
+    }
+
+    @Test
+    void cuentaLosCorreosPendientesSinConsumirlos() throws Exception {
+        when(bandeja.getMessageCount()).thenReturn(7);
+
+        assertEquals(7, lector.contarPendientes());
+        verify(bandeja).open(Folder.READ_ONLY);
+        verify(mensaje, never()).setFlag(any(Flags.Flag.class), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void contarPendientesInformaConUnMensajeClaroSiNoSePuedeAbrirElBuzon() {
+        LectorJavaMail sinBuzon = new LectorJavaMail(() -> {
+            throw new MessagingException("credenciales inválidas");
+        }, extractor, logger);
+
+        IllegalStateException error = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                sinBuzon::contarPendientes);
+
+        assertTrue(error.getMessage().contains("credenciales inválidas"));
     }
 
     private CorreoRecibido correo(String remitente) {

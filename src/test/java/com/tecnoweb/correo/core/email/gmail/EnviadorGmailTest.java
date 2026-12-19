@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.email.gmail;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.core.logging.Logger;
@@ -13,10 +14,8 @@ import org.junit.jupiter.api.Test;
 class EnviadorGmailTest {
     private final ConfiguracionGmail configuracion = ConfiguracionGmail.desde(Map.of(
             "GMAIL_ADDRESS", "mesa@gmail.com",
-            "GMAIL_CLIENT_ID", "id",
-            "GMAIL_CLIENT_SECRET", "secreto",
-            "GMAIL_REFRESH_TOKEN", "refresco")::get);
-    private final EnviadorGmail enviador = new EnviadorGmail(configuracion, null, new Logger("GMAIL", List.of()));
+            "GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop")::get);
+    private final EnviadorGmail enviador = new EnviadorGmail(configuracion, new Logger("GMAIL", List.of()));
 
     @Test
     void armaElMensajeConRemitenteDestinatarioAsuntoYHtml() throws Exception {
@@ -30,11 +29,26 @@ class EnviadorGmailTest {
     }
 
     @Test
-    void laConfiguracionUsaLosServidoresDeGoogleYElEndpointDeTokenPorDefecto() {
+    void laContraseniaDeAplicacionSeGuardaSinEspacios() {
+        assertEquals("abcdefghijklmnop", configuracion.contrasenia());
+    }
+
+    @Test
+    void usaLosServidoresDeGoogle() {
         assertEquals("imap.gmail.com", configuracion.servidorImap());
         assertEquals(993, configuracion.puertoImap());
         assertEquals("smtp.gmail.com", configuracion.servidorSmtp());
         assertEquals(587, configuracion.puertoSmtp());
-        assertEquals("https://oauth2.googleapis.com/token", configuracion.urlToken());
+    }
+
+    @Test
+    void exigeLaDireccionYLaContraseniaDeAplicacion() {
+        IllegalArgumentException sinDireccion = assertThrows(IllegalArgumentException.class,
+                () -> ConfiguracionGmail.desde(Map.of("GMAIL_APP_PASSWORD", "clave")::get));
+        IllegalArgumentException sinContrasenia = assertThrows(IllegalArgumentException.class,
+                () -> ConfiguracionGmail.desde(Map.of("GMAIL_ADDRESS", "mesa@gmail.com", "GMAIL_APP_PASSWORD", " ")::get));
+
+        assertTrue(sinDireccion.getMessage().contains("GMAIL_ADDRESS"));
+        assertTrue(sinContrasenia.getMessage().contains("GMAIL_APP_PASSWORD"));
     }
 }

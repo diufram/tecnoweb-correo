@@ -6,9 +6,6 @@ import com.tecnoweb.correo.core.email.LectorDeCorreo;
 import com.tecnoweb.correo.core.email.LectorJavaMail;
 import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
 import com.tecnoweb.correo.core.logging.Logger;
-import java.io.IOException;
-import java.net.http.HttpClient;
-import java.time.Clock;
 import java.util.Properties;
 import java.util.function.Function;
 import javax.mail.MessagingException;
@@ -16,15 +13,16 @@ import javax.mail.Session;
 import javax.mail.Store;
 
 public class ProveedorGmail implements ProveedorDeCorreo {
+    private static final String TIEMPO_ESPERA_MS = "10000";
+
     private final LectorDeCorreo lector;
     private final EnviadorDeCorreo enviador;
 
     public ProveedorGmail(Function<String, String> entorno, Logger logger) {
         ConfiguracionGmail configuracion = ConfiguracionGmail.desde(entorno);
-        TokenOAuthGoogle token = new TokenOAuthGoogle(configuracion, HttpClient.newHttpClient(), Clock.systemUTC());
-        this.lector = new LectorJavaMail(() -> abrirImap(configuracion, token), new ExtractorCorreo(),
+        this.lector = new LectorJavaMail(() -> abrirImap(configuracion), new ExtractorCorreo(),
                 logger.paraOrigen("GMAIL-IMAP"));
-        this.enviador = new EnviadorGmail(configuracion, token, logger.paraOrigen("GMAIL-SMTP"));
+        this.enviador = new EnviadorGmail(configuracion, logger.paraOrigen("GMAIL-SMTP"));
     }
 
     @Override
@@ -37,20 +35,14 @@ public class ProveedorGmail implements ProveedorDeCorreo {
         return enviador;
     }
 
-    private static Store abrirImap(ConfiguracionGmail configuracion, TokenOAuthGoogle token)
-            throws MessagingException {
+    private static Store abrirImap(ConfiguracionGmail configuracion) throws MessagingException {
         Properties propiedades = new Properties();
         propiedades.put("mail.imaps.ssl.enable", "true");
-        propiedades.put("mail.imaps.auth.mechanisms", "XOAUTH2");
-        propiedades.put("mail.imaps.connectiontimeout", "10000");
-        propiedades.put("mail.imaps.timeout", "10000");
+        propiedades.put("mail.imaps.connectiontimeout", TIEMPO_ESPERA_MS);
+        propiedades.put("mail.imaps.timeout", TIEMPO_ESPERA_MS);
         Store almacen = Session.getInstance(propiedades).getStore("imaps");
-        try {
-            almacen.connect(configuracion.servidorImap(), configuracion.puertoImap(), configuracion.correo(),
-                    token.tokenDeAcceso());
-        } catch (IOException ex) {
-            throw new MessagingException("No se pudo obtener el token de Gmail: " + ex.getMessage(), ex);
-        }
+        almacen.connect(configuracion.servidorImap(), configuracion.puertoImap(), configuracion.correo(),
+                configuracion.contrasenia());
         return almacen;
     }
 }

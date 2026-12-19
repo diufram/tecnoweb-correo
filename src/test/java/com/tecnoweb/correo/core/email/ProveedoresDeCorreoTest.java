@@ -22,9 +22,7 @@ class ProveedoresDeCorreoTest {
             "MAIL_PORT_POP3", "110",
             "MAIL_PORT_SMTP", "25",
             "GMAIL_ADDRESS", "mesa@gmail.com",
-            "GMAIL_CLIENT_ID", "id",
-            "GMAIL_CLIENT_SECRET", "secreto",
-            "GMAIL_REFRESH_TOKEN", "refresco");
+            "GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop");
 
     private final Logger logger = new Logger("CORREO", List.of());
     private final ProveedoresDeCorreo proveedores = new ProveedoresDeCorreo(Map.of(
@@ -54,7 +52,16 @@ class ProveedoresDeCorreoTest {
         ProveedorDeCorreo falso = new ProveedorDeCorreo() {
             @Override
             public LectorDeCorreo lector() {
-                return alRecibir -> { };
+                return new LectorDeCorreo() {
+                    @Override
+                    public void leerPendientes(java.util.function.Consumer<CorreoRecibido> alRecibir) {
+                    }
+
+                    @Override
+                    public int contarPendientes() {
+                        return 0;
+                    }
+                };
             }
 
             @Override
@@ -65,6 +72,16 @@ class ProveedoresDeCorreoTest {
         ProveedoresDeCorreo conFalso = new ProveedoresDeCorreo(Map.of("falso", (entorno, log) -> falso));
 
         assertSame(falso, conFalso.crear("falso", ENTORNO::get, logger));
+    }
+
+    @Test
+    void gmailExigeLaContraseniaDeAplicacion() {
+        Map<String, String> sinContrasenia = Map.of("GMAIL_ADDRESS", "mesa@gmail.com");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> proveedores.crear("gmail", sinContrasenia::get, logger));
+
+        assertTrue(error.getMessage().contains("GMAIL_APP_PASSWORD"));
     }
 
     @Test
