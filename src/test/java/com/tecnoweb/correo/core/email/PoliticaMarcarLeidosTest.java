@@ -38,9 +38,9 @@ class PoliticaMarcarLeidosTest {
         when(almacen.isConnected()).thenReturn(true);
         when(bandeja.isOpen()).thenReturn(true);
         when(bandeja.search(any(SearchTerm.class))).thenReturn(new Message[] {correoNormal, comando});
-        when(extractor.extraerAsunto(comando)).thenReturn("AYUDA[*]");
+        when(extractor.extraerAsunto(comando)).thenReturn("HELP[]");
         when(extractor.extraerAsunto(correoNormal)).thenReturn("Oferta de la semana");
-        when(extractor.extraer(comando)).thenReturn(new CorreoRecibido("<id@x>", "ana@correo.com", "AYUDA[*]", ""));
+        when(extractor.extraer(comando)).thenReturn(new CorreoRecibido("<id@x>", "ana@correo.com", "HELP[]", ""));
     }
 
     @Test
@@ -48,7 +48,7 @@ class PoliticaMarcarLeidosTest {
         lector.leerPendientes(recibidos::add);
 
         assertEquals(1, recibidos.size());
-        assertEquals("AYUDA[*]", recibidos.get(0).asunto());
+        assertEquals("HELP[]", recibidos.get(0).asunto());
         verify(comando).setFlag(Flags.Flag.SEEN, true);
         verify(comando, never()).setFlag(Flags.Flag.DELETED, true);
     }
