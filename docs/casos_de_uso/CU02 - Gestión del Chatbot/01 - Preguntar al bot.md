@@ -2,12 +2,12 @@
 
 | Campo | Valor |
 |---|---|
-| Caso de uso | CU02 · Widget de Chat en Moodle |
+| Caso de uso | CU02 · Gestión del Chatbot |
 | Comando | `PREGUNTAR_BOT[nueva, texto]` |
 | Acceso | Público |
 | Actores | Visitante, Docente, Estudiante |
 
-> Diagrama de secuencia: [PREGUNTAR_BOT](<../../diagramas_secuencia/CU02 - Widget de Chat en Moodle/PREGUNTAR_BOT.md>)
+> Diagrama de secuencia: [PREGUNTAR_BOT](<../../diagramas_secuencia/CU02 - Gestión del Chatbot/PREGUNTAR_BOT.md>)
 
 ## Precondiciones
 
