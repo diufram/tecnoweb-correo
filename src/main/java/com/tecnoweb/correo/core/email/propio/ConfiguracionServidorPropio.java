@@ -11,11 +11,28 @@ public record ConfiguracionServidorPropio(
         int puertoSmtp) {
     public static ConfiguracionServidorPropio desde(Function<String, String> entorno) {
         return new ConfiguracionServidorPropio(
-                entorno.apply("MAIL_HOST"),
-                entorno.apply("MAIL_EMAIL"),
-                entorno.apply("MAIL_USER"),
-                entorno.apply("MAIL_PASS"),
-                Integer.parseInt(entorno.apply("MAIL_PORT_POP3")),
-                Integer.parseInt(entorno.apply("MAIL_PORT_SMTP")));
+                exigir(entorno, "MAIL_HOST"),
+                exigir(entorno, "MAIL_EMAIL"),
+                exigir(entorno, "MAIL_USER"),
+                exigir(entorno, "MAIL_PASS"),
+                puerto(entorno, "MAIL_PORT_POP3"),
+                puerto(entorno, "MAIL_PORT_SMTP"));
+    }
+
+    private static String exigir(Function<String, String> entorno, String variable) {
+        String valor = entorno.apply(variable);
+        if (valor == null || valor.isBlank()) {
+            throw new IllegalArgumentException("Falta definir " + variable);
+        }
+        return valor.trim();
+    }
+
+    private static int puerto(Function<String, String> entorno, String variable) {
+        String valor = exigir(entorno, variable);
+        try {
+            return Integer.parseInt(valor);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(variable + " debe ser un número de puerto y vale '" + valor + "'");
+        }
     }
 }

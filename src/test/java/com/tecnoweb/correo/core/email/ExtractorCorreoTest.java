@@ -45,6 +45,21 @@ class ExtractorCorreoTest {
     }
 
     @Test
+    void guardaLasCabecerasQueSirvenParaFiltrarYParaLosHilos() throws Exception {
+        MimeMessage mensaje = mensajeBase("Re: [TCK-0000105] No puedo subir");
+        mensaje.setText("x");
+        mensaje.saveChanges();
+        mensaje.setHeader("Auto-Submitted", "auto-replied");
+        mensaje.setHeader("In-Reply-To", "<hilo-1@mesa>");
+
+        CorreoRecibido correo = extractor.extraer(mensaje);
+
+        assertEquals("auto-replied", correo.cabecera("auto-submitted").orElseThrow());
+        assertEquals("<hilo-1@mesa>", correo.cabecera("In-Reply-To").orElseThrow());
+        assertTrue(correo.cabecera("Precedence").isEmpty());
+    }
+
+    @Test
     void usaElHtmlSinEtiquetasCuandoNoHayTextoPlano() throws Exception {
         MimeMessage mensaje = mensajeBase("AYUDA[*]");
         mensaje.setContent("<p>Hola <b>mundo</b></p>", "text/html; charset=UTF-8");

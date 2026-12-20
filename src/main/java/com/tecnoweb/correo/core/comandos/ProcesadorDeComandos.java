@@ -28,6 +28,7 @@ public class ProcesadorDeComandos {
             return;
         }
         boolean permitido = Usuario.buscarPorCorreo(correoRemitente)
+                .filter(Usuario::isActivo)
                 .map(usuario -> comando.permite(usuario.getRol().getNombre()))
                 .orElse(false);
         if (!permitido) {

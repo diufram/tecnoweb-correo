@@ -2,6 +2,7 @@ package com.tecnoweb.correo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +45,17 @@ class SistemaTest {
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("LISTAR_USUARIO")));
         assertInstanceOf(ProveedorPropio.class, sistema.correo());
         assertInstanceOf(ClienteGroq.class, sistema.asistente());
+        assertNotNull(sistema.servicioDeCorreo());
+    }
+
+    @Test
+    void elIntervaloDeRevisionDelBuzonEsOpcionalYDebeSerPositivo() {
+        assertEquals(5, Main.intervaloEnSegundos(Map.<String, String>of()::get));
+        assertEquals(30, Main.intervaloEnSegundos(Map.of("MAIL_INTERVALO_SEGUNDOS", " 30 ")::get));
+        assertThrows(IllegalArgumentException.class,
+                () -> Main.intervaloEnSegundos(Map.of("MAIL_INTERVALO_SEGUNDOS", "0")::get));
+        assertThrows(IllegalArgumentException.class,
+                () -> Main.intervaloEnSegundos(Map.of("MAIL_INTERVALO_SEGUNDOS", "rápido")::get));
     }
 
     @Test

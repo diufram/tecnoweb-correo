@@ -6,6 +6,9 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import javax.mail.Address;
 import javax.mail.Message;
@@ -17,13 +20,28 @@ import javax.mail.internet.MimeUtility;
 
 public class ExtractorCorreo {
     private static final String PREFIJO_ID_SIN_ENCABEZADO = "sin-id-";
+    private static final List<String> CABECERAS_DE_INTERES = List.of(
+            "Auto-Submitted", "Precedence", "List-Unsubscribe", "List-Id", "X-Autoreply", "X-Auto-Response-Suppress",
+            "Return-Path", "In-Reply-To", "References");
 
     public CorreoRecibido extraer(Message mensaje) throws MessagingException, IOException {
         StringBuilder texto = new StringBuilder();
         StringBuilder html = new StringBuilder();
         recolectarCuerpo(mensaje, texto, html);
         String cuerpo = texto.isEmpty() ? quitarHtml(html.toString()) : texto.toString().trim();
-        return new CorreoRecibido(extraerIdMensaje(mensaje), extraerRemitente(mensaje), extraerAsunto(mensaje), cuerpo);
+        return new CorreoRecibido(extraerIdMensaje(mensaje), extraerRemitente(mensaje), extraerAsunto(mensaje), cuerpo,
+                extraerCabeceras(mensaje));
+    }
+
+    private Map<String, String> extraerCabeceras(Message mensaje) throws MessagingException {
+        Map<String, String> cabeceras = new LinkedHashMap<>();
+        for (String nombre : CABECERAS_DE_INTERES) {
+            String[] valores = mensaje.getHeader(nombre);
+            if (valores != null && valores.length > 0 && valores[0] != null) {
+                cabeceras.put(nombre, MimeUtility.unfold(valores[0]).trim());
+            }
+        }
+        return cabeceras;
     }
 
     String extraerAsunto(Message mensaje) throws MessagingException {

@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.core.logging.Logger;
+import com.tecnoweb.correo.core.models.Categoria;
 import com.tecnoweb.correo.core.models.Faq;
+import com.tecnoweb.correo.core.models.Prioridad;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
@@ -100,7 +102,7 @@ class SeedersTest {
         new FaqSeeder(logger).sembrarSiNoExiste();
 
         List<Faq> faqs = Faq.listar();
-        assertEquals(5, faqs.size());
+        assertEquals(17, faqs.size());
         assertTrue(faqs.stream().allMatch(Faq::isActivo));
         assertTrue(faqs.stream().allMatch(faq -> "0000001".equals(faq.getUsuarioCi())));
         assertTrue(faqs.stream().anyMatch(faq -> faq.getPregunta().equals("Olvidé mi contraseña")));
@@ -113,7 +115,7 @@ class SeedersTest {
 
         new FaqSeeder(logger).sembrarSiNoExiste();
 
-        assertEquals(5, Faq.listar().size());
+        assertEquals(17, Faq.listar().size());
     }
 
     @Test
@@ -125,13 +127,53 @@ class SeedersTest {
     }
 
     @Test
-    void elSeederGeneralSiembraRolesUsuariosYFaq() {
+    void elSeederDeCategoriasInsertaLosProblemasDeMoodleSinDuplicar() {
+        new CategoriaSeeder(logger).sembrarSiNoExiste();
+        new CategoriaSeeder(logger).sembrarSiNoExiste();
+
+        List<Categoria> categorias = Categoria.listar();
+        assertEquals(12, categorias.size());
+        assertEquals(CategoriaSeeder.NOMBRES, categorias.stream().map(Categoria::getNombre).toList());
+        assertTrue(categorias.stream().allMatch(categoria -> categoria.isActivo()
+                && !categoria.getDescripcion().isBlank()));
+    }
+
+    @Test
+    void elSeederDeCategoriasNoDuplicaUnaQueYaExisteConOtrasMayusculas() {
+        Categoria existente = new Categoria();
+        existente.setNombre("ENVÍO DE TAREAS");
+        existente.crear();
+
+        new CategoriaSeeder(logger).sembrarSiNoExiste();
+
+        assertEquals(12, Categoria.listar().size());
+    }
+
+    @Test
+    void elSeederDePrioridadesInsertaUrgenteAltaMediaYBajaConSuPesoYSla() {
+        new PrioridadSeeder(logger).sembrarSiNoExiste();
+        new PrioridadSeeder(logger).sembrarSiNoExiste();
+
+        List<Prioridad> prioridades = Prioridad.listar().stream()
+                .sorted(java.util.Comparator.comparing(Prioridad::getPesoNivel)).toList();
+        assertEquals(List.of("URGENTE", "ALTA", "MEDIA", "BAJA"),
+                prioridades.stream().map(Prioridad::getCodigo).toList());
+        assertEquals(List.of(1, 2, 3, 4), prioridades.stream().map(Prioridad::getPesoNivel).toList());
+        assertEquals(List.of(4, 8, 24, 72), prioridades.stream().map(Prioridad::getSlaHorasResolucion).toList());
+        assertTrue(prioridades.stream().allMatch(Prioridad::isActivo));
+    }
+
+    @Test
+    void elSeederGeneralSiembraTodasLasEntidades() {
         new DatabaseSeeder(new RolSeeder(logger), new UsuarioSeeder(new HashContrasenia(), logger),
-                new FaqSeeder(logger), logger).sembrarSiNoExiste();
+                new CategoriaSeeder(logger), new PrioridadSeeder(logger), new FaqSeeder(logger), logger)
+                .sembrarSiNoExiste();
 
         assertEquals(5, Rol.listar().size());
         assertEquals(3, Usuario.listar().size());
-        assertEquals(5, Faq.listar().size());
+        assertEquals(12, Categoria.listar().size());
+        assertEquals(4, Prioridad.listar().size());
+        assertEquals(17, Faq.listar().size());
     }
 
     private void sembrarRolesYUsuarios() {

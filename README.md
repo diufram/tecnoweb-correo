@@ -34,7 +34,7 @@ Resetear la base de datos (borra y recrea el esquema `public`; destructivo, solo
 ./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="reset --confirm"
 ```
 
-Cargar las semillas (roles, usuarios director, docente y estudiante, categorias y FAQ; solo inserta lo que falta):
+Cargar las semillas (roles, usuarios director, docente y estudiante, categorias de problemas de Moodle, prioridades URGENTE/ALTA/MEDIA/BAJA y FAQ; solo inserta lo que falta):
 
 ```bash
 ./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="seed"

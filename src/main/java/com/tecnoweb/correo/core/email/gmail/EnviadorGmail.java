@@ -1,24 +1,22 @@
 package com.tecnoweb.correo.core.email.gmail;
 
+import com.tecnoweb.correo.core.email.ArmadorDeMensaje;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ResultadoEnvio;
 import com.tecnoweb.correo.core.logging.Logger;
 import java.util.Properties;
 import javax.mail.AuthenticationFailedException;
-import javax.mail.Message;
 import javax.mail.MessagingException;
 import javax.mail.SendFailedException;
 import javax.mail.Session;
 import javax.mail.Transport;
 import javax.mail.internet.AddressException;
-import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
 
 public class EnviadorGmail implements EnviadorDeCorreo {
-    private static final String CODIFICACION = "UTF-8";
-
+    private final ArmadorDeMensaje armador = new ArmadorDeMensaje();
     private final ConfiguracionGmail configuracion;
-        private final Logger logger;
+    private final Logger logger;
 
     public EnviadorGmail(ConfiguracionGmail configuracion, Logger logger) {
         this.configuracion = configuracion;
@@ -49,13 +47,7 @@ public class EnviadorGmail implements EnviadorDeCorreo {
     }
 
     MimeMessage armarMensaje(String destinatario, String asunto, String cuerpoHtml) throws MessagingException {
-        MimeMessage mensaje = new MimeMessage(Session.getInstance(new Properties()));
-        mensaje.setFrom(new InternetAddress(configuracion.correo()));
-        mensaje.setRecipient(Message.RecipientType.TO, new InternetAddress(destinatario));
-        mensaje.setSubject(asunto, CODIFICACION);
-        mensaje.setContent(cuerpoHtml, "text/html; charset=" + CODIFICACION);
-        mensaje.saveChanges();
-        return mensaje;
+        return armador.armar(configuracion.correo(), destinatario, asunto, cuerpoHtml);
     }
 
     private Properties armarPropiedades() {

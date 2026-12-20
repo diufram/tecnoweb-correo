@@ -27,6 +27,9 @@ class ProcesadorDeComandosTest {
         new RolSeeder(new Logger("TEST", List.of())).sembrarSiNoExiste();
         crearUsuario("1111111", "director@correo.com", "DIR");
         crearUsuario("2222222", "docente@correo.com", "DOC");
+        Usuario inactivo = crearUsuario("3333333", "exdirector@correo.com", "DIR");
+        inactivo.setActivo(false);
+        inactivo.actualizar();
     }
 
     @AfterAll
@@ -60,6 +63,11 @@ class ProcesadorDeComandosTest {
     @Test
     void rechazaUnRolNoPermitido() {
         assertThrows(ErrorPermiso.class, () -> procesador.procesar("LISTAR_USUARIO[]", "", "docente@correo.com"));
+    }
+
+    @Test
+    void rechazaAUnUsuarioDesactivadoAunqueSuRolEstePermitido() {
+        assertThrows(ErrorPermiso.class, () -> procesador.procesar("LISTAR_USUARIO[]", "", "exdirector@correo.com"));
     }
 
     @Test
@@ -115,12 +123,12 @@ class ProcesadorDeComandosTest {
                 () -> registrador.comando("LISTAR_USUARIO").publico().ejecuta((comando, remitente) -> null));
     }
 
-    private static void crearUsuario(String ci, String correo, String codigoDeRol) {
+    private static Usuario crearUsuario(String ci, String correo, String codigoDeRol) {
         Usuario usuario = new Usuario();
         usuario.setCi(ci);
         usuario.setCorreo(correo);
         usuario.setNombre("Nombre");
         usuario.setRol(Rol.buscarPorCodigo(codigoDeRol).orElseThrow());
-        usuario.crear();
+        return usuario.crear();
     }
 }
