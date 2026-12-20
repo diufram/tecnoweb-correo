@@ -2,9 +2,9 @@ package com.tecnoweb.correo.core.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import jakarta.persistence.PersistenceException;
 import java.net.ConnectException;
 import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
@@ -39,14 +39,14 @@ class ErrorBaseDatosTest {
     @Test
     void reconoceUnaConexionCaidaAunqueNoHayaCodigoSql() {
         assertEquals(ErrorBaseDatos.Tipo.CONEXION,
-                ErrorBaseDatos.clasificar(new PersistenceException(new ConnectException("rechazada"))));
+                ErrorBaseDatos.clasificar(new RuntimeException(new ConnectException("rechazada"))));
         assertEquals(ErrorBaseDatos.Tipo.CONEXION,
-                ErrorBaseDatos.clasificar(new PersistenceException(new SQLTransientConnectionException("pool agotado"))));
+                ErrorBaseDatos.clasificar(new RuntimeException(new SQLTransientConnectionException("pool agotado"))));
     }
 
     @Test
     void buscaElCodigoEnLaCadenaDeCausas() {
-        PersistenceException envuelto = new PersistenceException(new RuntimeException(new SQLException("x", "23505")));
+        RuntimeException envuelto = new RuntimeException(new RuntimeException(new SQLException("x", "23505")));
 
         assertEquals(ErrorBaseDatos.Tipo.DATO_DUPLICADO, ErrorBaseDatos.clasificar(envuelto));
     }
@@ -69,7 +69,28 @@ class ErrorBaseDatosTest {
         }
     }
 
+    @Test
+    void elLogNoConservaLosDatosDeLaFilaQueElMotorAgregaAlDetalle() {
+        SQLException original = new SQLException("ERROR: null value in column \"nombre\" violates not-null constraint\n"
+                + "  Detail: Failing row contains (5, t, $2a$12$hashSecreto, null).", "23502");
+
+        ErrorBaseDatos error = ErrorBaseDatos.desde(original);
+
+        assertEquals(ErrorBaseDatos.Tipo.DATO_OBLIGATORIO, error.getTipo());
+        assertEquals("23502", ((SQLException) error.getCause()).getSQLState());
+        assertTrue(error.getCause().getMessage().contains("violates not-null constraint"));
+        assertTrue(error.getCause().getMessage().contains("Failing row contains (datos omitidos)"));
+        assertFalse(error.getCause().getMessage().contains("hashSecreto"));
+    }
+
+    @Test
+    void unErrorSinDatosDeFilaConservaSuCausaOriginal() {
+        SQLException original = new SQLException("ERROR: duplicate key value violates unique constraint", "23505");
+
+        assertSame(original, ErrorBaseDatos.desde(original).getCause());
+    }
+
     private ErrorBaseDatos.Tipo clasificar(String estadoSql) {
-        return ErrorBaseDatos.clasificar(new PersistenceException(new SQLException("detalle técnico", estadoSql)));
+        return ErrorBaseDatos.clasificar(new RuntimeException(new SQLException("detalle técnico", estadoSql)));
     }
 }

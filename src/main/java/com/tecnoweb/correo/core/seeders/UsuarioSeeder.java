@@ -3,8 +3,6 @@ package com.tecnoweb.correo.core.seeders;
 import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
-import com.tecnoweb.correo.core.repositorios.RolRepositorio;
-import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
 import com.tecnoweb.correo.core.seguridad.RolSistema;
 
@@ -17,14 +15,10 @@ public class UsuarioSeeder {
     private static final String CORREO_DOCENTE = "rupertodelgado05@gmail.com";
     private static final String CONTRASENIA_INICIAL = "password";
 
-    private final UsuarioRepositorio usuarios;
-    private final RolRepositorio roles;
     private final HashContrasenia hash;
     private final Logger logger;
 
-    public UsuarioSeeder(UsuarioRepositorio usuarios, RolRepositorio roles, HashContrasenia hash, Logger logger) {
-        this.usuarios = usuarios;
-        this.roles = roles;
+    public UsuarioSeeder(HashContrasenia hash, Logger logger) {
         this.hash = hash;
         this.logger = logger;
     }
@@ -36,11 +30,11 @@ public class UsuarioSeeder {
     }
 
     private void sembrar(String ci, String correo, RolSistema rolSistema, String nombre, String apellido) {
-        if (usuarios.existePorCorreo(correo)) {
+        if (Usuario.existePorCorreo(correo)) {
             logger.informar("El usuario " + rolSistema + " ya existe: " + correo);
             return;
         }
-        Rol rol = roles.buscarPorCodigo(rolSistema.getCodigo()).orElseThrow(() -> new IllegalStateException(
+        Rol rol = Rol.buscarPorCodigo(rolSistema.getCodigo()).orElseThrow(() -> new IllegalStateException(
                 "No se encontró el rol " + rolSistema + ". Ejecuta RolSeeder primero."));
         Usuario usuario = new Usuario();
         usuario.setRol(rol);
@@ -51,7 +45,7 @@ public class UsuarioSeeder {
         usuario.setCorreo(correo);
         usuario.setContrasenia(hash.hashear(CONTRASENIA_INICIAL));
         usuario.setActivo(true);
-        usuarios.crear(usuario);
+        usuario.crear();
         logger.exito("Usuario " + rolSistema + " sembrado: " + correo);
     }
 }

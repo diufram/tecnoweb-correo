@@ -21,12 +21,7 @@ public class PlantillaHtml {
 
         private static final String SUCCESS_100 = "#d1fae5";
         private static final String SUCCESS_800 = "#065f46";
-
-        private static final String WARNING_50 = "#fffbeb";
         private static final String WARNING_100 = "#fef3c7";
-        private static final String WARNING_200 = "#fde68a";
-        private static final String WARNING_600 = "#d97706";
-        private static final String WARNING_700 = "#b45309";
         private static final String WARNING_800 = "#92400e";
 
         private static final String DANGER_50 = "#fef2f2";
@@ -90,7 +85,7 @@ public class PlantillaHtml {
                 }
                 return envolver(
                                 TITULO_SISTEMA + " - Resultado",
-                                "Detalle de la consulta o modificacion",
+                                "Detalle de la consulta o modificación",
                                 PRIMARY_600,
                                 PRIMARY_700,
                                 PRIMARY_100,
@@ -159,7 +154,7 @@ public class PlantillaHtml {
                                         .append(SLATE_300)
                                         .append(";padding:14px;border-radius:10px;color:")
                                         .append(SLATE_600)
-                                        .append(";font-family:Arial,Helvetica,sans-serif;font-size:13px;'>Operacion completada sin resultados.</div>");
+                                        .append(";font-family:Arial,Helvetica,sans-serif;font-size:13px;'>Operación completada sin resultados.</div>");
                 } else {
                         body.append("<div style='width:100%;overflow-x:auto;margin:10px 0 18px;'>"
                                         + "<table role='presentation' border='0' cellpadding='0' cellspacing='0' width='100%' style='width:100%;min-width:700px;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:13px;'>");
@@ -244,21 +239,29 @@ public class PlantillaHtml {
                                 + bgColor + ";color:" + textColor + ";'>" + text + "</span>";
         }
 
+        public String asuntoDe(Respuesta respuesta) {
+                return TITULO_SISTEMA + " - " + respuesta.titulo();
+        }
+
+        public String asuntoDeError() {
+                return TITULO_SISTEMA + " - Error";
+        }
+
         public String renderizarError(String error) {
                 String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + DANGER_800
-                                + ";font-size:18px;'>Ocurrio un problema</h2>"
+                                + ";font-size:18px;'>Ocurrió un problema</h2>"
                                 + "<div style='margin:0 0 14px;padding:12px 14px;background:" + DANGER_50
                                 + ";border:1px solid " + DANGER_200 + ";border-radius:8px;color:" + DANGER_800
                                 + ";font-size:14px;line-height:1.55;'>"
                                 + escapar(error) + "</div>"
                                 + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
-                                + ";font-size:14px;'>Envia <code style='background:" + SLATE_100 + ";border:1px solid "
+                                + ";font-size:14px;'>Envía <code style='background:" + SLATE_100 + ";border:1px solid "
                                 + SLATE_300
                                 + ";padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:"
-                                + PRIMARY_700 + ";'>AYUDA[*]</code> en el asunto para ver los comandos disponibles.</p>";
+                                + PRIMARY_700 + ";'>HELP[]</code> en el asunto para ver los comandos disponibles.</p>";
                 return envolver(
                                 TITULO_SISTEMA + " - Error",
-                                "No se pudo completar la operacion",
+                                "No se pudo completar la operación",
                                 DANGER_600,
                                 DANGER_700,
                                 DANGER_100,

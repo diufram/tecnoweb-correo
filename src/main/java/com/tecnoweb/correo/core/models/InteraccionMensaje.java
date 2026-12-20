@@ -1,50 +1,22 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.Check;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "interaccion_mensaje", uniqueConstraints = @UniqueConstraint(columnNames = {"interaccion_bot_id", "orden"}))
-@Check(constraints = "orden >= 1 AND origen IN ('USUARIO','BOT')")
 public class InteraccionMensaje {
-    public static final int ORIGEN_MAX = 10;
+    private static final String COLUMNAS = "id, interaccion_bot_id, orden, origen, contenido, fecha_creacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "interaccion_bot_id", nullable = false)
+    private Long interaccionBotId;
     private InteraccionBot interaccionBot;
-
-    @Column(name = "orden", nullable = false)
     private Integer orden;
-
-    @Column(name = "origen", nullable = false, length = ORIGEN_MAX)
     private String origen;
-
-    @Column(name = "contenido", nullable = false, columnDefinition = "TEXT")
     private String contenido;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-    }
 
     public Long getId() {
         return id;
@@ -54,12 +26,25 @@ public class InteraccionMensaje {
         this.id = id;
     }
 
+    public Long getInteraccionBotId() {
+        return interaccionBotId;
+    }
+
+    public void setInteraccionBotId(Long interaccionBotId) {
+        this.interaccionBotId = interaccionBotId;
+        this.interaccionBot = null;
+    }
+
     public InteraccionBot getInteraccionBot() {
+        if (interaccionBot == null && interaccionBotId != null) {
+            interaccionBot = InteraccionBot.buscarPorId(interaccionBotId).orElse(null);
+        }
         return interaccionBot;
     }
 
     public void setInteraccionBot(InteraccionBot interaccionBot) {
         this.interaccionBot = interaccionBot;
+        this.interaccionBotId = interaccionBot == null ? null : interaccionBot.getId();
     }
 
     public Integer getOrden() {
@@ -88,5 +73,56 @@ public class InteraccionMensaje {
 
     public OffsetDateTime getFechaCreacion() {
         return fechaCreacion;
+    }
+
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
+    public static Optional<InteraccionMensaje> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM interaccion_mensaje WHERE id = ?", InteraccionMensaje::desde, id);
+    }
+
+    public static List<InteraccionMensaje> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM interaccion_mensaje ORDER BY id", InteraccionMensaje::desde);
+    }
+
+    public InteraccionMensaje crear() {
+        return Db.consultarUno(
+                "INSERT INTO interaccion_mensaje (interaccion_bot_id, orden, origen, contenido, fecha_creacion) "
+                        + "VALUES (?, ?, ?, ?, now()) RETURNING " + COLUMNAS,
+                InteraccionMensaje::desde,
+                interaccionBotId,
+                orden,
+                origen,
+                contenido)
+                .orElseThrow();
+    }
+
+    public InteraccionMensaje actualizar() {
+        return Db.consultarUno(
+                "UPDATE interaccion_mensaje SET interaccion_bot_id = ?, orden = ?, origen = ?, contenido = ? WHERE id = ? RETURNING " + COLUMNAS,
+                InteraccionMensaje::desde,
+                interaccionBotId,
+                orden,
+                origen,
+                contenido,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe InteraccionMensaje para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM interaccion_mensaje WHERE id = ?", id) > 0;
+    }
+
+    private static InteraccionMensaje desde(ResultSet fila) throws SQLException {
+        InteraccionMensaje interaccionMensaje = new InteraccionMensaje();
+        interaccionMensaje.setId(fila.getObject("id", Long.class));
+        interaccionMensaje.setInteraccionBotId(fila.getObject("interaccion_bot_id", Long.class));
+        interaccionMensaje.setOrden(fila.getObject("orden", Integer.class));
+        interaccionMensaje.setOrigen(fila.getString("origen"));
+        interaccionMensaje.setContenido(fila.getString("contenido"));
+        interaccionMensaje.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        return interaccionMensaje;
     }
 }

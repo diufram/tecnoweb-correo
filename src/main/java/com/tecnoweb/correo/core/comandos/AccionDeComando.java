@@ -2,5 +2,5 @@ package com.tecnoweb.correo.core.comandos;
 
 @FunctionalInterface
 public interface AccionDeComando {
-    Respuesta ejecutar(ComandoLeido comando, String correoRemitente);
+    Respuesta ejecutar(Comando comando, String correoRemitente);
 }

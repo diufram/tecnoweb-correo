@@ -16,13 +16,13 @@ Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial y `
 
 ## Ejecucion
 
-Ejecutar (compilar primero: `exec:java` solo no copia `persistence.xml`):
+Ejecutar (compilar primero: `exec:java` solo no copia los recursos, como los scripts de `db/migration`):
 
 ```bash
 ./mvnw compile exec:java
 ```
 
-Migrar la base de datos (crea o actualiza las tablas a partir de los modelos; no borra datos):
+Migrar la base de datos (aplica con Flyway los scripts de `src/main/resources/db/migration`; no borra datos):
 
 ```bash
 ./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="migrar"
@@ -46,39 +46,13 @@ Se envian en el **Asunto** del correo.
 
 | Caso de uso | Comando |
 |---|---|
-| Global | `AYUDA[*]` |
-| CU1 Usuarios | `REGISTRAR_SOLICITANTE[4, "Ana", "Rojas", "secreta"]` |
-| CU1 Usuarios | `REGISTRAR_TECNICO["Luis", "Paz", "luis@correo.com", "secreta"]` |
-| CU1 Usuarios | `LISTAR_USUARIO[*]` |
-| CU1 Usuarios | `MOSTRAR_USUARIO[3]` |
-| CU1 Usuarios | `ACTUALIZAR_USUARIO[3, , "Rojas Perez"]` |
-| CU1 Usuarios | `DESACTIVAR_USUARIO[3]` |
-| CU1 Usuarios | `LISTAR_ROL[*]` |
-| CU3 FAQ | `LISTAR_FAQ[*]` |
-| CU3 FAQ | `MOSTRAR_FAQ[1]` |
-| CU3 FAQ | `REGISTRAR_FAQ["Olvidé mi contraseña", "Pulsa Olvidé mi contraseña e ingresa tu correo."]` |
-| CU3 FAQ | `ACTUALIZAR_FAQ[1, , "Texto nuevo de la respuesta"]` |
-| CU3 FAQ | `DESACTIVAR_FAQ[1]` |
-| CU3 Categorías | `LISTAR_CATEGORIA[*]` |
-| CU3 Categorías | `MOSTRAR_CATEGORIA[1]` |
-| CU3 Categorías | `REGISTRAR_CATEGORIA["Acceso y Cuentas", "Problemas de inicio de sesión"]` |
-| CU3 Categorías | `ACTUALIZAR_CATEGORIA[1, , "Cuenta bloqueada o contraseña"]` |
-| CU3 Categorías | `DESACTIVAR_CATEGORIA[1]` |
-| CU4 Tickets | `CREAR_TICKET[15, "No puedo entrar a Moodle", "Ya probé cambiar la contraseña y sigue igual"]` |
-| CU4 Tickets | `ASIGNAR_TICKET[7, 4]` |
-| CU4 Tickets | `RESPONDER_TICKET[7, "Probamos con tu usuario, ¿puedes intentar de nuevo?"]` |
-| CU4 Tickets | `CLASIFICAR_TICKET[7, 1]` |
-| CU4 Tickets | `RESOLVER_TICKET[7]` |
-| CU4 Tickets | `CERRAR_TICKET[7]` |
-| CU5 Notificaciones | `LISTAR_NOTIFICACION[*]` |
-| CU6 Consultas | `LISTAR_TICKET[*]` |
-| CU6 Consultas | `LISTAR_TICKET["pendiente", 1]` |
-| CU6 Consultas | `MOSTRAR_TICKET[7]` |
-| CU6 Auditoría | `LISTAR_CONVERSACION[*]` |
-| CU6 Auditoría | `MOSTRAR_CONVERSACION[15]` |
-| CU7 Indicadores | `CALCULAR_FRT[*]` |
-| CU7 Indicadores | `CALCULAR_FRT["2026-11-01", "2026-11-30"]` |
-| CU7 Indicadores | `CALCULAR_MTTR[*]` |
-| CU8 Reportes | `REPORTE_TICKET[*]` |
-| CU8 Reportes | `REPORTE_TICKET["tecnico", "2026-11-01", "2026-11-30"]` |
-| CU8 Reportes | `REPORTE_BOT[*]` |
+| Global | `HELP[]` |
+| CU1 Usuarios | `REGISTRAR_SOLICITANTE[rol_codigo="EST", ci="1234567", nombre="Ana", apellido="Rojas", contrasenia="secreta"]` |
+| CU1 Usuarios | `REGISTRAR_TECNICO[ci="7654321", nombre="Luis", apellido="Paz", correo="luis@correo.com", contrasenia="secreta"]` |
+| CU1 Usuarios | `LISTAR_USUARIO[]` |
+| CU1 Usuarios | `MOSTRAR_USUARIO[ci="1234567"]` |
+| CU1 Usuarios | `ACTUALIZAR_USUARIO[ci="1234567", apellido="Rojas Pérez"]` |
+| CU1 Usuarios | `DESACTIVAR_USUARIO[ci="1234567"]` |
+| CU1 Usuarios | `LISTAR_ROL[]` |
+
+Los parámetros se escriben `clave=valor`; los opcionales se omiten. La sintaxis completa y los tipos están en `docs/comandos_globales.md`. Los demás casos de uso se agregan a medida que se implementan.

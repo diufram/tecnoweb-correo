@@ -1,56 +1,22 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.Check;
-import org.hibernate.annotations.ColumnDefault;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "prioridad")
-@Check(constraints = "sla_horas_resolucion > 0")
 public class Prioridad {
-    public static final int CODIGO_MAX = 20;
-    public static final int NOMBRE_MAX = 50;
+    private static final String COLUMNAS = "codigo, nombre, peso_nivel, sla_horas_resolucion, activo, fecha_creacion, fecha_actualizacion";
 
-    @Id
-    @Column(name = "codigo", nullable = false, length = CODIGO_MAX)
     private String codigo;
-
-    @Column(name = "nombre", nullable = false, length = NOMBRE_MAX)
     private String nombre;
-
-    @Column(name = "peso_nivel", nullable = false, unique = true)
     private Integer pesoNivel;
-
-    @Column(name = "sla_horas_resolucion", nullable = false)
     private Integer slaHorasResolucion;
-
-    @ColumnDefault("true")
-    @Column(name = "activo", nullable = false)
     private boolean activo = true;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @Column(name = "fecha_actualizacion", nullable = false)
     private OffsetDateTime fechaActualizacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-        this.fechaActualizacion = ahora;
-    }
-
-    @PreUpdate
-    protected void alActualizar() {
-        this.fechaActualizacion = OffsetDateTime.now();
-    }
 
     public String getCodigo() {
         return codigo;
@@ -96,11 +62,64 @@ public class Prioridad {
         return fechaCreacion;
     }
 
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
     public OffsetDateTime getFechaActualizacion() {
         return fechaActualizacion;
     }
 
     public void setFechaActualizacion(OffsetDateTime fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public static Optional<Prioridad> buscarPorCodigo(String codigo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM prioridad WHERE codigo = ?", Prioridad::desde, codigo);
+    }
+
+    public static List<Prioridad> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM prioridad ORDER BY codigo", Prioridad::desde);
+    }
+
+    public Prioridad crear() {
+        return Db.consultarUno(
+                "INSERT INTO prioridad (codigo, nombre, peso_nivel, sla_horas_resolucion, activo, fecha_creacion, fecha_actualizacion) "
+                        + "VALUES (?, ?, ?, ?, ?, now(), now()) RETURNING " + COLUMNAS,
+                Prioridad::desde,
+                codigo,
+                nombre,
+                pesoNivel,
+                slaHorasResolucion,
+                activo)
+                .orElseThrow();
+    }
+
+    public Prioridad actualizar() {
+        return Db.consultarUno(
+                "UPDATE prioridad SET nombre = ?, peso_nivel = ?, sla_horas_resolucion = ?, activo = ?, fecha_actualizacion = now() WHERE codigo = ? RETURNING " + COLUMNAS,
+                Prioridad::desde,
+                nombre,
+                pesoNivel,
+                slaHorasResolucion,
+                activo,
+                codigo)
+                .orElseThrow(() -> new IllegalStateException("No existe Prioridad para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM prioridad WHERE codigo = ?", codigo) > 0;
+    }
+
+    private static Prioridad desde(ResultSet fila) throws SQLException {
+        Prioridad prioridad = new Prioridad();
+        prioridad.setCodigo(fila.getString("codigo"));
+        prioridad.setNombre(fila.getString("nombre"));
+        prioridad.setPesoNivel(fila.getObject("peso_nivel", Integer.class));
+        prioridad.setSlaHorasResolucion(fila.getObject("sla_horas_resolucion", Integer.class));
+        prioridad.setActivo(fila.getBoolean("activo"));
+        prioridad.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        prioridad.setFechaActualizacion(fila.getObject("fecha_actualizacion", OffsetDateTime.class));
+        return prioridad;
     }
 }

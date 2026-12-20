@@ -1,105 +1,61 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import jakarta.persistence.EmbeddedId;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapsId;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-import java.io.Serializable;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import java.util.Objects;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "usuario_categoria")
 public class UsuarioCategoria {
-    @Embeddable
-    public static class Clave implements Serializable {
-        @Column(name = "usuario_ci", length = 20)
-        private String usuarioCi;
+    private static final String COLUMNAS = "usuario_ci, categoria_id, asignado_en";
 
-        @Column(name = "categoria_id")
-        private Long categoriaId;
-
-        public Clave() {
-        }
-
-        public Clave(String usuarioCi, Long categoriaId) {
-            this.usuarioCi = usuarioCi;
-            this.categoriaId = categoriaId;
-        }
-
-        public String getUsuarioCi() {
-            return usuarioCi;
-        }
-
-        public Long getCategoriaId() {
-            return categoriaId;
-        }
-
-        @Override
-        public boolean equals(Object objeto) {
-            if (this == objeto) {
-                return true;
-            }
-            if (!(objeto instanceof Clave otra)) {
-                return false;
-            }
-            return Objects.equals(usuarioCi, otra.usuarioCi) && Objects.equals(categoriaId, otra.categoriaId);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(usuarioCi, categoriaId);
-        }
-    }
-
-    @EmbeddedId
-    private Clave id = new Clave();
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId("usuarioCi")
-    @JoinColumn(name = "usuario_ci", columnDefinition = "VARCHAR(20)")
+    private String usuarioCi;
     private Usuario usuario;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId("categoriaId")
-    @JoinColumn(name = "categoria_id")
+    private Long categoriaId;
     private Categoria categoria;
-
-    @Column(name = "asignado_en", nullable = false)
     private OffsetDateTime asignadoEn;
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        if (this.asignadoEn == null) {
-            this.asignadoEn = ahora;
-        }
+    public String getUsuarioCi() {
+        return usuarioCi;
     }
 
-    public Clave getId() {
-        return id;
+    public void setUsuarioCi(String usuarioCi) {
+        this.usuarioCi = usuarioCi;
+        this.usuario = null;
     }
 
     public Usuario getUsuario() {
+        if (usuario == null && usuarioCi != null) {
+            usuario = Usuario.buscarPorCi(usuarioCi).orElse(null);
+        }
         return usuario;
     }
 
     public void setUsuario(Usuario usuario) {
         this.usuario = usuario;
+        this.usuarioCi = usuario == null ? null : usuario.getCi();
+    }
+
+    public Long getCategoriaId() {
+        return categoriaId;
+    }
+
+    public void setCategoriaId(Long categoriaId) {
+        this.categoriaId = categoriaId;
+        this.categoria = null;
     }
 
     public Categoria getCategoria() {
+        if (categoria == null && categoriaId != null) {
+            categoria = Categoria.buscarPorId(categoriaId).orElse(null);
+        }
         return categoria;
     }
 
     public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
+        this.categoriaId = categoria == null ? null : categoria.getId();
     }
 
     public OffsetDateTime getAsignadoEn() {
@@ -108,5 +64,46 @@ public class UsuarioCategoria {
 
     public void setAsignadoEn(OffsetDateTime asignadoEn) {
         this.asignadoEn = asignadoEn;
+    }
+
+    public static Optional<UsuarioCategoria> buscarPorId(String usuarioCi, Long categoriaId) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario_categoria WHERE usuario_ci = ? AND categoria_id = ?", UsuarioCategoria::desde, usuarioCi, categoriaId);
+    }
+
+    public static List<UsuarioCategoria> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM usuario_categoria ORDER BY usuario_ci, categoria_id", UsuarioCategoria::desde);
+    }
+
+    public UsuarioCategoria crear() {
+        return Db.consultarUno(
+                "INSERT INTO usuario_categoria (usuario_ci, categoria_id, asignado_en) "
+                        + "VALUES (?, ?, COALESCE(?, now())) RETURNING " + COLUMNAS,
+                UsuarioCategoria::desde,
+                usuarioCi,
+                categoriaId,
+                asignadoEn)
+                .orElseThrow();
+    }
+
+    public UsuarioCategoria actualizar() {
+        return Db.consultarUno(
+                "UPDATE usuario_categoria SET asignado_en = ? WHERE usuario_ci = ? AND categoria_id = ? RETURNING " + COLUMNAS,
+                UsuarioCategoria::desde,
+                asignadoEn,
+                usuarioCi,
+                categoriaId)
+                .orElseThrow(() -> new IllegalStateException("No existe UsuarioCategoria para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM usuario_categoria WHERE usuario_ci = ? AND categoria_id = ?", usuarioCi, categoriaId) > 0;
+    }
+
+    private static UsuarioCategoria desde(ResultSet fila) throws SQLException {
+        UsuarioCategoria usuarioCategoria = new UsuarioCategoria();
+        usuarioCategoria.setUsuarioCi(fila.getString("usuario_ci"));
+        usuarioCategoria.setCategoriaId(fila.getObject("categoria_id", Long.class));
+        usuarioCategoria.setAsignadoEn(fila.getObject("asignado_en", OffsetDateTime.class));
+        return usuarioCategoria;
     }
 }

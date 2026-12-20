@@ -1,101 +1,62 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import jakarta.persistence.EmbeddedId;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapsId;
-import jakarta.persistence.Table;
-import java.io.Serializable;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import java.util.Objects;
-import org.hibernate.annotations.ColumnDefault;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "notificacion_destinatario")
 public class NotificacionDestinatario {
-    @Embeddable
-    public static class Clave implements Serializable {
-        @Column(name = "notificacion_id")
-        private Long notificacionId;
+    private static final String COLUMNAS = "notificacion_id, usuario_ci, leida, fecha_leida";
 
-        @Column(name = "usuario_ci", length = 20)
-        private String usuarioCi;
-
-        public Clave() {
-        }
-
-        public Clave(Long notificacionId, String usuarioCi) {
-            this.notificacionId = notificacionId;
-            this.usuarioCi = usuarioCi;
-        }
-
-        public Long getNotificacionId() {
-            return notificacionId;
-        }
-
-        public String getUsuarioCi() {
-            return usuarioCi;
-        }
-
-        @Override
-        public boolean equals(Object objeto) {
-            if (this == objeto) {
-                return true;
-            }
-            if (!(objeto instanceof Clave otra)) {
-                return false;
-            }
-            return Objects.equals(notificacionId, otra.notificacionId) && Objects.equals(usuarioCi, otra.usuarioCi);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(notificacionId, usuarioCi);
-        }
-    }
-
-    @EmbeddedId
-    private Clave id = new Clave();
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId("notificacionId")
-    @JoinColumn(name = "notificacion_id")
+    private Long notificacionId;
     private Notificacion notificacion;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId("usuarioCi")
-    @JoinColumn(name = "usuario_ci", columnDefinition = "VARCHAR(20)")
+    private String usuarioCi;
     private Usuario usuario;
-
-    @ColumnDefault("false")
-    @Column(name = "leida", nullable = false)
     private boolean leida = false;
-
-    @Column(name = "fecha_leida")
     private OffsetDateTime fechaLeida;
 
-    public Clave getId() {
-        return id;
+    public Long getNotificacionId() {
+        return notificacionId;
+    }
+
+    public void setNotificacionId(Long notificacionId) {
+        this.notificacionId = notificacionId;
+        this.notificacion = null;
     }
 
     public Notificacion getNotificacion() {
+        if (notificacion == null && notificacionId != null) {
+            notificacion = Notificacion.buscarPorId(notificacionId).orElse(null);
+        }
         return notificacion;
     }
 
     public void setNotificacion(Notificacion notificacion) {
         this.notificacion = notificacion;
+        this.notificacionId = notificacion == null ? null : notificacion.getId();
+    }
+
+    public String getUsuarioCi() {
+        return usuarioCi;
+    }
+
+    public void setUsuarioCi(String usuarioCi) {
+        this.usuarioCi = usuarioCi;
+        this.usuario = null;
     }
 
     public Usuario getUsuario() {
+        if (usuario == null && usuarioCi != null) {
+            usuario = Usuario.buscarPorCi(usuarioCi).orElse(null);
+        }
         return usuario;
     }
 
     public void setUsuario(Usuario usuario) {
         this.usuario = usuario;
+        this.usuarioCi = usuario == null ? null : usuario.getCi();
     }
 
     public boolean isLeida() {
@@ -112,5 +73,49 @@ public class NotificacionDestinatario {
 
     public void setFechaLeida(OffsetDateTime fechaLeida) {
         this.fechaLeida = fechaLeida;
+    }
+
+    public static Optional<NotificacionDestinatario> buscarPorId(Long notificacionId, String usuarioCi) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM notificacion_destinatario WHERE notificacion_id = ? AND usuario_ci = ?", NotificacionDestinatario::desde, notificacionId, usuarioCi);
+    }
+
+    public static List<NotificacionDestinatario> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM notificacion_destinatario ORDER BY notificacion_id, usuario_ci", NotificacionDestinatario::desde);
+    }
+
+    public NotificacionDestinatario crear() {
+        return Db.consultarUno(
+                "INSERT INTO notificacion_destinatario (notificacion_id, usuario_ci, leida, fecha_leida) "
+                        + "VALUES (?, ?, ?, ?) RETURNING " + COLUMNAS,
+                NotificacionDestinatario::desde,
+                notificacionId,
+                usuarioCi,
+                leida,
+                fechaLeida)
+                .orElseThrow();
+    }
+
+    public NotificacionDestinatario actualizar() {
+        return Db.consultarUno(
+                "UPDATE notificacion_destinatario SET leida = ?, fecha_leida = ? WHERE notificacion_id = ? AND usuario_ci = ? RETURNING " + COLUMNAS,
+                NotificacionDestinatario::desde,
+                leida,
+                fechaLeida,
+                notificacionId,
+                usuarioCi)
+                .orElseThrow(() -> new IllegalStateException("No existe NotificacionDestinatario para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM notificacion_destinatario WHERE notificacion_id = ? AND usuario_ci = ?", notificacionId, usuarioCi) > 0;
+    }
+
+    private static NotificacionDestinatario desde(ResultSet fila) throws SQLException {
+        NotificacionDestinatario notificacionDestinatario = new NotificacionDestinatario();
+        notificacionDestinatario.setNotificacionId(fila.getObject("notificacion_id", Long.class));
+        notificacionDestinatario.setUsuarioCi(fila.getString("usuario_ci"));
+        notificacionDestinatario.setLeida(fila.getBoolean("leida"));
+        notificacionDestinatario.setFechaLeida(fila.getObject("fecha_leida", OffsetDateTime.class));
+        return notificacionDestinatario;
     }
 }
