@@ -54,8 +54,9 @@ Motor propio, sin Jakarta. Cada campo se declara en cadena y termina en `.valor(
 
 ```java
 Validador v = new Validador();
-String ci = v.campo("ci", comando.valor(1)).texto().requerido().minCaracteres(5).maxCaracteres(20).valor();
-Long id = v.campo("id", comando.valor(0)).numero().requerido().minimo(1).valor();
+Validador v = new Validador(comando::valor);
+String ci = v.campo("ci").texto().requerido().minCaracteres(5).maxCaracteres(20).valor();
+Long id = v.campo("id").numero().requerido().minimo(1).valor();
 v.verificar();
 ```
 
@@ -72,8 +73,8 @@ Asunto del correo → ejecución del caso de uso:
 Comando.desde -> RegistradorDeComandos.buscar -> rol permitido -> acción del controlador
 ```
 
-- `Comando` es lo que llega en el asunto: `Comando.desde(asunto)` lee `COMANDO[v1, v2]` y lo convierte en un comando con el nombre y los valores tipados; `Comando.tieneFormato(asunto)` responde si el asunto es un comando sin lanzar excepción. Por dentro usa el analizador léxico (`AnalizadorLexico`, de uso interno del paquete) y entrega los valores tipados (texto, entero, booleano, vacío = `null`).
-- `ProcesadorDeComandos` busca el comando, comprueba el rol del remitente (consulta `Usuario.buscarPorCorreo`) y ejecuta. `AYUDA[*]` la responde `GeneradorDeAyuda`.
+- `Comando` es lo que llega en el asunto: `Comando.desde(asunto, cuerpo)` lee `COMANDO[clave=valor, ...]` y lo convierte en un comando con su nombre y sus parámetros tipados (texto, entero, decimal, booleano, fecha, lista; `@cuerpo` toma el texto del correo). `comando.valor("clave")` entrega un parámetro y `comando.verificarParametros(...)` rechaza los que el comando no define. `Comando.tieneFormato(asunto)` responde si el asunto es un comando sin lanzar excepción. La sintaxis completa está en `docs/comandos_globales.md`; por dentro se usa `AnalizadorLexico`, de uso interno del paquete.
+- `ProcesadorDeComandos` busca el comando, comprueba el rol del remitente (consulta `Usuario.buscarPorCorreo`) y ejecuta. `HELP[]` la responde `GeneradorDeAyuda`.
 - Un comando público no exige usuario. Que un usuario esté activo o no lo decide cada servicio, no el procesador.
 
 ## Flujo de un correo

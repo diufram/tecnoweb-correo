@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class GeneradorDeAyuda {
-    public static final String NOMBRE_COMANDO = "AYUDA";
+    public static final String NOMBRE_COMANDO = "HELP";
 
     private static final List<String> ENCABEZADO = List.of("Comando", "Acceso", "Uso");
     private static final String ACCESO_PUBLICO = "Público";
@@ -21,7 +21,7 @@ public class GeneradorDeAyuda {
 
     public Respuesta generar() {
         List<List<String>> filas = new ArrayList<>();
-        filas.add(List.of(NOMBRE_COMANDO, ACCESO_PUBLICO, NOMBRE_COMANDO + "[*]"));
+        filas.add(List.of(NOMBRE_COMANDO, ACCESO_PUBLICO, NOMBRE_COMANDO + "[]"));
         registrador.listar().forEach(comando -> filas.add(describir(comando)));
         return new Respuesta.Tabla(TITULO, ENCABEZADO, filas);
     }

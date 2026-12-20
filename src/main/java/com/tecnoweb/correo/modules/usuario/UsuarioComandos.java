@@ -15,32 +15,32 @@ public class UsuarioComandos implements ModuloDeComandos {
     public void declarar(RegistradorDeComandos registrador) {
         registrador.comando("REGISTRAR_SOLICITANTE")
                 .publico()
-                .uso("REGISTRAR_SOLICITANTE[rol_codigo: texto, ci: texto, nombre: texto, apellido: texto, contrasenia: texto]")
+                .uso("REGISTRAR_SOLICITANTE[rol_codigo:string, ci:string, nombre:string, apellido:string, contrasenia:string]")
                 .ejecuta(controlador::registrarSolicitante);
         registrador.comando("REGISTRAR_TECNICO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("REGISTRAR_TECNICO[ci: texto, nombre: texto, apellido: texto, correo: correo, contrasenia: texto]")
+                .uso("REGISTRAR_TECNICO[ci:string, nombre:string, apellido:string, correo:string, contrasenia:string]")
                 .ejecuta(controlador::registrarTecnico);
         registrador.comando("LISTAR_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("LISTAR_USUARIO[*]")
+                .uso("LISTAR_USUARIO[]")
                 .ejecuta(controlador::listar);
         registrador.comando("MOSTRAR_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("MOSTRAR_USUARIO[ci: texto]")
+                .uso("MOSTRAR_USUARIO[ci:string]")
                 .ejecuta(controlador::mostrar);
         registrador.comando("ACTUALIZAR_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("ACTUALIZAR_USUARIO[ci: texto, nombre?: texto, apellido?: texto, correo?: correo, "
-                        + "contrasenia?: texto, activo?: booleano]")
+                .uso("ACTUALIZAR_USUARIO[ci:string, nombre?:string, apellido?:string, correo?:string, "
+                        + "contrasenia?:string, activo?:boolean]")
                 .ejecuta(controlador::actualizar);
         registrador.comando("DESACTIVAR_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("DESACTIVAR_USUARIO[ci: texto]")
+                .uso("DESACTIVAR_USUARIO[ci:string]")
                 .ejecuta(controlador::desactivar);
         registrador.comando("LISTAR_ROL")
                 .roles(RolSistema.DIRECTOR)
-                .uso("LISTAR_ROL[*]")
+                .uso("LISTAR_ROL[]")
                 .ejecuta(controlador::listarRoles);
     }
 }

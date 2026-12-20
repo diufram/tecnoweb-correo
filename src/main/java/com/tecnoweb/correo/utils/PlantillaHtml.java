@@ -258,7 +258,7 @@ public class PlantillaHtml {
                                 + ";font-size:14px;'>Envía <code style='background:" + SLATE_100 + ";border:1px solid "
                                 + SLATE_300
                                 + ";padding:2px 6px;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;color:"
-                                + PRIMARY_700 + ";'>AYUDA[*]</code> en el asunto para ver los comandos disponibles.</p>";
+                                + PRIMARY_700 + ";'>HELP[]</code> en el asunto para ver los comandos disponibles.</p>";
                 return envolver(
                                 TITULO_SISTEMA + " - Error",
                                 "No se pudo completar la operación",

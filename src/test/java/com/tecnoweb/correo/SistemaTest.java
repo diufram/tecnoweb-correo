@@ -38,7 +38,7 @@ class SistemaTest {
     void armaElSistemaCompletoYLaAyudaListaLosComandosDelModuloDeUsuario() {
         Sistema sistema = construir("propio");
 
-        Respuesta.Tabla ayuda = (Respuesta.Tabla) sistema.procesador().procesar("AYUDA[*]", "cualquiera@correo.com");
+        Respuesta.Tabla ayuda = (Respuesta.Tabla) sistema.procesador().procesar("HELP[]", "", "cualquiera@correo.com");
 
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("REGISTRAR_SOLICITANTE")));
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("LISTAR_USUARIO")));

@@ -18,7 +18,7 @@ class ValidadorTest {
         assertEquals(7L, v.campo("rol_id", 7L).numero().requerido().minimo(1).valor());
         assertEquals("ana@correo.com", v.campo("correo", "ana@correo.com").correo().requerido().valor());
         assertEquals(true, v.campo("activo", true).booleano().valor());
-        assertEquals(LocalDate.of(2026, 3, 1), v.campo("desde", "2026-03-01").fecha().valor());
+        assertEquals(LocalDate.of(2026, 3, 1), v.campo("desde", LocalDate.of(2026, 3, 1)).fecha().valor());
         assertDoesNotThrow(v::verificar);
     }
 
@@ -92,10 +92,10 @@ class ValidadorTest {
     }
 
     @Test
-    void rechazaUnaFechaQueNoExisteEnElCalendario() {
-        v.campo("desde", "2026-02-30").fecha().valor();
+    void unaFechaEscritaComoTextoEntreComillasSeRechaza() {
+        v.campo("desde", "2026-03-01").fecha().valor();
 
-        assertEquals(1, errores().size());
+        assertEquals(Map.of("desde", "debe ser una fecha válida con formato yyyy-MM-dd"), errores());
     }
 
     @Test
@@ -106,6 +106,16 @@ class ValidadorTest {
         assertEquals(Map.of(
                 "codigo", "debe contener solo números",
                 "placa", "debe tener el formato 123ABC"), errores());
+    }
+
+    @Test
+    void campoSinValorExplicitoLoTomaDelOrigenPorSuNombre() {
+        Validador desdeOrigen = new Validador(Map.of("ci", "1234567", "edad", 20L)::get);
+
+        assertEquals("1234567", desdeOrigen.campo("ci").texto().requerido().valor());
+        assertEquals(20L, desdeOrigen.campo("edad").numero().valor());
+        assertNull(desdeOrigen.campo("apellido").texto().valor());
+        assertDoesNotThrow(desdeOrigen::verificar);
     }
 
     @Test

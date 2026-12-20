@@ -12,9 +12,10 @@ public class ProcesadorDeComandos {
         this.ayuda = new GeneradorDeAyuda(registrador);
     }
 
-    public Respuesta procesar(String asunto, String correoRemitente) {
-        Comando comando = Comando.desde(asunto);
+    public Respuesta procesar(String asunto, String cuerpo, String correoRemitente) {
+        Comando comando = Comando.desde(asunto, cuerpo);
         if (GeneradorDeAyuda.NOMBRE_COMANDO.equalsIgnoreCase(comando.nombre())) {
+            comando.verificarParametros();
             return ayuda.generar();
         }
         ComandoRegistrado registrado = registrador.buscar(comando.nombre());

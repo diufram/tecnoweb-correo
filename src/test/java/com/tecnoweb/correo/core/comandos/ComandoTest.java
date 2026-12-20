@@ -1,124 +1,188 @@
 package com.tecnoweb.correo.core.comandos;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ComandoTest {
-    @Test
-    void comandoSinValoresConEspaciosYPuntoYComa() {
-        Comando dto = Comando.desde("  ayuda  [   ] ; ");
+    private static Comando leer(String asunto) {
+        return Comando.desde(asunto, "");
+    }
 
-        assertEquals("AYUDA", dto.nombre());
-        assertTrue(dto.valores().isEmpty());
+    private static ErrorComando falla(String asunto) {
+        return assertThrows(ErrorComando.class, () -> leer(asunto));
     }
 
     @Test
-    void asteriscoEquivaleAUnComandoSinValores() {
-        Comando dto = Comando.desde(" listar_usuario [ * ] ");
+    void leeUnComandoSinParametros() {
+        Comando comando = leer("  help  [   ] ; ");
 
-        assertEquals("LISTAR_USUARIO", dto.nombre());
-        assertTrue(dto.valores().isEmpty());
+        assertEquals("HELP", comando.nombre());
+        assertTrue(comando.parametros().isEmpty());
     }
 
     @Test
-    void leeTextoEnteroYBooleanoEnElOrdenEscrito() {
-        Comando dto = Comando.desde("REGISTRAR_X[ \"Ana\" , 20, -3, true, FALSE ]");
+    void elNombreSeNormalizaAMayusculasYLasClavesAMinusculas() {
+        Comando comando = leer("list_usuario[ Buscar = \"ana\" ]");
 
-        assertEquals(5, dto.valores().size());
-        assertEquals("Ana", dto.valores().get(0));
-        assertEquals(20L, dto.valores().get(1));
-        assertEquals(-3L, dto.valores().get(2));
-        assertEquals(true, dto.valores().get(3));
-        assertEquals(false, dto.valores().get(4));
+        assertEquals("LIST_USUARIO", comando.nombre());
+        assertEquals("ana", comando.valor("buscar"));
     }
 
     @Test
-    void leeTextoConUtf8ComillasEscapadasYBarra() {
-        Comando dto = Comando.desde(
-                "REGISTRAR_X[\"Acceso y Autenticación\", \"Error \\\"grave\\\", ruta C:\\\\soporte\"]");
+    void leeCadaTipoDeValor() {
+        Comando comando = leer("INSERT_X[nombre=\"Ana\", edad=20, saldo=-3, sla=4.5, activo=true, baja=FALSE, "
+                + "desde=2026-12-01]");
 
-        assertEquals("Acceso y Autenticación", dto.valores().get(0));
-        assertEquals("Error \"grave\", ruta C:\\soporte", dto.valores().get(1));
+        assertEquals("Ana", comando.valor("nombre"));
+        assertEquals(20L, comando.valor("edad"));
+        assertEquals(-3L, comando.valor("saldo"));
+        assertEquals(4.5, comando.valor("sla"));
+        assertEquals(true, comando.valor("activo"));
+        assertEquals(false, comando.valor("baja"));
+        assertEquals(LocalDate.of(2026, 12, 1), comando.valor("desde"));
     }
 
     @Test
-    void lasComasDentroDeUnTextoNoSeparanValores() {
-        Comando dto = Comando.desde("REGISTRAR_X[\"a, b\", 1]");
+    void conservaElOrdenDeLosParametros() {
+        Comando comando = leer("X[b=1, a=2, c=3]");
 
-        assertEquals(2, dto.valores().size());
-        assertEquals("a, b", dto.valores().get(0));
+        assertEquals(List.of("b", "a", "c"), List.copyOf(comando.parametros().keySet()));
     }
 
     @Test
-    void valoresVaciosQuedanComoNulos() {
-        Comando dto = Comando.desde("ACTUALIZAR_USUARIO[2, , \"Paz\", ]");
+    void lasComillasPermitenComasCorchetesYSecuenciasDeEscape() {
+        Comando comando = leer("X[texto=\"a, b] c\", otro=\"dijo \\\"hola\\\" \\\\ fin\"]");
 
-        assertEquals(4, dto.valores().size());
-        assertNull(dto.valores().get(1));
-        assertEquals("Paz", dto.valores().get(2));
-        assertNull(dto.valores().get(3));
+        assertEquals("a, b] c", comando.valor("texto"));
+        assertEquals("dijo \"hola\" \\ fin", comando.valor("otro"));
     }
 
     @Test
-    void rechazaSintaxisIncorrecta() {
-        assertThrows(ErrorComando.class, () -> Comando.desde(""));
-        assertThrows(ErrorComando.class, () -> Comando.desde("hola necesito ayuda"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X \"a\""));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[\"a\""));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[\"a]"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[\"a\" \"b\"]"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[sinComillas]"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[1.5]"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[nombre=\"Ana\"]"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[*, 1]"));
-        assertThrows(ErrorComando.class, () -> Comando.desde("REGISTRAR_X[1] sobra"));
+    void leeListasDeUnSoloTipo() {
+        Comando comando = leer("INSERT_USUARIO[categoria_ids=[1, 3,4], prioridad_codigos=[\"ALTA\",\"MEDIA\"], "
+                + "vacia=[]]");
+
+        assertEquals(List.of(1L, 3L, 4L), comando.valor("categoria_ids"));
+        assertEquals(List.of("ALTA", "MEDIA"), comando.valor("prioridad_codigos"));
+        assertEquals(List.of(), comando.valor("vacia"));
+    }
+
+    @Test
+    void arrobaCuerpoTomaElTextoDelCuerpoDelCorreo() {
+        Comando comando = Comando.desde("INSERT_FAQ[pregunta=\"¿Cómo subo una tarea?\", respuesta=@cuerpo]",
+                "  Entra al curso y pulsa Añadir.  ");
+
+        assertEquals("Entra al curso y pulsa Añadir.", comando.valor("respuesta"));
+    }
+
+    @Test
+    void arrobaCuerpoSinTextoEnElCorreoEsUnError() {
+        ErrorComando error = assertThrows(ErrorComando.class,
+                () -> Comando.desde("INSERT_FAQ[respuesta=@cuerpo]", "   "));
+
+        assertTrue(error.getMessage().contains("@cuerpo"));
+        assertTrue(error.getMessage().contains("no tiene texto"));
+    }
+
+    @Test
+    void unParametroAusenteDevuelveNulo() {
+        assertNull(leer("X[a=1]").valor("b"));
+    }
+
+    @Test
+    void rechazaAsuntosMalFormados() {
+        for (String asunto : List.of("", "hola necesito ayuda", "X", "X[", "X[a=1", "X[a=1]]", "X[a=\"sin cerrar]",
+                "X[a=\"\\q\"]", "X[a=1 b=2]", "X[=1]", "X[a]", "X[a=]", "X[a=,b=1]", "X[a=12abc]", "X[a=1.2.3]",
+                "X[a=2026-02-30]", "X[a=99999999999999999999]", "X[a=nulo]", "X[a=@otra]", "X[a=[1,\"x\"][]")) {
+            assertThrows(ErrorComando.class, () -> leer(asunto), asunto);
+        }
+    }
+
+    @Test
+    void unaClaveRepetidaSeRechaza() {
+        assertEquals("El parámetro 'id' está repetido.", falla("VIEW_X[id=1, id=2]").getMessage());
+    }
+
+    @Test
+    void unaFechaQueNoExisteEnElCalendarioSeRechaza() {
+        assertTrue(falla("X[desde=2026-02-30]").getMessage().contains("Fecha no válida"));
+    }
+
+    @Test
+    void unaListaNoAdmiteFechas() {
+        assertTrue(falla("X[a=[2026-12-01]]").getMessage().contains("no fechas"));
+    }
+
+    @Test
+    void verificarParametrosAceptaLosDefinidosYRechazaLosDemas() {
+        Comando comando = leer("VIEW_CATEGORIA[id=1, color=\"rojo\"]");
+
+        comando.verificarParametros("id", "color");
+        ErrorComando error = assertThrows(ErrorComando.class, () -> comando.verificarParametros("id"));
+
+        assertEquals("El parámetro 'color' no existe en el comando VIEW_CATEGORIA. Parámetros disponibles: id.",
+                error.getMessage());
+    }
+
+    @Test
+    void unComandoSinParametrosDefinidosDiceQueNoLosRecibe() {
+        ErrorComando error = assertThrows(ErrorComando.class,
+                () -> leer("HELP[nombre=\"X\"]").verificarParametros());
+
+        assertEquals("El comando HELP no recibe parámetros.", error.getMessage());
     }
 
     @Test
     void tieneFormatoDevuelveSiElAsuntoEsUnComandoSinLanzarExcepcion() {
-        assertTrue(Comando.tieneFormato("AYUDA[*]"));
-        assertTrue(Comando.tieneFormato("  registrar_solicitante[\"EST\", \"1234567\"]  "));
+        assertTrue(Comando.tieneFormato("HELP[]"));
+        assertTrue(Comando.tieneFormato("  list_usuario[ activo=true ]  "));
+        assertTrue(Comando.tieneFormato("INSERT_FAQ[respuesta=@cuerpo]"));
         assertFalse(Comando.tieneFormato("Oferta de la semana"));
-        assertFalse(Comando.tieneFormato("Re: AYUDA[*]"));
+        assertFalse(Comando.tieneFormato("Re: HELP[]"));
+        assertFalse(Comando.tieneFormato("HELP[*]"));
         assertFalse(Comando.tieneFormato(""));
         assertFalse(Comando.tieneFormato(null));
     }
 
     @Test
     void unTextoLibreExplicaLaFormaEsperadaDelAsunto() {
-        ErrorComando error = assertThrows(ErrorComando.class, () -> Comando.desde("hola necesito ayuda"));
-
-        assertEquals("El asunto debe tener la forma COMANDO[valor, ...]. Envía AYUDA[*] para ver los comandos "
-                + "disponibles.", error.getMessage());
+        assertEquals("El asunto debe tener la forma COMANDO[clave=valor, ...]. Envía HELP[] para ver los comandos "
+                + "disponibles.", falla("hola necesito ayuda").getMessage());
     }
 
     @Test
     void unAsuntoQueNoEmpiezaConElNombreDelComandoDaUnEjemplo() {
-        ErrorComando error = assertThrows(ErrorComando.class, () -> Comando.desde("[*]"));
+        assertEquals("El asunto debe empezar con el nombre del comando, por ejemplo HELP[].",
+                falla("[a=1]").getMessage());
+    }
 
-        assertEquals("El asunto debe empezar con el nombre del comando, por ejemplo AYUDA[*].", error.getMessage());
+    @Test
+    void unParametroSinIgualExplicaLaForma() {
+        assertTrue(falla("X[ci]").getMessage().contains("clave=valor"));
     }
 
     @Test
     void unValorSeguidoDeAlgoInesperadoSugiereRevisarComillasYComas() {
-        ErrorComando error = assertThrows(ErrorComando.class,
-                () -> Comando.desde("REGISTRAR[\"EST,\"1234567\"]"));
+        ErrorComando error = falla("REGISTRAR[ci=\"123\" nombre=\"Ana\"]");
 
         assertTrue(error.getMessage().contains("se esperaba ',' o ']'"));
         assertTrue(error.getMessage().contains("comillas"));
     }
 
     @Test
-    void unNullEscritoAManoExplicaComoOmitirUnCampoOpcional() {
-        ErrorComando error = assertThrows(ErrorComando.class, () -> Comando.desde("ACTUALIZAR[\"1\",null]"));
+    void unParametroSinValorLoDice() {
+        assertEquals("El parámetro 'ci' no tiene valor.", falla("VIEW_X[ci=]").getMessage());
+    }
 
-        assertTrue(error.getMessage().contains("Valor no válido 'null'"));
-        assertTrue(error.getMessage().contains("déjalo vacío"));
+    @Test
+    void unNullEscritoAManoSeRechazaConLosValoresAdmitidos() {
+        assertTrue(falla("UPDATE_X[id=1, nombre=null]").getMessage().contains("Valor no válido 'null'"));
     }
 }
