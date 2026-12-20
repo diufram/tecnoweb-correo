@@ -12,6 +12,8 @@ public class GeneradorDeAyuda {
     private static final List<String> ENCABEZADO = List.of("Comando", "Acceso", "Uso");
     private static final String ACCESO_PUBLICO = "Público";
     private static final String TITULO = "Ayuda de Comandos";
+    private static final String USO_DE_AYUDA = NOMBRE_COMANDO
+            + "[]  (en los demás comandos, los parámetros con ? son opcionales y los demás son obligatorios)";
 
     private final RegistradorDeComandos registrador;
 
@@ -21,7 +23,7 @@ public class GeneradorDeAyuda {
 
     public Respuesta generar() {
         List<List<String>> filas = new ArrayList<>();
-        filas.add(List.of(NOMBRE_COMANDO, ACCESO_PUBLICO, NOMBRE_COMANDO + "[]"));
+        filas.add(List.of(NOMBRE_COMANDO, ACCESO_PUBLICO, USO_DE_AYUDA));
         registrador.listar().forEach(comando -> filas.add(describir(comando)));
         return new Respuesta.Tabla(TITULO, ENCABEZADO, filas);
     }

@@ -4,6 +4,7 @@ import com.tecnoweb.correo.core.database.Db;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -132,6 +133,58 @@ public class Usuario {
 
     public static List<Usuario> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM usuario ORDER BY ci", Usuario::desde);
+    }
+
+    public record Filtro(String rolNombre, Boolean activo, Long categoriaId, String prioridadCodigo, String buscar) {
+    }
+
+    public static List<Usuario> listarFiltrado(Filtro filtro, int limite, int desplazamiento) {
+        List<Object> parametros = new ArrayList<>();
+        String condiciones = condiciones(filtro, parametros);
+        parametros.add(limite);
+        parametros.add(desplazamiento);
+        return Db.consultar("SELECT " + COLUMNAS + " FROM usuario" + condiciones + " ORDER BY ci LIMIT ? OFFSET ?",
+                Usuario::desde, parametros.toArray());
+    }
+
+    public static long contarFiltrado(Filtro filtro) {
+        List<Object> parametros = new ArrayList<>();
+        String condiciones = condiciones(filtro, parametros);
+        return Db.consultarUno("SELECT count(*) FROM usuario" + condiciones, fila -> fila.getLong(1),
+                parametros.toArray()).orElse(0L);
+    }
+
+    public static long contarActivosPorRol(String rolCodigo) {
+        return Db.consultarUno("SELECT count(*) FROM usuario WHERE activo = TRUE AND rol_codigo = ?",
+                fila -> fila.getLong(1), rolCodigo).orElse(0L);
+    }
+
+    private static String condiciones(Filtro filtro, List<Object> parametros) {
+        List<String> condiciones = new ArrayList<>();
+        if (filtro.rolNombre() != null) {
+            condiciones.add("rol_codigo IN (SELECT codigo FROM rol WHERE UPPER(nombre) = UPPER(?))");
+            parametros.add(filtro.rolNombre());
+        }
+        if (filtro.activo() != null) {
+            condiciones.add("activo = ?");
+            parametros.add(filtro.activo());
+        }
+        if (filtro.categoriaId() != null) {
+            condiciones.add("ci IN (SELECT usuario_ci FROM usuario_categoria WHERE categoria_id = ?)");
+            parametros.add(filtro.categoriaId());
+        }
+        if (filtro.prioridadCodigo() != null) {
+            condiciones.add("ci IN (SELECT usuario_ci FROM usuario_prioridad WHERE prioridad_codigo = ?)");
+            parametros.add(filtro.prioridadCodigo());
+        }
+        if (filtro.buscar() != null) {
+            condiciones.add("(LOWER(nombre) LIKE ? OR LOWER(apellido) LIKE ? OR LOWER(ci) LIKE ? OR LOWER(correo) LIKE ?)");
+            String patron = "%" + filtro.buscar().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            for (int i = 0; i < 4; i++) {
+                parametros.add(patron);
+            }
+        }
+        return condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
     }
 
     public static Optional<Usuario> buscarPorCorreo(String correo) {
