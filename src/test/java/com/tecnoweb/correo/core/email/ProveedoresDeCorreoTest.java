@@ -68,6 +68,11 @@ class ProveedoresDeCorreoTest {
             public EnviadorDeCorreo enviador() {
                 return (destinatario, asunto, cuerpo) -> ResultadoEnvio.exito();
             }
+
+            @Override
+            public String correoDelSistema() {
+                return "falso@correo.com";
+            }
         };
         ProveedoresDeCorreo conFalso = new ProveedoresDeCorreo(Map.of("falso", (entorno, log) -> falso));
 

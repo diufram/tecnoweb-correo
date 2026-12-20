@@ -7,8 +7,10 @@ import com.tecnoweb.correo.core.database.ConfiguracionBd;
 import com.tecnoweb.correo.core.database.Db;
 import com.tecnoweb.correo.core.database.ManejadorErrorBd;
 import com.tecnoweb.correo.core.database.MigracionesDeEsquema;
+import com.tecnoweb.correo.core.email.ProcesadorDeCorreo;
 import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
 import com.tecnoweb.correo.core.email.ProveedoresDeCorreo;
+import com.tecnoweb.correo.core.email.ServicioDeCorreo;
 import com.tecnoweb.correo.core.email.gmail.ProveedorGmail;
 import com.tecnoweb.correo.core.email.propio.ProveedorPropio;
 import com.tecnoweb.correo.core.errores.ManejadorDeErrores;
@@ -22,6 +24,7 @@ import com.tecnoweb.correo.core.seguridad.HashContrasenia;
 import com.tecnoweb.correo.modules.usuario.UsuarioComandos;
 import com.tecnoweb.correo.modules.usuario.UsuarioControlador;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
+import com.tecnoweb.correo.utils.PlantillaHtml;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -32,6 +35,7 @@ public record Sistema(
         ProcesadorDeComandos procesador,
         ManejadorDeErrores manejadorDeErrores,
         ProveedorDeCorreo correo,
+        ServicioDeCorreo servicioDeCorreo,
         AsistenteLlm asistente) {
     public static Sistema construir(Function<String, String> entorno, Logger logger) {
         ConfiguracionBd configuracionBd = ConfiguracionBd.desde(entorno);
@@ -47,9 +51,15 @@ public record Sistema(
                 new ManejadorErrorAplicacion(),
                 new ManejadorErrorInesperado()), logger.paraOrigen("ERRORES"));
 
-        return new Sistema(new MigracionesDeEsquema(configuracionBd), conexion, new ProcesadorDeComandos(registrador),
-                manejadorDeErrores, proveedoresDeCorreo().crearElConfigurado(entorno, logger),
-                new ClienteGroq(ConfiguracionGroq.desde(entorno), logger.paraOrigen("GROQ")));
+        ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador);
+        ProveedorDeCorreo correo = proveedoresDeCorreo().crearElConfigurado(entorno, logger);
+        ProcesadorDeCorreo procesadorDeCorreo = new ProcesadorDeCorreo(procesador, manejadorDeErrores,
+                new PlantillaHtml(), correo, logger.paraOrigen("CORREO"));
+        ServicioDeCorreo servicioDeCorreo = new ServicioDeCorreo(correo, procesadorDeCorreo,
+                logger.paraOrigen("CORREO"));
+
+        return new Sistema(new MigracionesDeEsquema(configuracionBd), conexion, procesador, manejadorDeErrores,
+                correo, servicioDeCorreo, new ClienteGroq(ConfiguracionGroq.desde(entorno), logger.paraOrigen("GROQ")));
     }
 
     public static ProveedoresDeCorreo proveedoresDeCorreo() {

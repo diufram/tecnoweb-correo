@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.email.propio;
 
+import com.tecnoweb.correo.core.email.ArmadorDeMensaje;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ResultadoEnvio;
 import com.tecnoweb.correo.core.logging.Logger;
@@ -11,11 +12,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
+import javax.mail.MessagingException;
 
 public class EnviadorSmtp implements EnviadorDeCorreo {
     private static final int TIEMPO_ESPERA_MS = 10_000;
-    private static final int LARGO_LINEA_BASE64 = 76;
     private static final String SALTO = "\r\n";
 
     private static class ErrorPermanenteSmtp extends IOException {
@@ -52,15 +52,26 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
         }
 
         private void leerRespuesta() throws IOException {
-            String respuesta = lector.readLine();
-            if (respuesta == null) {
-                throw new IOException("Conexion cerrada inesperadamente por el servidor SMTP");
+            String respuesta = leerLineaFinal();
+            if (respuesta.startsWith("5")) {
+                throw new ErrorPermanenteSmtp("El servidor SMTP rechazó el envío: " + respuesta);
             }
-            if (respuesta.startsWith("550") || respuesta.startsWith("553") || respuesta.startsWith("501")) {
-                throw new ErrorPermanenteSmtp("Destinatario rechazado: " + respuesta);
-            }
-            if (respuesta.startsWith("4") || respuesta.startsWith("5")) {
+            if (respuesta.startsWith("4")) {
                 throw new IOException("Respuesta de error del servidor SMTP: " + respuesta);
+            }
+        }
+
+        /** Una respuesta SMTP puede tener varias líneas ("250-..."); la última lleva un espacio ("250 ..."). */
+        private String leerLineaFinal() throws IOException {
+            while (true) {
+                String linea = lector.readLine();
+                if (linea == null) {
+                    throw new IOException("Conexion cerrada inesperadamente por el servidor SMTP");
+                }
+                boolean continua = linea.length() > 3 && linea.charAt(3) == '-';
+                if (!continua) {
+                    return linea;
+                }
             }
         }
 
@@ -92,6 +103,7 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
         }
     }
 
+    private final ArmadorDeMensaje armador = new ArmadorDeMensaje();
     private final ConfiguracionServidorPropio configuracion;
     private final Logger logger;
 
@@ -103,13 +115,21 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml) {
         long inicio = System.currentTimeMillis();
+        String datos;
+        try {
+            datos = armador.comoDatosSmtp(armador.armar(configuracion.correo().trim(), destinatario.trim(), asunto,
+                    cuerpoHtml));
+        } catch (MessagingException | IOException ex) {
+            logger.error("No se pudo armar el correo para " + destinatario + ": " + ex.getMessage());
+            return ResultadoEnvio.errorPermanente(ex.getMessage());
+        }
         try (SesionSmtp sesion = new SesionSmtp(logger)) {
             sesion.conectar(configuracion.servidor(), configuracion.puertoSmtp());
             sesion.escribir("HELO " + configuracion.servidor() + SALTO);
             sesion.escribir("MAIL FROM:<" + configuracion.correo() + ">" + SALTO);
             sesion.escribir("RCPT TO:<" + destinatario + ">" + SALTO);
             sesion.escribir("DATA" + SALTO);
-            sesion.escribir(armarMensaje(destinatario, asunto, cuerpoHtml));
+            sesion.escribir(datos);
             logger.informar("Correo enviado a " + destinatario + " en " + (System.currentTimeMillis() - inicio) + "ms");
             return ResultadoEnvio.exito();
         } catch (ErrorPermanenteSmtp ex) {
@@ -126,20 +146,4 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
         }
     }
 
-    private String armarMensaje(String destinatario, String asunto, String cuerpoHtml) {
-        return "From: <" + configuracion.correo().trim() + ">" + SALTO
-                + "To: <" + destinatario.trim() + ">" + SALTO
-                + "MIME-Version: 1.0" + SALTO
-                + "Content-Type: text/html; charset=utf-8" + SALTO
-                + "Content-Transfer-Encoding: base64" + SALTO
-                + "Subject: " + asunto + SALTO
-                + SALTO
-                + codificarBase64Mime(cuerpoHtml.getBytes(StandardCharsets.UTF_8))
-                + SALTO + "." + SALTO;
-    }
-
-    private String codificarBase64Mime(byte[] bytes) {
-        return Base64.getMimeEncoder(LARGO_LINEA_BASE64, SALTO.getBytes(StandardCharsets.US_ASCII))
-                .encodeToString(bytes);
-    }
 }

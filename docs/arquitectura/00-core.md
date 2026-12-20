@@ -75,12 +75,15 @@ Comando.desde -> RegistradorDeComandos.buscar -> rol permitido -> acción del co
 
 - `Comando` es lo que llega en el asunto: `Comando.desde(asunto, cuerpo)` lee `COMANDO[clave=valor, ...]` y lo convierte en un comando con su nombre y sus parámetros tipados (texto, entero, decimal, booleano, fecha, lista; `@cuerpo` toma el texto del correo). `comando.valor("clave")` entrega un parámetro y `comando.verificarParametros(...)` rechaza los que el comando no define. `Comando.tieneFormato(asunto)` responde si el asunto es un comando sin lanzar excepción. La sintaxis completa está en `docs/comandos_globales.md`; por dentro se usa `AnalizadorLexico`, de uso interno del paquete.
 - `ProcesadorDeComandos` busca el comando, comprueba el rol del remitente (consulta `Usuario.buscarPorCorreo`) y ejecuta. `HELP[]` la responde `GeneradorDeAyuda`.
-- Un comando público no exige usuario. Que un usuario esté activo o no lo decide cada servicio, no el procesador.
+- Un comando público no exige usuario. Un comando restringido exige un usuario **activo** con un rol permitido; si está desactivado se responde `ErrorPermiso`.
 
 ## Flujo de un correo
 
 ```
-LectorDeCorreo (POP3/IMAP) -> Comando.desde -> RegistradorDeComandos (¿existe?) -> rol permitido
+Main (planificador, cada MAIL_INTERVALO_SEGUNDOS) -> ServicioDeCorreo.revisarBuzon()
+  -> LectorDeCorreo (POP3/IMAP según MAIL_PROVIDER) -> ProcesadorDeCorreo
+  -> FiltroDeAutomaticos (rebotes, respuestas automáticas, listas, el propio sistema: se descartan sin responder)
+  -> ProcesadorDeComandos: Comando.desde -> RegistradorDeComandos (¿existe?) -> rol permitido
   -> Controlador (valida los campos) -> Servicio (negocio) -> Modelo (BD)
   <- Respuesta <- Servicio <- Controlador
   -> PlantillaHtml (según el tipo de Respuesta) -> EnviadorDeCorreo (SMTP) -> remitente
@@ -92,19 +95,37 @@ El asunto del correo de respuesta es el título de la respuesta (`PlantillaHtml.
 
 Si algo lanza una excepción en cualquier punto, `ManejadorDeErrores` la convierte en el mensaje que se responde.
 
-## email
+## email (patrón Estrategia)
 
-Contratos `LectorDeCorreo` y `EnviadorDeCorreo`, agrupados en `ProveedorDeCorreo`. `LectorJavaMail` concentra la lectura común (entrega el correo y solo lo da por procesado si se guardó; si falló, lo conserva). Qué buzón revisa y cómo marca lo procesado lo decide una `PoliticaDeBuzon`. Cada proveedor aporta su configuración y su forma de conectarse:
+`MAIL_PROVIDER` elige la **estrategia** (`ProveedorDeCorreo`); el flujo es **uno solo** para todas:
+
+```
+                    ┌─ ProveedorGmail:  abre IMAP SSL · marca leído · EnviadorGmail (JavaMail STARTTLS)
+MAIL_PROVIDER ──────┤
+                    └─ ProveedorPropio: abre POP3     · borra       · EnviadorSmtp (sockets)
+
+ServicioDeCorreo ──► lector().leerPendientes ──► ProcesadorDeCorreo ──► enviador().enviar
+   (contexto)              (estrategia)            (común)                (estrategia)
+```
+
+- `ServicioDeCorreo.revisarBuzon()` es lo que ejecuta el planificador de `Main`. Nunca lanza: si una tarea programada lanza, el planificador la cancela.
+- `ProcesadorDeCorreo` decide qué hacer con cada correo, igual para ambos proveedores: descarta los automáticos (`FiltroDeAutomaticos`), ejecuta el comando y responde con el resultado o con el error (`ManejadorDeErrores` + `PlantillaHtml`). Un comando mal escrito **sí** recibe respuesta. Si el error pide reintentar (BD caída) relanza y el correo queda en el buzón; si falla el envío, el correo se da por procesado para no repetir el comando. Recuerda en memoria los últimos 1000 `Message-ID` para no repetir un correo dentro de la misma ejecución.
+- `ArmadorDeMensaje` arma la respuesta igual para ambos (asunto UTF-8 RFC 2047, HTML, `Date`, `Message-ID`). `EnviadorGmail` la envía con `Transport`; `EnviadorSmtp` la escribe por su socket con *dot-stuffing*.
+- `LectorJavaMail` concentra la lectura común; cada `PoliticaDeBuzon` solo dice qué es pendiente y cómo se marca:
 
 | | `propio` | `gmail` |
 |---|---|---|
 | Lectura | POP3 | IMAP con SSL |
-| Qué lee | todos los correos del buzón | solo los no leídos cuyo asunto tiene formato `COMANDO[...]`; el resto no se lee ni se toca |
-| Al procesar | los borra del servidor (`PoliticaBorrarProcesados`) | los marca como leídos y no borra nada (`PoliticaMarcarLeidos`) |
+| Qué lee | todos los correos del buzón | los no leídos **recibidos después de levantar el servicio**; los anteriores no se leen ni se tocan (`GMAIL_SOLO_NUEVOS=false` procesa todos los no leídos) |
+| Al procesar | los borra del servidor (`PoliticaBorrarProcesados`) | los marca como leídos (`PoliticaMarcarLeidos`) |
 | Envío | SMTP por sockets, sin cifrado | SMTP con STARTTLS |
-| Autenticación | usuario y contraseña | contraseña de aplicación (`GMAIL_APP_PASSWORD`) |
+| Autenticación | usuario y contraseña (POP3) | contraseña de aplicación (`GMAIL_APP_PASSWORD`) |
 
-`ProveedoresDeCorreo` recibe las fábricas registradas y elige con `MAIL_PROVIDER`; no conoce los proveedores concretos. `Sistema` es el único sitio que los registra.
+`ProveedoresDeCorreo` recibe las fábricas registradas y elige con `MAIL_PROVIDER`; no conoce los proveedores concretos. `Sistema` es el único sitio que los registra. Agregar un proveedor nuevo es implementar `ProveedorDeCorreo` y registrarlo ahí.
+
+Gmail filtra por hora de arranque en dos pasos: `SEARCH UNSEEN SINCE <día>` en el servidor (IMAP solo compara por día) y luego, en el cliente, la hora exacta de recepción (`INTERNALDATE`) contra el instante en que se construyó `ProveedorGmail`. Al reiniciar, lo que llegó con el servicio apagado se ignora.
+
+Sin cola en base de datos, si el proceso se cae entre ejecutar un comando y cerrar el buzón (POP3 borra recién en `QUIT`), ese correo puede procesarse otra vez al reiniciar.
 
 ## logging
 
@@ -112,4 +133,4 @@ Contratos `LectorDeCorreo` y `EnviadorDeCorreo`, agrupados en `ProveedorDeCorreo
 
 ## Pendiente
 
-- **Cola** de entrada y salida (en memoria con respaldo en `.txt`) y las tareas periódicas que leen el correo y envían las respuestas. Hoy `Main` arma todo y se conecta a la BD, pero no lee correo.
+- Detección de respuestas a hilos de ticket (`In-Reply-To`/`References` ya se guardan en `CorreoRecibido.cabeceras`) y adjuntos, para el CU04.

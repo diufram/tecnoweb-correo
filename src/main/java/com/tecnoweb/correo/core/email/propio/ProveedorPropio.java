@@ -4,6 +4,7 @@ import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ExtractorCorreo;
 import com.tecnoweb.correo.core.email.LectorDeCorreo;
 import com.tecnoweb.correo.core.email.LectorJavaMail;
+import com.tecnoweb.correo.core.email.PoliticaBorrarProcesados;
 import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
 import com.tecnoweb.correo.core.logging.Logger;
 import java.util.Properties;
@@ -17,12 +18,19 @@ public class ProveedorPropio implements ProveedorDeCorreo {
 
     private final LectorDeCorreo lector;
     private final EnviadorDeCorreo enviador;
+    private final String correoDelSistema;
 
     public ProveedorPropio(Function<String, String> entorno, Logger logger) {
         ConfiguracionServidorPropio configuracion = ConfiguracionServidorPropio.desde(entorno);
         this.lector = new LectorJavaMail(() -> abrirPop3(configuracion), new ExtractorCorreo(),
-                logger.paraOrigen("POP3"));
+                logger.paraOrigen("POP3"), new PoliticaBorrarProcesados());
         this.enviador = new EnviadorSmtp(configuracion, logger.paraOrigen("SMTP"));
+        this.correoDelSistema = configuracion.correo();
+    }
+
+    @Override
+    public String correoDelSistema() {
+        return correoDelSistema;
     }
 
     @Override
