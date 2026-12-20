@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.utils;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -72,5 +73,24 @@ class PlantillaHtmlTest {
         String html = plantilla.renderizarError("Falla <grave>");
 
         assertTrue(html.contains("Falla &lt;grave&gt;"));
+    }
+
+    @Test
+    void elAsuntoDeLaRespuestaEsSuTituloYNuncaRepiteElComandoRecibido() {
+        Respuesta registro = new Respuesta.Mensaje("Solicitante Registrado", "listo");
+
+        assertEquals("Mesa de ayuda - Solicitante Registrado", plantilla.asuntoDe(registro));
+        assertEquals("Mesa de ayuda - Error", plantilla.asuntoDeError());
+    }
+
+    @Test
+    void losTextosFijosLlevanSusTildes() {
+        String error = plantilla.renderizarError("Falla");
+        String resultado = plantilla.renderizar(new Respuesta.Mensaje("Titulo", "texto"));
+
+        assertTrue(error.contains("Ocurrió un problema"));
+        assertTrue(error.contains("No se pudo completar la operación"));
+        assertTrue(error.contains("Envía"));
+        assertTrue(resultado.contains("modificación"));
     }
 }

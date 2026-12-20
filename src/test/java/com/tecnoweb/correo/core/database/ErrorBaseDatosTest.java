@@ -2,6 +2,7 @@ package com.tecnoweb.correo.core.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.ConnectException;
@@ -66,6 +67,27 @@ class ErrorBaseDatosTest {
                 assertFalse(tipo.getMensajeParaUsuario().toLowerCase().contains("constraint"));
             }
         }
+    }
+
+    @Test
+    void elLogNoConservaLosDatosDeLaFilaQueElMotorAgregaAlDetalle() {
+        SQLException original = new SQLException("ERROR: null value in column \"nombre\" violates not-null constraint\n"
+                + "  Detail: Failing row contains (5, t, $2a$12$hashSecreto, null).", "23502");
+
+        ErrorBaseDatos error = ErrorBaseDatos.desde(original);
+
+        assertEquals(ErrorBaseDatos.Tipo.DATO_OBLIGATORIO, error.getTipo());
+        assertEquals("23502", ((SQLException) error.getCause()).getSQLState());
+        assertTrue(error.getCause().getMessage().contains("violates not-null constraint"));
+        assertTrue(error.getCause().getMessage().contains("Failing row contains (datos omitidos)"));
+        assertFalse(error.getCause().getMessage().contains("hashSecreto"));
+    }
+
+    @Test
+    void unErrorSinDatosDeFilaConservaSuCausaOriginal() {
+        SQLException original = new SQLException("ERROR: duplicate key value violates unique constraint", "23505");
+
+        assertSame(original, ErrorBaseDatos.desde(original).getCause());
     }
 
     private ErrorBaseDatos.Tipo clasificar(String estadoSql) {
