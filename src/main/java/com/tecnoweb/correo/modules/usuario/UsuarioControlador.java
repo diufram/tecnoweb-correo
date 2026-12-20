@@ -5,9 +5,6 @@ import com.tecnoweb.correo.core.comandos.Respuesta;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
 import com.tecnoweb.correo.core.validacion.Validador;
-import com.tecnoweb.correo.core.validacion.reglas.Longitud;
-import com.tecnoweb.correo.core.validacion.reglas.Obligatorio;
-import com.tecnoweb.correo.core.validacion.reglas.SoloLetras;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,35 +18,36 @@ public class UsuarioControlador {
 
     public Respuesta registrarSolicitante(ComandoLeido comando, String correoRemitente) {
         comando.verificarCantidad(5);
-        Validador validador = new Validador();
-        String rolCodigo = validador.texto("rol_codigo", comando.valor(0), new Obligatorio<>(),
-                new Longitud(1, Rol.CODIGO_MAX));
-        String ci = validador.texto("ci", comando.valor(1), new Obligatorio<>(),
-                new Longitud(Usuario.CI_MIN, Usuario.CI_MAX));
-        String nombre = validador.texto("nombre", comando.valor(2), new Obligatorio<>(),
-                new Longitud(Usuario.NOMBRE_MIN, Usuario.NOMBRE_MAX), new SoloLetras());
-        String apellido = validador.texto("apellido", comando.valor(3), new Obligatorio<>(),
-                new Longitud(Usuario.APELLIDO_MIN, Usuario.APELLIDO_MAX), new SoloLetras());
-        String contrasenia = validador.texto("contrasenia", comando.valor(4), new Obligatorio<>(),
-                new Longitud(Usuario.CONTRASENIA_MIN, Usuario.CONTRASENIA_MAX));
-        validador.verificar();
+        Validador v = new Validador();
+        String rolCodigo = v.campo("rol_codigo", comando.valor(0)).texto().requerido()
+                .minCaracteres(1).maxCaracteres(Rol.CODIGO_MAX).valor();
+        String ci = v.campo("ci", comando.valor(1)).texto().requerido()
+                .minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX).valor();
+        String nombre = v.campo("nombre", comando.valor(2)).texto().requerido()
+                .minCaracteres(Usuario.NOMBRE_MIN).maxCaracteres(Usuario.NOMBRE_MAX).soloLetras().valor();
+        String apellido = v.campo("apellido", comando.valor(3)).texto().requerido()
+                .minCaracteres(Usuario.APELLIDO_MIN).maxCaracteres(Usuario.APELLIDO_MAX).soloLetras().valor();
+        String contrasenia = v.campo("contrasenia", comando.valor(4)).texto().requerido()
+                .minCaracteres(Usuario.CONTRASENIA_MIN).maxCaracteres(Usuario.CONTRASENIA_MAX).valor();
+        v.verificar();
         return detalleDe("Solicitante Registrado",
                 servicio.registrarSolicitante(rolCodigo, ci, nombre, apellido, contrasenia, correoRemitente));
     }
 
     public Respuesta registrarTecnico(ComandoLeido comando, String correoRemitente) {
         comando.verificarCantidad(5);
-        Validador validador = new Validador();
-        String ci = validador.texto("ci", comando.valor(0), new Obligatorio<>(), new Longitud(Usuario.CI_MIN, Usuario.CI_MAX));
-        String nombre = validador.texto("nombre", comando.valor(1), new Obligatorio<>(),
-                new Longitud(Usuario.NOMBRE_MIN, Usuario.NOMBRE_MAX), new SoloLetras());
-        String apellido = validador.texto("apellido", comando.valor(2), new Obligatorio<>(),
-                new Longitud(Usuario.APELLIDO_MIN, Usuario.APELLIDO_MAX), new SoloLetras());
-        String correo = validador.correo("correo", comando.valor(3), new Obligatorio<>(),
-                new Longitud(Usuario.CORREO_MIN, Usuario.CORREO_MAX));
-        String contrasenia = validador.texto("contrasenia", comando.valor(4), new Obligatorio<>(),
-                new Longitud(Usuario.CONTRASENIA_MIN, Usuario.CONTRASENIA_MAX));
-        validador.verificar();
+        Validador v = new Validador();
+        String ci = v.campo("ci", comando.valor(0)).texto().requerido()
+                .minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX).valor();
+        String nombre = v.campo("nombre", comando.valor(1)).texto().requerido()
+                .minCaracteres(Usuario.NOMBRE_MIN).maxCaracteres(Usuario.NOMBRE_MAX).soloLetras().valor();
+        String apellido = v.campo("apellido", comando.valor(2)).texto().requerido()
+                .minCaracteres(Usuario.APELLIDO_MIN).maxCaracteres(Usuario.APELLIDO_MAX).soloLetras().valor();
+        String correo = v.campo("correo", comando.valor(3)).correo().requerido()
+                .minCaracteres(Usuario.CORREO_MIN).maxCaracteres(Usuario.CORREO_MAX).valor();
+        String contrasenia = v.campo("contrasenia", comando.valor(4)).texto().requerido()
+                .minCaracteres(Usuario.CONTRASENIA_MIN).maxCaracteres(Usuario.CONTRASENIA_MAX).valor();
+        v.verificar();
         return detalleDe("Técnico Registrado",
                 servicio.registrarTecnico(ci, nombre, apellido, correo, contrasenia));
     }
@@ -66,19 +64,19 @@ public class UsuarioControlador {
 
     public Respuesta actualizar(ComandoLeido comando, String correoRemitente) {
         comando.verificarCantidad(6);
-        Validador validador = new Validador();
-        String ci = validador.texto("ci", comando.valor(0), new Obligatorio<>(),
-                new Longitud(Usuario.CI_MIN, Usuario.CI_MAX));
-        String nombre = validador.texto("nombre", comando.valor(1),
-                new Longitud(Usuario.NOMBRE_MIN, Usuario.NOMBRE_MAX), new SoloLetras());
-        String apellido = validador.texto("apellido", comando.valor(2),
-                new Longitud(Usuario.APELLIDO_MIN, Usuario.APELLIDO_MAX), new SoloLetras());
-        String correo = validador.correo("correo", comando.valor(3),
-                new Longitud(Usuario.CORREO_MIN, Usuario.CORREO_MAX));
-        String contrasenia = validador.texto("contrasenia", comando.valor(4),
-                new Longitud(Usuario.CONTRASENIA_MIN, Usuario.CONTRASENIA_MAX));
-        Boolean activo = validador.booleano("activo", comando.valor(5));
-        validador.verificar();
+        Validador v = new Validador();
+        String ci = v.campo("ci", comando.valor(0)).texto().requerido()
+                .minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX).valor();
+        String nombre = v.campo("nombre", comando.valor(1)).texto()
+                .minCaracteres(Usuario.NOMBRE_MIN).maxCaracteres(Usuario.NOMBRE_MAX).soloLetras().valor();
+        String apellido = v.campo("apellido", comando.valor(2)).texto()
+                .minCaracteres(Usuario.APELLIDO_MIN).maxCaracteres(Usuario.APELLIDO_MAX).soloLetras().valor();
+        String correo = v.campo("correo", comando.valor(3)).correo()
+                .minCaracteres(Usuario.CORREO_MIN).maxCaracteres(Usuario.CORREO_MAX).valor();
+        String contrasenia = v.campo("contrasenia", comando.valor(4)).texto()
+                .minCaracteres(Usuario.CONTRASENIA_MIN).maxCaracteres(Usuario.CONTRASENIA_MAX).valor();
+        Boolean activo = v.campo("activo", comando.valor(5)).booleano().valor();
+        v.verificar();
         return detalleDe("Usuario Actualizado",
                 servicio.actualizar(ci, nombre, apellido, correo, contrasenia, activo));
     }
@@ -96,10 +94,10 @@ public class UsuarioControlador {
     }
 
     private String leerCi(ComandoLeido comando) {
-        Validador validador = new Validador();
-        String ci = validador.texto("ci", comando.valor(0), new Obligatorio<>(),
-                new Longitud(Usuario.CI_MIN, Usuario.CI_MAX));
-        validador.verificar();
+        Validador v = new Validador();
+        String ci = v.campo("ci", comando.valor(0)).texto().requerido()
+                .minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX).valor();
+        v.verificar();
         return ci;
     }
 
