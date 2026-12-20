@@ -18,7 +18,7 @@ modules/usuario/
 | Servicio | Reglas de negocio ("el correo ya existe"). Llama a los modelos y usa `Db.transaccion(() -> ...)` solo cuando varias escrituras dependen unas de otras. Lanza `ErrorAplicacion` con un mensaje claro. |
 | Modelo | Su tabla, su mapeo y sus consultas, sin reglas de negocio. |
 
-No hay DTO: el controlador recibe un `ComandoLeido` y lee cada campo con `comando.valor(posicion)`.
+No hay DTO: el controlador recibe un `Comando` y lee cada campo con `comando.valor(posicion)`.
 
 ## Declaración de un comando
 
@@ -34,7 +34,7 @@ Con `.publico()` el comando no exige usuario. `uso(...)` es el texto que muestra
 ## Una acción
 
 ```java
-private Respuesta registrarTecnico(ComandoLeido comando, String correoRemitente) {
+private Respuesta registrarTecnico(Comando comando, String correoRemitente) {
     comando.verificarCantidad(4);
     Validador v = new Validador();
     String nombre = v.campo("nombre", comando.valor(0)).texto().requerido()
