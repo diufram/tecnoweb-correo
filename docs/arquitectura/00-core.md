@@ -13,7 +13,7 @@ core/
 ├── seguridad/   RolSistema, HashContrasenia
 ├── errores/     ErrorAplicacion, ManejadorDeErrores, ManejadorDeError, ResultadoManejo, manejadores genéricos
 ├── validacion/  Validador, Campo y campos tipados, Regla, ErrorValidacion, reglas/
-├── comandos/    AnalizadorLexico, RegistradorDeComandos, ProcesadorDeComandos, GeneradorDeAyuda, ...
+├── comandos/    Comando, RegistradorDeComandos, ProcesadorDeComandos, GeneradorDeAyuda, ...
 ├── email/       contratos, lectura compartida y proveedores (propio, gmail)
 ├── llm/         AsistenteLlm, MensajeChat, ConfiguracionGroq, ClienteGroq
 └── logging/     Logger y sus destinos
@@ -25,7 +25,7 @@ utils/           PlantillaHtml
 - `ConexionBd` solo abre y cierra el pool HikariCP con `ConfiguracionBd`. Se crea una vez en `Sistema`; no verifica la base al crearse, así que una base caída da un error de conexión reintentable en la primera consulta.
 - `Db` es la conexión reutilizable que usan los modelos: `consultar`, `consultarUno`, `ejecutar` (con un `Mapeador` de fila a objeto) y `transaccion(() -> ...)`. Se inicia con `Db.iniciar(conexion)`.
 - `Db.transaccion(...)` se usa solo cuando varias escrituras dependen unas de otras: todo modelo consultado dentro participa de la transacción del hilo y se confirma o revierte junto. Fuera de ella cada sentencia se confirma sola.
-- `ErrorBaseDatos` clasifica cualquier fallo de persistencia por su SQLSTATE en un `Tipo`: duplicado, referencia inválida, dato obligatorio, dato largo, dato inválido, conexión, concurrencia, tiempo agotado y desconocido. Cada tipo tiene un mensaje claro para el usuario; los tres últimos de la lista de recuperables se reintentan sin responder.
+- `ErrorBaseDatos` clasifica cualquier fallo de persistencia por su SQLSTATE en un `Tipo`: duplicado, referencia inválida, dato obligatorio, dato largo, dato inválido, conexión, concurrencia, tiempo agotado y desconocido. Cada tipo tiene un mensaje claro para el usuario; el log conserva la causa técnica pero sin los datos de la fila que PostgreSQL agrega al detalle (`Failing row contains (...)`), que pueden incluir contraseñas con hash; los tres últimos de la lista de recuperables se reintentan sin responder.
 - `MigracionesDeEsquema` aplica con Flyway los scripts de `src/main/resources/db/migration`: un archivo por tabla, en orden de dependencias (`V1__crear_rol.sql`, `V2__crear_usuario.sql`, ... `V18__crear_usuario_asignacion.sql`). Los cambios futuros son `V19__...`; nunca se edita un script ya aplicado. Una base que ya tenía el esquema se adopta como versión 18 sin tocar sus datos. `Main` migra al arrancar.
 - `ConsolaBd`: `migrar`, `seed` y `reset --confirm`, ejecutados con `./mvnw exec:java -Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd -Dexec.args="seed"`.
 
@@ -69,31 +69,37 @@ v.verificar();
 Asunto del correo → ejecución del caso de uso:
 
 ```
-AnalizadorLexico -> RegistradorDeComandos.buscar -> rol permitido -> acción del controlador
+Comando.desde -> RegistradorDeComandos.buscar -> rol permitido -> acción del controlador
 ```
 
-- `AnalizadorLexico` lee `COMANDO[v1, v2]` y entrega un `ComandoLeido` con valores tipados (texto, entero, booleano, vacío = `null`).
+- `Comando` es lo que llega en el asunto: `Comando.desde(asunto)` lee `COMANDO[v1, v2]` y lo convierte en un comando con el nombre y los valores tipados; `Comando.tieneFormato(asunto)` responde si el asunto es un comando sin lanzar excepción. Por dentro usa el analizador léxico (`AnalizadorLexico`, de uso interno del paquete) y entrega los valores tipados (texto, entero, booleano, vacío = `null`).
 - `ProcesadorDeComandos` busca el comando, comprueba el rol del remitente (consulta `Usuario.buscarPorCorreo`) y ejecuta. `AYUDA[*]` la responde `GeneradorDeAyuda`.
 - Un comando público no exige usuario. Que un usuario esté activo o no lo decide cada servicio, no el procesador.
 
 ## Flujo de un correo
 
 ```
-LectorDeCorreo (POP3/IMAP) -> AnalizadorLexico -> RegistradorDeComandos (¿existe?) -> rol permitido
+LectorDeCorreo (POP3/IMAP) -> Comando.desde -> RegistradorDeComandos (¿existe?) -> rol permitido
   -> Controlador (valida los campos) -> Servicio (negocio) -> Modelo (BD)
   <- Respuesta <- Servicio <- Controlador
   -> PlantillaHtml (según el tipo de Respuesta) -> EnviadorDeCorreo (SMTP) -> remitente
 ```
 
-`AnalizadorLexico` solo lee el asunto; no interviene en la respuesta. Si algo lanza una excepción en cualquier punto, `ManejadorDeErrores` la convierte en el mensaje que se responde.
+`Comando` es el comando que pidió el usuario (nombre y valores); `ComandoRegistrado`, en cambio, es la definición del comando (roles, uso y acción). La lectura del asunto no interviene en la respuesta.
+
+El asunto del correo de respuesta es el título de la respuesta (`PlantillaHtml.asuntoDe`, por ejemplo «Mesa de ayuda - Solicitante Registrado», o `asuntoDeError`), nunca una copia del comando recibido: el comando puede traer contraseñas y no debe quedar escrito en otro asunto.
+
+Si algo lanza una excepción en cualquier punto, `ManejadorDeErrores` la convierte en el mensaje que se responde.
 
 ## email
 
-Contratos `LectorDeCorreo` y `EnviadorDeCorreo`, agrupados en `ProveedorDeCorreo`. `LectorJavaMail` concentra la lectura común (entrega el correo, lo borra del servidor solo si se guardó, lo conserva si falló). Cada proveedor aporta su configuración y su forma de conectarse:
+Contratos `LectorDeCorreo` y `EnviadorDeCorreo`, agrupados en `ProveedorDeCorreo`. `LectorJavaMail` concentra la lectura común (entrega el correo y solo lo da por procesado si se guardó; si falló, lo conserva). Qué buzón revisa y cómo marca lo procesado lo decide una `PoliticaDeBuzon`. Cada proveedor aporta su configuración y su forma de conectarse:
 
 | | `propio` | `gmail` |
 |---|---|---|
 | Lectura | POP3 | IMAP con SSL |
+| Qué lee | todos los correos del buzón | solo los no leídos cuyo asunto tiene formato `COMANDO[...]`; el resto no se lee ni se toca |
+| Al procesar | los borra del servidor (`PoliticaBorrarProcesados`) | los marca como leídos y no borra nada (`PoliticaMarcarLeidos`) |
 | Envío | SMTP por sockets, sin cifrado | SMTP con STARTTLS |
 | Autenticación | usuario y contraseña | contraseña de aplicación (`GMAIL_APP_PASSWORD`) |
 
