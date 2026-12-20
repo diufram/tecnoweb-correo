@@ -3,7 +3,6 @@ package com.tecnoweb.correo.core.email;
 import com.tecnoweb.correo.core.logging.Logger;
 import java.util.Optional;
 import java.util.function.Consumer;
-import javax.mail.Flags;
 import javax.mail.Folder;
 import javax.mail.Message;
 import javax.mail.MessagingException;
@@ -20,11 +19,18 @@ public class LectorJavaMail implements LectorDeCorreo {
     private final AperturaDeBuzon apertura;
     private final ExtractorCorreo extractor;
     private final Logger logger;
+    private final PoliticaDeBuzon politica;
 
     public LectorJavaMail(AperturaDeBuzon apertura, ExtractorCorreo extractor, Logger logger) {
+        this(apertura, extractor, logger, new PoliticaBorrarProcesados());
+    }
+
+    public LectorJavaMail(AperturaDeBuzon apertura, ExtractorCorreo extractor, Logger logger,
+            PoliticaDeBuzon politica) {
         this.apertura = apertura;
         this.extractor = extractor;
         this.logger = logger;
+        this.politica = politica;
     }
 
     @Override
@@ -35,7 +41,7 @@ public class LectorJavaMail implements LectorDeCorreo {
             almacen = apertura.abrir();
             bandeja = almacen.getFolder(CARPETA_ENTRADA);
             bandeja.open(Folder.READ_WRITE);
-            for (Message mensaje : bandeja.getMessages()) {
+            for (Message mensaje : politica.pendientes(bandeja)) {
                 procesar(mensaje, alRecibir);
             }
         } catch (MessagingException ex) {
@@ -53,7 +59,7 @@ public class LectorJavaMail implements LectorDeCorreo {
             almacen = apertura.abrir();
             bandeja = almacen.getFolder(CARPETA_ENTRADA);
             bandeja.open(Folder.READ_ONLY);
-            return bandeja.getMessageCount();
+            return politica.contarPendientes(bandeja);
         } catch (MessagingException ex) {
             throw new IllegalStateException("No se pudo consultar el buzón: " + ex.getMessage(), ex);
         } finally {
@@ -62,20 +68,9 @@ public class LectorJavaMail implements LectorDeCorreo {
     }
 
     private void procesar(Message mensaje, Consumer<CorreoRecibido> alRecibir) {
-        if (estaBorrado(mensaje)) {
-            return;
-        }
         Optional<CorreoRecibido> correo = leer(mensaje);
         if (correo.isEmpty() || entregar(correo.get(), alRecibir)) {
-            marcarComoBorrado(mensaje);
-        }
-    }
-
-    private boolean estaBorrado(Message mensaje) {
-        try {
-            return mensaje.isSet(Flags.Flag.DELETED);
-        } catch (MessagingException ex) {
-            return false;
+            marcarComoProcesado(mensaje);
         }
     }
 
@@ -105,18 +100,18 @@ public class LectorJavaMail implements LectorDeCorreo {
         }
     }
 
-    private void marcarComoBorrado(Message mensaje) {
+    private void marcarComoProcesado(Message mensaje) {
         try {
-            mensaje.setFlag(Flags.Flag.DELETED, true);
+            politica.marcarComoProcesado(mensaje);
         } catch (MessagingException ex) {
-            logger.advertir("no se pudo marcar el correo como borrado: " + ex.getMessage());
+            logger.advertir("no se pudo marcar el correo como procesado: " + ex.getMessage());
         }
     }
 
     private void cerrar(Folder bandeja, Store almacen) {
         try {
             if (bandeja != null && bandeja.isOpen()) {
-                bandeja.close(true);
+                bandeja.close(politica.confirmarAlCerrar());
             }
             if (almacen != null && almacen.isConnected()) {
                 almacen.close();

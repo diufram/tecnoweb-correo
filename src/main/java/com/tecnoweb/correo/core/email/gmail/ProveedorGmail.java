@@ -1,9 +1,11 @@
 package com.tecnoweb.correo.core.email.gmail;
 
+import com.tecnoweb.correo.core.comandos.Comando;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ExtractorCorreo;
 import com.tecnoweb.correo.core.email.LectorDeCorreo;
 import com.tecnoweb.correo.core.email.LectorJavaMail;
+import com.tecnoweb.correo.core.email.PoliticaMarcarLeidos;
 import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
 import com.tecnoweb.correo.core.logging.Logger;
 import java.util.Properties;
@@ -20,8 +22,9 @@ public class ProveedorGmail implements ProveedorDeCorreo {
 
     public ProveedorGmail(Function<String, String> entorno, Logger logger) {
         ConfiguracionGmail configuracion = ConfiguracionGmail.desde(entorno);
-        this.lector = new LectorJavaMail(() -> abrirImap(configuracion), new ExtractorCorreo(),
-                logger.paraOrigen("GMAIL-IMAP"));
+        ExtractorCorreo extractor = new ExtractorCorreo();
+        this.lector = new LectorJavaMail(() -> abrirImap(configuracion), extractor, logger.paraOrigen("GMAIL-IMAP"),
+                new PoliticaMarcarLeidos(Comando::tieneFormato, extractor));
         this.enviador = new EnviadorGmail(configuracion, logger.paraOrigen("GMAIL-SMTP"));
     }
 
@@ -38,6 +41,7 @@ public class ProveedorGmail implements ProveedorDeCorreo {
     private static Store abrirImap(ConfiguracionGmail configuracion) throws MessagingException {
         Properties propiedades = new Properties();
         propiedades.put("mail.imaps.ssl.enable", "true");
+        propiedades.put("mail.imaps.peek", "true");
         propiedades.put("mail.imaps.connectiontimeout", TIEMPO_ESPERA_MS);
         propiedades.put("mail.imaps.timeout", TIEMPO_ESPERA_MS);
         Store almacen = Session.getInstance(propiedades).getStore("imaps");
