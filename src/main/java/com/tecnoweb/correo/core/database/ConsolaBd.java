@@ -3,6 +3,7 @@ package com.tecnoweb.correo.core.database;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.seeders.DatabaseSeeder;
+import com.tecnoweb.correo.core.seeders.FaqSeeder;
 import com.tecnoweb.correo.core.seeders.RolSeeder;
 import com.tecnoweb.correo.core.seeders.UsuarioSeeder;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
@@ -44,7 +45,7 @@ public class ConsolaBd {
             Db.iniciar(conexion);
             RolSeeder rolSeeder = new RolSeeder(logger);
             UsuarioSeeder usuarioSeeder = new UsuarioSeeder(new HashContrasenia(), logger);
-            new DatabaseSeeder(rolSeeder, usuarioSeeder, logger).sembrarSiNoExiste();
+            new DatabaseSeeder(rolSeeder, usuarioSeeder, new FaqSeeder(logger), logger).sembrarSiNoExiste();
         }
     }
 
