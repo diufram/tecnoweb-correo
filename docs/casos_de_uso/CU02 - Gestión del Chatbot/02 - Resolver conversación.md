@@ -2,12 +2,12 @@
 
 | Campo | Valor |
 |---|---|
-| Caso de uso | CU02 · Widget de Chat en Moodle |
+| Caso de uso | CU02 · Gestión del Chatbot |
 | Comando | `BOT_RESOLVER[conversacion_id]` |
 | Acceso | Público |
 | Actores | Visitante, Docente, Estudiante |
 
-> Diagrama de secuencia: [BOT_RESOLVER](<../../diagramas_secuencia/CU02 - Widget de Chat en Moodle/BOT_RESOLVER.md>)
+> Diagrama de secuencia: [BOT_RESOLVER](<../../diagramas_secuencia/CU02 - Gestión del Chatbot/BOT_RESOLVER.md>)
 
 ## Precondiciones
 

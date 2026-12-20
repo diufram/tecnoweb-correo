@@ -16,13 +16,13 @@ Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial y `
 
 ## Ejecucion
 
-Ejecutar (compilar primero: `exec:java` solo no copia `persistence.xml`):
+Ejecutar (compilar primero: `exec:java` solo no copia los recursos, como los scripts de `db/migration`):
 
 ```bash
 ./mvnw compile exec:java
 ```
 
-Migrar la base de datos (crea o actualiza las tablas a partir de los modelos; no borra datos):
+Migrar la base de datos (aplica con Flyway los scripts de `src/main/resources/db/migration`; no borra datos):
 
 ```bash
 ./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="migrar"
