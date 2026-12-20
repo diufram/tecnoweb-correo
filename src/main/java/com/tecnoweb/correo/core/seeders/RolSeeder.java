@@ -2,16 +2,13 @@ package com.tecnoweb.correo.core.seeders;
 
 import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.models.Rol;
-import com.tecnoweb.correo.core.repositorios.RolRepositorio;
 import com.tecnoweb.correo.core.seguridad.RolSistema;
 import java.util.Arrays;
 
 public class RolSeeder {
-    private final RolRepositorio roles;
     private final Logger logger;
 
-    public RolSeeder(RolRepositorio roles, Logger logger) {
-        this.roles = roles;
+    public RolSeeder(Logger logger) {
         this.logger = logger;
     }
 
@@ -21,7 +18,7 @@ public class RolSeeder {
     }
 
     private boolean sembrar(RolSistema rolSistema) {
-        if (roles.buscarPorCodigo(rolSistema.getCodigo()).isPresent()) {
+        if (Rol.buscarPorCodigo(rolSistema.getCodigo()).isPresent()) {
             return false;
         }
         Rol rol = new Rol();
@@ -29,7 +26,7 @@ public class RolSeeder {
         rol.setNombre(rolSistema.name());
         rol.setDescripcion(rolSistema.getDescripcion());
         rol.setEsInterno(rolSistema.esInterno());
-        roles.crear(rol);
+        rol.crear();
         return true;
     }
 }

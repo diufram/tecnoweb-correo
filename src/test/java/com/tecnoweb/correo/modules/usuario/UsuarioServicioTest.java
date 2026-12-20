@@ -4,45 +4,44 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import com.tecnoweb.correo.core.database.Transacciones;
 import com.tecnoweb.correo.core.errores.ErrorAplicacion;
+import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
-import com.tecnoweb.correo.core.repositorios.RolRepositorio;
-import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
+import com.tecnoweb.correo.core.seeders.RolSeeder;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
+import com.tecnoweb.correo.pruebas.BaseDeDatosDePrueba;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Supplier;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class UsuarioServicioTest {
-    private final Transacciones transacciones = mock(Transacciones.class);
-    private final UsuarioRepositorio usuarios = mock(UsuarioRepositorio.class);
-    private final RolRepositorio roles = mock(RolRepositorio.class);
+    private static BaseDeDatosDePrueba baseDeDatos;
+
     private final HashContrasenia hash = new HashContrasenia();
-    private final UsuarioServicio servicio = new UsuarioServicio(transacciones, usuarios, roles, hash);
+    private final UsuarioServicio servicio = new UsuarioServicio(hash);
+
+    @BeforeAll
+    static void abrirLaBase() {
+        baseDeDatos = BaseDeDatosDePrueba.abrir();
+    }
+
+    @AfterAll
+    static void cerrarLaBase() {
+        baseDeDatos.close();
+    }
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
-    void ejecutarLasTransaccionesEnElMismoHilo() {
-        when(transacciones.ejecutar(any(Supplier.class)))
-                .thenAnswer(invocacion -> ((Supplier<Object>) invocacion.getArgument(0)).get());
-        when(usuarios.crear(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
-        when(usuarios.actualizar(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
+    void dejarSoloLosRoles() {
+        baseDeDatos.limpiar();
+        new RolSeeder(new Logger("TEST", List.of())).sembrarSiNoExiste();
     }
 
     @Test
     void registraUnSolicitanteConElCorreoDelRemitenteYLaContraseniaConHash() {
-        when(roles.buscarPorCodigo("EST")).thenReturn(Optional.of(rol("EST", "ESTUDIANTE", false)));
-
         Usuario creado = servicio.registrarSolicitante("EST", "1234567", "Ana", "Pérez", "clave123", "ana@correo.com");
 
         assertEquals("ana@correo.com", creado.getCorreo());
@@ -52,49 +51,49 @@ class UsuarioServicioTest {
         assertFalse(creado.isSesion());
         assertFalse(creado.getContrasenia().equals("clave123"));
         assertTrue(hash.coincide("clave123", creado.getContrasenia()));
+        assertTrue(Usuario.buscarPorCi("1234567").isPresent());
+    }
+
+    @Test
+    void aceptaElCodigoDeRolSinImportarMayusculas() {
+        Usuario creado = servicio.registrarSolicitante("est", "1234567", "Ana", "Pérez", "clave123", "ana@correo.com");
+
+        assertEquals("EST", creado.getRolCodigo());
     }
 
     @Test
     void rechazaUnRolQueNoEsDeAutorregistroListandoLosPermitidos() {
-        when(roles.buscarPorCodigo("DIR")).thenReturn(Optional.of(rol("DIR", "DIRECTOR", true)));
-        when(roles.listar()).thenReturn(List.of(rol("DIR", "DIRECTOR", true), rol("DOC", "DOCENTE", false),
-                rol("EST", "ESTUDIANTE", false)));
-
         ErrorAplicacion error = assertThrows(ErrorAplicacion.class,
                 () -> servicio.registrarSolicitante("DIR", "1234567", "Ana", "Pérez", "clave123", "ana@correo.com"));
 
-        assertEquals("El rol 'DIR' no es válido. Puedes registrarte como: DOCENTE (DOC), ESTUDIANTE (EST).",
-                error.getMessage());
-        verify(usuarios, never()).crear(any());
+        assertEquals("El rol 'DIR' no es válido. Puedes registrarte como: DOCENTE (DOC), ESTUDIANTE (EST), "
+                + "VISITANTE (VIS).", error.getMessage());
+        assertTrue(Usuario.listar().isEmpty());
     }
 
     @Test
     void rechazaUnCorreoYaRegistrado() {
-        when(roles.buscarPorCodigo("EST")).thenReturn(Optional.of(rol("EST", "ESTUDIANTE", false)));
-        when(usuarios.existePorCorreo("ana@correo.com")).thenReturn(true);
+        registrarEstudiante("1111111", "ana@correo.com");
 
         ErrorAplicacion error = assertThrows(ErrorAplicacion.class,
-                () -> servicio.registrarSolicitante("EST", "1234567", "Ana", "Pérez", "clave123", "ana@correo.com"));
+                () -> servicio.registrarSolicitante("EST", "2222222", "Ana", "Pérez", "clave123", "ana@correo.com"));
 
         assertEquals("El correo 'ana@correo.com' ya está registrado.", error.getMessage());
     }
 
     @Test
     void rechazaUnCiYaRegistrado() {
-        when(roles.buscarPorCodigo("EST")).thenReturn(Optional.of(rol("EST", "ESTUDIANTE", false)));
-        when(usuarios.existePorCi("1234567")).thenReturn(true);
+        registrarEstudiante("1234567", "ana@correo.com");
 
         ErrorAplicacion error = assertThrows(ErrorAplicacion.class,
-                () -> servicio.registrarSolicitante("EST", "1234567", "Ana", "Pérez", "clave123", "ana@correo.com"));
+                () -> servicio.registrarSolicitante("EST", "1234567", "Ana", "Pérez", "clave123", "otra@correo.com"));
 
         assertEquals("El CI '1234567' ya está registrado.", error.getMessage());
-        verify(usuarios, never()).crear(any());
+        assertEquals(1, Usuario.listar().size());
     }
 
     @Test
     void registraUnTecnicoInternoConSesion() {
-        when(roles.buscarPorNombre("TECNICO")).thenReturn(Optional.of(rol("TEC", "TECNICO", true)));
-
         Usuario creado = servicio.registrarTecnico("7654321", "Luis", "Gómez", "luis@correo.com", "clave123");
 
         assertEquals("TECNICO", creado.getRol().getNombre());
@@ -104,7 +103,7 @@ class UsuarioServicioTest {
 
     @Test
     void siFaltaElRolTecnicoEnLaBdPideEjecutarSeed() {
-        when(roles.buscarPorNombre("TECNICO")).thenReturn(Optional.empty());
+        Rol.buscarPorCodigo("TEC").orElseThrow().eliminar();
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> servicio.registrarTecnico("7654321", "Luis", "Gómez", "luis@correo.com", "clave123"));
@@ -114,8 +113,6 @@ class UsuarioServicioTest {
 
     @Test
     void mostrarFallaConUnMensajeClaroSiElUsuarioNoExiste() {
-        when(usuarios.buscarPorCi("999")).thenReturn(Optional.empty());
-
         ErrorAplicacion error = assertThrows(ErrorAplicacion.class, () -> servicio.mostrar("999"));
 
         assertEquals("No existe un usuario con CI 999.", error.getMessage());
@@ -123,9 +120,7 @@ class UsuarioServicioTest {
 
     @Test
     void actualizarCambiaSoloLosCamposEnviados() {
-        Usuario existente = usuario("1234567", "Ana", "Pérez", "ana@correo.com");
-        String hashOriginal = existente.getContrasenia();
-        when(usuarios.buscarPorCi("1234567")).thenReturn(Optional.of(existente));
+        Usuario existente = registrarEstudiante("1234567", "ana@correo.com");
 
         Usuario resultado = servicio.actualizar("1234567", "Anita", null, null, null, false);
 
@@ -133,14 +128,14 @@ class UsuarioServicioTest {
         assertEquals("Pérez", resultado.getApellido());
         assertEquals("ana@correo.com", resultado.getCorreo());
         assertEquals("1234567", resultado.getCi());
-        assertEquals(hashOriginal, resultado.getContrasenia());
+        assertEquals(existente.getContrasenia(), resultado.getContrasenia());
         assertFalse(resultado.isActivo());
+        assertFalse(Usuario.buscarPorCi("1234567").orElseThrow().isActivo());
     }
 
     @Test
     void actualizarGuardaLaNuevaContraseniaConHash() {
-        Usuario existente = usuario("1234567", "Ana", "Pérez", "ana@correo.com");
-        when(usuarios.buscarPorCi("1234567")).thenReturn(Optional.of(existente));
+        registrarEstudiante("1234567", "ana@correo.com");
 
         Usuario resultado = servicio.actualizar("1234567", null, null, null, "nueva-clave", null);
 
@@ -149,48 +144,37 @@ class UsuarioServicioTest {
 
     @Test
     void actualizarRechazaUnCorreoQueYaPerteneceAOtroUsuario() {
-        when(usuarios.buscarPorCi("1234567")).thenReturn(Optional.of(usuario("1234567", "Ana", "Pérez", "ana@correo.com")));
-        when(usuarios.existePorCorreo("luis@correo.com")).thenReturn(true);
+        registrarEstudiante("1234567", "ana@correo.com");
+        registrarEstudiante("7654321", "luis@correo.com");
 
         assertThrows(ErrorAplicacion.class,
                 () -> servicio.actualizar("1234567", null, null, "luis@correo.com", null, null));
-        verify(usuarios, never()).actualizar(any());
+        assertEquals("ana@correo.com", Usuario.buscarPorCi("1234567").orElseThrow().getCorreo());
     }
 
     @Test
     void actualizarPermiteRepetirElMismoCorreoConOtraCapitalizacion() {
-        when(usuarios.buscarPorCi("1234567")).thenReturn(Optional.of(usuario("1234567", "Ana", "Pérez", "ana@correo.com")));
+        registrarEstudiante("1234567", "ana@correo.com");
 
         Usuario resultado = servicio.actualizar("1234567", null, null, "ANA@correo.com", null, null);
 
         assertEquals("ana@correo.com", resultado.getCorreo());
-        verify(usuarios, never()).existePorCorreo(any());
     }
 
     @Test
     void desactivarMarcaAlUsuarioComoInactivo() {
-        when(usuarios.buscarPorCi("1234567")).thenReturn(Optional.of(usuario("1234567", "Ana", "Pérez", "ana@correo.com")));
+        registrarEstudiante("1234567", "ana@correo.com");
 
         assertFalse(servicio.desactivar("1234567").isActivo());
     }
 
-    private Rol rol(String codigo, String nombre, boolean interno) {
-        Rol rol = new Rol();
-        rol.setCodigo(codigo);
-        rol.setNombre(nombre);
-        rol.setEsInterno(interno);
-        return rol;
+    @Test
+    void listaLosRolesDelSistema() {
+        assertEquals(List.of("DIR", "DOC", "EST", "TEC", "VIS"),
+                servicio.listarRoles().stream().map(Rol::getCodigo).toList());
     }
 
-    private Usuario usuario(String ci, String nombre, String apellido, String correo) {
-        Usuario usuario = new Usuario();
-        usuario.setCi(ci);
-        usuario.setNombre(nombre);
-        usuario.setApellido(apellido);
-        usuario.setCorreo(correo);
-        usuario.setContrasenia(hash.hashear("clave-original"));
-        usuario.setActivo(true);
-        usuario.setRol(rol("EST", "ESTUDIANTE", false));
-        return usuario;
+    private Usuario registrarEstudiante(String ci, String correo) {
+        return servicio.registrarSolicitante("EST", ci, "Ana", "Pérez", "clave123", correo);
     }
 }

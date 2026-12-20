@@ -1,16 +1,14 @@
 package com.tecnoweb.correo.core.comandos;
 
 import com.tecnoweb.correo.core.comandos.RegistradorDeComandos.ComandoRegistrado;
-import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
+import com.tecnoweb.correo.core.models.Usuario;
 
 public class ProcesadorDeComandos {
     private final RegistradorDeComandos registrador;
-    private final UsuarioRepositorio usuarios;
     private final GeneradorDeAyuda ayuda;
 
-    public ProcesadorDeComandos(RegistradorDeComandos registrador, UsuarioRepositorio usuarios) {
+    public ProcesadorDeComandos(RegistradorDeComandos registrador) {
         this.registrador = registrador;
-        this.usuarios = usuarios;
         this.ayuda = new GeneradorDeAyuda(registrador);
     }
 
@@ -28,7 +26,7 @@ public class ProcesadorDeComandos {
         if (comando.publico()) {
             return;
         }
-        boolean permitido = usuarios.buscarPorCorreo(correoRemitente)
+        boolean permitido = Usuario.buscarPorCorreo(correoRemitente)
                 .map(usuario -> comando.permite(usuario.getRol().getNombre()))
                 .orElse(false);
         if (!permitido) {

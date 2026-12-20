@@ -15,7 +15,7 @@ public class Main {
         logger.informar("Iniciando el sistema de mesa de ayuda por correo");
 
         sistema = Sistema.construir(Dotenv.configure().ignoreIfMissing().load()::get, logger);
-        sistema.conexion().conectar();
+        sistema.migraciones().aplicar();
         Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
         logger.exito("Sistema listo. La lectura periódica del correo se activará con la cola.");

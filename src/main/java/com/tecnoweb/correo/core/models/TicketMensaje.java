@@ -1,62 +1,26 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.Check;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "ticket_mensaje")
-@Check(constraints = "(tipo_emisor = 'SOPORTE' AND canal_origen = 'WEB') OR (tipo_emisor = 'CLIENTE' AND canal_origen = 'EMAIL')")
 public class TicketMensaje {
-    public static final int TIPO_EMISOR_MAX = 20;
-    public static final int CANAL_ORIGEN_MAX = 20;
-    public static final int REMITENTE_CORREO_MAX = 150;
-    public static final int REMITENTE_NOMBRE_MAX = 150;
+    private static final String COLUMNAS = "id, ticket_codigo, usuario_ci, tipo_emisor, canal_origen, remitente_correo, remitente_nombre, cuerpo_mensaje, fecha_creacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ticket_codigo", nullable = false)
+    private String ticketCodigo;
     private Ticket ticket;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = true)
-    @JoinColumn(name = "usuario_ci", nullable = true)
+    private String usuarioCi;
     private Usuario usuario;
-
-    @Column(name = "tipo_emisor", nullable = false, length = TIPO_EMISOR_MAX)
     private String tipoEmisor;
-
-    @Column(name = "canal_origen", nullable = false, length = CANAL_ORIGEN_MAX)
     private String canalOrigen;
-
-    @Column(name = "remitente_correo", nullable = false, length = REMITENTE_CORREO_MAX)
     private String remitenteCorreo;
-
-    @Column(name = "remitente_nombre", length = REMITENTE_NOMBRE_MAX)
     private String remitenteNombre;
-
-    @Column(name = "cuerpo_mensaje", nullable = false, columnDefinition = "TEXT")
     private String cuerpoMensaje;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-    }
 
     public Long getId() {
         return id;
@@ -66,20 +30,46 @@ public class TicketMensaje {
         this.id = id;
     }
 
+    public String getTicketCodigo() {
+        return ticketCodigo;
+    }
+
+    public void setTicketCodigo(String ticketCodigo) {
+        this.ticketCodigo = ticketCodigo;
+        this.ticket = null;
+    }
+
     public Ticket getTicket() {
+        if (ticket == null && ticketCodigo != null) {
+            ticket = Ticket.buscarPorCodigo(ticketCodigo).orElse(null);
+        }
         return ticket;
     }
 
     public void setTicket(Ticket ticket) {
         this.ticket = ticket;
+        this.ticketCodigo = ticket == null ? null : ticket.getCodigo();
+    }
+
+    public String getUsuarioCi() {
+        return usuarioCi;
+    }
+
+    public void setUsuarioCi(String usuarioCi) {
+        this.usuarioCi = usuarioCi;
+        this.usuario = null;
     }
 
     public Usuario getUsuario() {
+        if (usuario == null && usuarioCi != null) {
+            usuario = Usuario.buscarPorCi(usuarioCi).orElse(null);
+        }
         return usuario;
     }
 
     public void setUsuario(Usuario usuario) {
         this.usuario = usuario;
+        this.usuarioCi = usuario == null ? null : usuario.getCi();
     }
 
     public String getTipoEmisor() {
@@ -124,5 +114,65 @@ public class TicketMensaje {
 
     public OffsetDateTime getFechaCreacion() {
         return fechaCreacion;
+    }
+
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
+    public static Optional<TicketMensaje> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_mensaje WHERE id = ?", TicketMensaje::desde, id);
+    }
+
+    public static List<TicketMensaje> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_mensaje ORDER BY id", TicketMensaje::desde);
+    }
+
+    public TicketMensaje crear() {
+        return Db.consultarUno(
+                "INSERT INTO ticket_mensaje (ticket_codigo, usuario_ci, tipo_emisor, canal_origen, remitente_correo, remitente_nombre, cuerpo_mensaje, fecha_creacion) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, now()) RETURNING " + COLUMNAS,
+                TicketMensaje::desde,
+                ticketCodigo,
+                usuarioCi,
+                tipoEmisor,
+                canalOrigen,
+                remitenteCorreo,
+                remitenteNombre,
+                cuerpoMensaje)
+                .orElseThrow();
+    }
+
+    public TicketMensaje actualizar() {
+        return Db.consultarUno(
+                "UPDATE ticket_mensaje SET ticket_codigo = ?, usuario_ci = ?, tipo_emisor = ?, canal_origen = ?, remitente_correo = ?, remitente_nombre = ?, cuerpo_mensaje = ? WHERE id = ? RETURNING " + COLUMNAS,
+                TicketMensaje::desde,
+                ticketCodigo,
+                usuarioCi,
+                tipoEmisor,
+                canalOrigen,
+                remitenteCorreo,
+                remitenteNombre,
+                cuerpoMensaje,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe TicketMensaje para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM ticket_mensaje WHERE id = ?", id) > 0;
+    }
+
+    private static TicketMensaje desde(ResultSet fila) throws SQLException {
+        TicketMensaje ticketMensaje = new TicketMensaje();
+        ticketMensaje.setId(fila.getObject("id", Long.class));
+        ticketMensaje.setTicketCodigo(fila.getString("ticket_codigo"));
+        ticketMensaje.setUsuarioCi(fila.getString("usuario_ci"));
+        ticketMensaje.setTipoEmisor(fila.getString("tipo_emisor"));
+        ticketMensaje.setCanalOrigen(fila.getString("canal_origen"));
+        ticketMensaje.setRemitenteCorreo(fila.getString("remitente_correo"));
+        ticketMensaje.setRemitenteNombre(fila.getString("remitente_nombre"));
+        ticketMensaje.setCuerpoMensaje(fila.getString("cuerpo_mensaje"));
+        ticketMensaje.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        return ticketMensaje;
     }
 }

@@ -21,12 +21,7 @@ public class PlantillaHtml {
 
         private static final String SUCCESS_100 = "#d1fae5";
         private static final String SUCCESS_800 = "#065f46";
-
-        private static final String WARNING_50 = "#fffbeb";
         private static final String WARNING_100 = "#fef3c7";
-        private static final String WARNING_200 = "#fde68a";
-        private static final String WARNING_600 = "#d97706";
-        private static final String WARNING_700 = "#b45309";
         private static final String WARNING_800 = "#92400e";
 
         private static final String DANGER_50 = "#fef2f2";

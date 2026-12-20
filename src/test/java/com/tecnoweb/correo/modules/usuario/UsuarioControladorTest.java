@@ -14,25 +14,40 @@ import com.tecnoweb.correo.core.comandos.ErrorPermiso;
 import com.tecnoweb.correo.core.comandos.ProcesadorDeComandos;
 import com.tecnoweb.correo.core.comandos.RegistradorDeComandos;
 import com.tecnoweb.correo.core.comandos.Respuesta;
+import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
-import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
+import com.tecnoweb.correo.core.seeders.RolSeeder;
+import com.tecnoweb.correo.pruebas.BaseDeDatosDePrueba;
 import com.tecnoweb.correo.core.validacion.ErrorValidacion;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class UsuarioControladorTest {
+    private static BaseDeDatosDePrueba baseDeDatos;
+
+    @BeforeAll
+    static void abrirLaBaseConDosUsuarios() {
+        baseDeDatos = BaseDeDatosDePrueba.abrir();
+        new RolSeeder(new Logger("TEST", List.of())).sembrarSiNoExiste();
+        crearUsuario("1111111", "director@correo.com", "DIR");
+        crearUsuario("2222222", "docente@correo.com", "DOC");
+    }
+
+    @AfterAll
+    static void cerrarLaBase() {
+        baseDeDatos.close();
+    }
+
     private final UsuarioServicio servicio = mock(UsuarioServicio.class);
-    private final UsuarioRepositorio repositorio = mock(UsuarioRepositorio.class);
     private final RegistradorDeComandos registrador = new RegistradorDeComandos();
-    private final ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador, repositorio);
+    private final ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador);
 
     UsuarioControladorTest() {
         registrador.registrar(new UsuarioComandos(new UsuarioControlador(servicio)));
-        when(repositorio.buscarPorCorreo("director@correo.com")).thenReturn(Optional.of(conRol("DIRECTOR")));
-        when(repositorio.buscarPorCorreo("docente@correo.com")).thenReturn(Optional.of(conRol("DOCENTE")));
     }
 
     @Test
@@ -170,10 +185,13 @@ class UsuarioControladorTest {
         return usuario;
     }
 
-    private Usuario conRol(String nombreRol) {
+    private static void crearUsuario(String ci, String correo, String codigoDeRol) {
         Usuario usuario = new Usuario();
-        usuario.setRol(rol(nombreRol));
-        return usuario;
+        usuario.setCi(ci);
+        usuario.setCorreo(correo);
+        usuario.setNombre("Nombre");
+        usuario.setRol(Rol.buscarPorCodigo(codigoDeRol).orElseThrow());
+        usuario.crear();
     }
 
     private Rol rol(String nombre) {
