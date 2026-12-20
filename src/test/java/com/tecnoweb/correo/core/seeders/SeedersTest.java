@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tecnoweb.correo.core.logging.Logger;
+import com.tecnoweb.correo.core.models.Faq;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
@@ -90,6 +91,52 @@ class SeedersTest {
                 () -> new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste());
 
         assertTrue(error.getMessage().contains("RolSeeder"));
+    }
+
+    @Test
+    void elSeederDeFaqInsertaLasPreguntasFrecuentesDelDirector() {
+        sembrarRolesYUsuarios();
+
+        new FaqSeeder(logger).sembrarSiNoExiste();
+
+        List<Faq> faqs = Faq.listar();
+        assertEquals(5, faqs.size());
+        assertTrue(faqs.stream().allMatch(Faq::isActivo));
+        assertTrue(faqs.stream().allMatch(faq -> "0000001".equals(faq.getUsuarioCi())));
+        assertTrue(faqs.stream().anyMatch(faq -> faq.getPregunta().equals("Olvidé mi contraseña")));
+    }
+
+    @Test
+    void elSeederDeFaqNoDuplicaLasQueYaExisten() {
+        sembrarRolesYUsuarios();
+        new FaqSeeder(logger).sembrarSiNoExiste();
+
+        new FaqSeeder(logger).sembrarSiNoExiste();
+
+        assertEquals(5, Faq.listar().size());
+    }
+
+    @Test
+    void elSeederDeFaqFallaConUnMensajeClaroSiNoHayDirector() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> new FaqSeeder(logger).sembrarSiNoExiste());
+
+        assertTrue(error.getMessage().contains("UsuarioSeeder"));
+    }
+
+    @Test
+    void elSeederGeneralSiembraRolesUsuariosYFaq() {
+        new DatabaseSeeder(new RolSeeder(logger), new UsuarioSeeder(new HashContrasenia(), logger),
+                new FaqSeeder(logger), logger).sembrarSiNoExiste();
+
+        assertEquals(5, Rol.listar().size());
+        assertEquals(3, Usuario.listar().size());
+        assertEquals(5, Faq.listar().size());
+    }
+
+    private void sembrarRolesYUsuarios() {
+        new RolSeeder(logger).sembrarSiNoExiste();
+        new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
     }
 
     private void crearRol(String codigo, String nombre) {
