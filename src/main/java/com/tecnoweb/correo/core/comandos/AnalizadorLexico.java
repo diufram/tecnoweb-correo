@@ -4,11 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public final class AnalizadorLexico {
+final class AnalizadorLexico {
+    private static final String FORMA_ESPERADA = "El asunto debe tener la forma COMANDO[valor, ...]. "
+            + "Envía AYUDA[*] para ver los comandos disponibles.";
+    private static final String COMO_OMITIR_UN_CAMPO = "Para omitir un campo opcional déjalo vacío, "
+            + "por ejemplo COMANDO[\"a\",,\"c\"].";
+
     private AnalizadorLexico() {
     }
 
-    public static ComandoLeido leer(String asunto) {
+    static Comando leer(String asunto) {
         if (asunto == null || asunto.isBlank()) {
             throw new ErrorComando("El asunto está vacío. Se esperaba COMANDO[valor, ...] o AYUDA[*].");
         }
@@ -23,20 +28,22 @@ public final class AnalizadorLexico {
             this.texto = texto;
         }
 
-        ComandoLeido leerComando() {
+        Comando leerComando() {
             saltarEspacios();
             String nombre = leerNombre();
             saltarEspacios();
-            esperar('[');
+            if (!consumir('[')) {
+                throw new ErrorComando(FORMA_ESPERADA);
+            }
             List<Object> valores = leerValores(nombre);
             leerFinal();
-            return new ComandoLeido(nombre, valores);
+            return new Comando(nombre, valores);
         }
 
         private String leerNombre() {
             int inicio = posicion;
             if (posicion >= texto.length() || !esLetra(texto.charAt(posicion))) {
-                throw new ErrorComando("El comando debe empezar con una letra en la posición " + posicion + ".");
+                throw new ErrorComando("El asunto debe empezar con el nombre del comando, por ejemplo AYUDA[*].");
             }
             while (posicion < texto.length() && esCaracterDeNombre(texto.charAt(posicion))) {
                 posicion++;
@@ -65,8 +72,9 @@ public final class AnalizadorLexico {
                     return valores;
                 }
                 if (delimitador != ',') {
-                    throw new ErrorComando("Se esperaba ',' o ']' después del valor " + valores.size()
-                            + " en la posición " + (posicion - 1) + ", pero se encontró '" + delimitador + "'.");
+                    throw new ErrorComando("Después del valor " + valores.size() + " se esperaba ',' o ']' y se "
+                            + "encontró '" + delimitador + "' (posición " + (posicion - 1) + "). Revisa que cada "
+                            + "texto tenga sus comillas y que los valores estén separados por comas.");
                 }
             }
         }
@@ -152,7 +160,7 @@ public final class AnalizadorLexico {
                 return Boolean.valueOf(palabra);
             }
             throw new ErrorComando("Valor no válido '" + texto.substring(inicio, posicion) + "' en la posición "
-                    + inicio + ". Los textos van entre comillas \"...\".");
+                    + inicio + ". Los textos van entre comillas \"...\". " + COMO_OMITIR_UN_CAMPO);
         }
 
         private void leerFinal() {

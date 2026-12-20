@@ -13,13 +13,13 @@ public class ProcesadorDeComandos {
     }
 
     public Respuesta procesar(String asunto, String correoRemitente) {
-        ComandoLeido leido = AnalizadorLexico.leer(asunto);
-        if (GeneradorDeAyuda.NOMBRE_COMANDO.equalsIgnoreCase(leido.nombre())) {
+        Comando comando = Comando.desde(asunto);
+        if (GeneradorDeAyuda.NOMBRE_COMANDO.equalsIgnoreCase(comando.nombre())) {
             return ayuda.generar();
         }
-        ComandoRegistrado comando = registrador.buscar(leido.nombre());
-        verificarRol(comando, correoRemitente);
-        return comando.accion().ejecutar(leido, correoRemitente);
+        ComandoRegistrado registrado = registrador.buscar(comando.nombre());
+        verificarRol(registrado, correoRemitente);
+        return registrado.accion().ejecutar(comando, correoRemitente);
     }
 
     private void verificarRol(ComandoRegistrado comando, String correoRemitente) {

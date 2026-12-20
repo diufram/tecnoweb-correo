@@ -1,6 +1,6 @@
 package com.tecnoweb.correo.modules.usuario;
 
-import com.tecnoweb.correo.core.comandos.ComandoLeido;
+import com.tecnoweb.correo.core.comandos.Comando;
 import com.tecnoweb.correo.core.comandos.Respuesta;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
@@ -16,7 +16,7 @@ public class UsuarioControlador {
         this.servicio = servicio;
     }
 
-    public Respuesta registrarSolicitante(ComandoLeido comando, String correoRemitente) {
+    public Respuesta registrarSolicitante(Comando comando, String correoRemitente) {
         comando.verificarCantidad(5);
         Validador v = new Validador();
         String rolCodigo = v.campo("rol_codigo", comando.valor(0)).texto().requerido()
@@ -34,7 +34,7 @@ public class UsuarioControlador {
                 servicio.registrarSolicitante(rolCodigo, ci, nombre, apellido, contrasenia, correoRemitente));
     }
 
-    public Respuesta registrarTecnico(ComandoLeido comando, String correoRemitente) {
+    public Respuesta registrarTecnico(Comando comando, String correoRemitente) {
         comando.verificarCantidad(5);
         Validador v = new Validador();
         String ci = v.campo("ci", comando.valor(0)).texto().requerido()
@@ -52,17 +52,17 @@ public class UsuarioControlador {
                 servicio.registrarTecnico(ci, nombre, apellido, correo, contrasenia));
     }
 
-    public Respuesta listar(ComandoLeido comando, String correoRemitente) {
+    public Respuesta listar(Comando comando, String correoRemitente) {
         comando.verificarCantidad(0);
         return tablaDeUsuarios("Usuarios", servicio.listar());
     }
 
-    public Respuesta mostrar(ComandoLeido comando, String correoRemitente) {
+    public Respuesta mostrar(Comando comando, String correoRemitente) {
         comando.verificarCantidad(1);
         return detalleDe("Usuario", servicio.mostrar(leerCi(comando)));
     }
 
-    public Respuesta actualizar(ComandoLeido comando, String correoRemitente) {
+    public Respuesta actualizar(Comando comando, String correoRemitente) {
         comando.verificarCantidad(6);
         Validador v = new Validador();
         String ci = v.campo("ci", comando.valor(0)).texto().requerido()
@@ -81,19 +81,19 @@ public class UsuarioControlador {
                 servicio.actualizar(ci, nombre, apellido, correo, contrasenia, activo));
     }
 
-    public Respuesta desactivar(ComandoLeido comando, String correoRemitente) {
+    public Respuesta desactivar(Comando comando, String correoRemitente) {
         comando.verificarCantidad(1);
         Usuario usuario = servicio.desactivar(leerCi(comando));
         return new Respuesta.Mensaje("Usuario Desactivado", "El usuario " + usuario.getNombre() + " "
                 + usuario.getApellido() + " (" + usuario.getCorreo() + ") fue desactivado.");
     }
 
-    public Respuesta listarRoles(ComandoLeido comando, String correoRemitente) {
+    public Respuesta listarRoles(Comando comando, String correoRemitente) {
         comando.verificarCantidad(0);
         return tablaDeRoles("Roles", servicio.listarRoles());
     }
 
-    private String leerCi(ComandoLeido comando) {
+    private String leerCi(Comando comando) {
         Validador v = new Validador();
         String ci = v.campo("ci", comando.valor(0)).texto().requerido()
                 .minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX).valor();
