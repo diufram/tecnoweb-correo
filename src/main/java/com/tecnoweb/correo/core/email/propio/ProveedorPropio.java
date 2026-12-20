@@ -14,8 +14,6 @@ import javax.mail.Session;
 import javax.mail.Store;
 
 public class ProveedorPropio implements ProveedorDeCorreo {
-    private static final String TIEMPO_ESPERA_MS = "10000";
-
     private final LectorDeCorreo lector;
     private final EnviadorDeCorreo enviador;
     private final String correoDelSistema;
@@ -45,8 +43,9 @@ public class ProveedorPropio implements ProveedorDeCorreo {
 
     private static Store abrirPop3(ConfiguracionServidorPropio configuracion) throws MessagingException {
         Properties propiedades = new Properties();
-        propiedades.put("mail.pop3.connectiontimeout", TIEMPO_ESPERA_MS);
-        propiedades.put("mail.pop3.timeout", TIEMPO_ESPERA_MS);
+        String tiempoDeEspera = String.valueOf(configuracion.tiempoEsperaMs());
+        propiedades.put("mail.pop3.connectiontimeout", tiempoDeEspera);
+        propiedades.put("mail.pop3.timeout", tiempoDeEspera);
         Store almacen = Session.getInstance(propiedades).getStore("pop3");
         almacen.connect(configuracion.servidor(), configuracion.puertoPop3(), configuracion.usuario(),
                 configuracion.contrasenia());

@@ -27,7 +27,7 @@ public class UsuarioServicio {
     }
 
     public record DatosActualizacion(String nombre, String apellido, String correo, String rol, Boolean activo,
-            boolean reiniciarContrasenia, List<Long> categoriaIds, List<String> prioridadCodigos) {
+            List<Long> categoriaIds, List<String> prioridadCodigos) {
     }
 
     public Pagina listar(Usuario.Filtro filtro, int pagina, int limite) {
@@ -49,10 +49,10 @@ public class UsuarioServicio {
         return new Competencias(UsuarioCategoria.listarPorUsuario(ci), UsuarioPrioridad.listarPorUsuario(ci));
     }
 
-    public Usuario insertar(String ci, String nombre, String apellido, String correo, String nombreDeRol,
+    public Usuario insertar(String ci, String nombre, String apellido, String correo, String codigoDeRol,
             List<Long> categoriaIds, List<String> prioridadCodigos) {
         return Db.transaccion(() -> {
-            Rol rol = buscarRol(nombreDeRol);
+            Rol rol = buscarRol(codigoDeRol);
             exigirCiLibre(ci);
             exigirCorreoLibre(correo);
             exigirCompetenciasPermitidas(rol, categoriaIds, prioridadCodigos);
@@ -113,9 +113,6 @@ public class UsuarioServicio {
                     reemplazarCategorias(ci, List.of());
                     reemplazarPrioridades(ci, List.of());
                 }
-            }
-            if (datos.reiniciarContrasenia()) {
-                usuario.setContrasenia(rolNuevo.isEsInterno() ? "" : null);
             }
             Usuario actualizado = usuario.actualizar();
             reemplazarCategorias(ci, datos.categoriaIds());
@@ -271,9 +268,9 @@ public class UsuarioServicio {
         }
     }
 
-    private Rol buscarRol(String nombre) {
-        return Rol.buscarPorNombre(nombre.toUpperCase())
-                .orElseThrow(() -> new ErrorAplicacion("El rol '" + nombre
+    private Rol buscarRol(String codigo) {
+        return Rol.buscarPorCodigo(codigo.toUpperCase())
+                .orElseThrow(() -> new ErrorAplicacion("El rol '" + codigo
                         + "' no existe. Usa LIST_ROL[] para ver los roles."));
     }
 }
