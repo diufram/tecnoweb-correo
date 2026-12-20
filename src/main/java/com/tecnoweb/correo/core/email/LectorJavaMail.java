@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.email;
 
 import com.tecnoweb.correo.core.logging.Logger;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javax.mail.Folder;
@@ -14,12 +15,20 @@ public class LectorJavaMail implements LectorDeCorreo {
         Store abrir() throws MessagingException;
     }
 
+    /** Decide qué carpetas del buzón se revisan. */
+    @FunctionalInterface
+    public interface Carpetas {
+        List<String> de(Store almacen) throws MessagingException;
+    }
+
     private static final String CARPETA_ENTRADA = "INBOX";
+    private static final Carpetas SOLO_ENTRADA = almacen -> List.of(CARPETA_ENTRADA);
 
     private final AperturaDeBuzon apertura;
     private final ExtractorCorreo extractor;
     private final Logger logger;
     private final PoliticaDeBuzon politica;
+    private final Carpetas carpetas;
 
     public LectorJavaMail(AperturaDeBuzon apertura, ExtractorCorreo extractor, Logger logger) {
         this(apertura, extractor, logger, new PoliticaBorrarProcesados());
@@ -27,43 +36,102 @@ public class LectorJavaMail implements LectorDeCorreo {
 
     public LectorJavaMail(AperturaDeBuzon apertura, ExtractorCorreo extractor, Logger logger,
             PoliticaDeBuzon politica) {
+        this(apertura, extractor, logger, politica, SOLO_ENTRADA);
+    }
+
+    public LectorJavaMail(AperturaDeBuzon apertura, ExtractorCorreo extractor, Logger logger,
+            PoliticaDeBuzon politica, Carpetas carpetas) {
         this.apertura = apertura;
         this.extractor = extractor;
         this.logger = logger;
         this.politica = politica;
+        this.carpetas = carpetas;
     }
 
     @Override
     public void leerPendientes(Consumer<CorreoRecibido> alRecibir) {
-        Store almacen = null;
-        Folder bandeja = null;
+        Store almacen;
         try {
             almacen = apertura.abrir();
-            bandeja = almacen.getFolder(CARPETA_ENTRADA);
-            bandeja.open(Folder.READ_WRITE);
-            for (Message mensaje : politica.pendientes(bandeja)) {
-                procesar(mensaje, alRecibir);
+        } catch (MessagingException ex) {
+            logger.advertir("No se pudo conectar con el buzón (" + ex.getMessage()
+                    + "); se reintentará en la siguiente revisión");
+            return;
+        }
+        try {
+            int recibidos = 0;
+            boolean completa = true;
+            for (String nombre : carpetas.de(almacen)) {
+                int leidos = leerCarpeta(almacen, nombre, alRecibir);
+                if (leidos < 0) {
+                    completa = false;
+                } else {
+                    recibidos += leidos;
+                }
+            }
+            if (completa) {
+                informarRevision(recibidos);
             }
         } catch (MessagingException ex) {
             logger.error("Error al consultar el buzón: " + ex.getMessage(), ex);
         } finally {
-            cerrar(bandeja, almacen);
+            cerrar(null, almacen);
+        }
+    }
+
+    private void informarRevision(int recibidos) {
+        if (recibidos == 0) {
+            logger.informar("Buzón revisado correctamente: sin correos nuevos");
+        } else {
+            logger.exito("Buzón revisado correctamente: " + recibidos
+                    + (recibidos == 1 ? " correo procesado" : " correos procesados"));
+        }
+    }
+
+    /** Devuelve cuántos correos procesó, o -1 si no pudo revisar la carpeta. */
+    private int leerCarpeta(Store almacen, String nombre, Consumer<CorreoRecibido> alRecibir) {
+        Folder bandeja = null;
+        try {
+            bandeja = almacen.getFolder(nombre);
+            bandeja.open(Folder.READ_WRITE);
+            List<Message> pendientes = politica.pendientes(bandeja);
+            for (Message mensaje : pendientes) {
+                procesar(mensaje, alRecibir);
+            }
+            return pendientes.size();
+        } catch (MessagingException ex) {
+            logger.error("Error al consultar la carpeta " + nombre + ": " + ex.getMessage(), ex);
+            return -1;
+        } finally {
+            cerrar(bandeja, null);
         }
     }
 
     @Override
     public int contarPendientes() {
         Store almacen = null;
-        Folder bandeja = null;
         try {
             almacen = apertura.abrir();
-            bandeja = almacen.getFolder(CARPETA_ENTRADA);
-            bandeja.open(Folder.READ_ONLY);
-            return politica.contarPendientes(bandeja);
+            int total = 0;
+            for (String nombre : carpetas.de(almacen)) {
+                total += contarEnCarpeta(almacen, nombre);
+            }
+            return total;
         } catch (MessagingException ex) {
             throw new IllegalStateException("No se pudo consultar el buzón: " + ex.getMessage(), ex);
         } finally {
-            cerrar(bandeja, almacen);
+            cerrar(null, almacen);
+        }
+    }
+
+    private int contarEnCarpeta(Store almacen, String nombre) throws MessagingException {
+        Folder bandeja = null;
+        try {
+            bandeja = almacen.getFolder(nombre);
+            bandeja.open(Folder.READ_ONLY);
+            return politica.contarPendientes(bandeja);
+        } finally {
+            cerrar(bandeja, null);
         }
     }
 

@@ -7,16 +7,23 @@ import com.tecnoweb.correo.core.email.LectorJavaMail;
 import com.tecnoweb.correo.core.email.PoliticaMarcarLeidos;
 import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
 import com.tecnoweb.correo.core.logging.Logger;
+import com.sun.mail.imap.IMAPFolder;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
+import javax.mail.Folder;
 import javax.mail.MessagingException;
 import javax.mail.Session;
 import javax.mail.Store;
 
 public class ProveedorGmail implements ProveedorDeCorreo {
+    private static final String CARPETA_ENTRADA = "INBOX";
+    private static final String CARPETA_SPAM_POR_DEFECTO = "[Gmail]/Spam";
     private static final String TIEMPO_ESPERA_MS = "10000";
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -29,7 +36,8 @@ public class ProveedorGmail implements ProveedorDeCorreo {
         ConfiguracionGmail configuracion = ConfiguracionGmail.desde(entorno);
         Logger loggerImap = logger.paraOrigen("GMAIL-IMAP");
         this.politica = politicaSegun(configuracion, loggerImap);
-        this.lector = new LectorJavaMail(() -> abrirImap(configuracion), new ExtractorCorreo(), loggerImap, politica);
+        this.lector = new LectorJavaMail(() -> abrirImap(configuracion), new ExtractorCorreo(), loggerImap, politica,
+                ProveedorGmail::carpetasARevisar);
         this.enviador = new EnviadorGmail(configuracion, logger.paraOrigen("GMAIL-SMTP"));
         this.correoDelSistema = configuracion.correo();
     }
@@ -62,6 +70,22 @@ public class ProveedorGmail implements ProveedorDeCorreo {
     @Override
     public EnviadorDeCorreo enviador() {
         return enviador;
+    }
+
+    /** Revisa la bandeja de entrada y la carpeta de spam, donde Gmail suele enviar los comandos de remitentes nuevos. */
+    private static List<String> carpetasARevisar(Store almacen) throws MessagingException {
+        List<String> carpetas = new ArrayList<>(List.of(CARPETA_ENTRADA));
+        carpetas.add(carpetaDeSpam(almacen));
+        return carpetas;
+    }
+
+    private static String carpetaDeSpam(Store almacen) throws MessagingException {
+        for (Folder carpeta : almacen.getDefaultFolder().list("*")) {
+            if (carpeta instanceof IMAPFolder imap && Arrays.asList(imap.getAttributes()).contains("\\Junk")) {
+                return carpeta.getFullName();
+            }
+        }
+        return CARPETA_SPAM_POR_DEFECTO;
     }
 
     private static Store abrirImap(ConfiguracionGmail configuracion) throws MessagingException {

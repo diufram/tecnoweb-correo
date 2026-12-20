@@ -15,7 +15,7 @@ public class UsuarioComandos implements ModuloDeComandos {
     public void declarar(RegistradorDeComandos registrador) {
         registrador.comando("LIST_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("LIST_USUARIO[rol?:string, activo?:boolean, categoria_id?:int, prioridad_codigo?:string, "
+                .uso("LIST_USUARIO[rol_codigo?:string, activo?:boolean, categoria_id?:int, prioridad_codigo?:string, "
                         + "buscar?:string, pagina?:int, limite?:int]")
                 .ejecuta(controlador::listar);
         registrador.comando("VIEW_USUARIO")
@@ -24,13 +24,13 @@ public class UsuarioComandos implements ModuloDeComandos {
                 .ejecuta(controlador::ver);
         registrador.comando("INSERT_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("INSERT_USUARIO[ci:string, nombre:string, apellido:string, correo:string, rol:string, "
+                .uso("INSERT_USUARIO[ci:string, nombre:string, apellido:string, correo:string, rol_codigo:string, "
                         + "categoria_ids?:List<int>, prioridad_codigos?:List<string>]")
                 .ejecuta(controlador::insertar);
         registrador.comando("UPDATE_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("UPDATE_USUARIO[ci:string, nombre?:string, apellido?:string, correo?:string, rol?:string, "
-                        + "activo?:boolean, reiniciar_contrasenia?:boolean, categoria_ids?:List<int>, "
+                .uso("UPDATE_USUARIO[ci:string, nombre?:string, apellido?:string, correo?:string, rol_codigo?:string, "
+                        + "activo?:boolean, categoria_ids?:List<int>, "
                         + "prioridad_codigos?:List<string>]")
                 .ejecuta(controlador::actualizar);
         registrador.comando("DELETE_USUARIO")

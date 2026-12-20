@@ -17,7 +17,6 @@
 | `correo` | string | No | Correo válido de 5 a 150 caracteres; único | El campo 'correo' debe ser un correo válido. |
 | `rol_codigo` | string | No | Código de un rol asignable: `DIR`, `TEC`, `DOC`, `EST` | El campo 'rol_codigo' debe ser uno de: DIR, TEC, DOC, EST. |
 | `activo` | boolean | No | `true` o `false` | El campo 'activo' debe ser true o false. |
-| `reiniciar_contrasenia` | boolean | No | `true` vuelve la contraseña a cadena vacía | El campo 'reiniciar_contrasenia' debe ser true o false. |
 | `categoria_ids` | lista de int | No | Reemplaza el conjunto completo; solo `TECNICO` o `DIRECTOR` | Ver *Errores* |
 | `prioridad_codigos` | lista de string | No | Reemplaza el conjunto completo; solo `TECNICO` o `DIRECTOR` | Ver *Errores* |
 
@@ -75,5 +74,5 @@ Título **Usuario Actualizado**. Ficha con los datos resultantes. Nunca incluye 
 ```text
 UPDATE_USUARIO[ci="8812345", categoria_ids=[1,2,3]]
 UPDATE_USUARIO[ci="8812345", activo=true]
-UPDATE_USUARIO[ci="8812345", apellido="Pérez Rojas", reiniciar_contrasenia=true]
+UPDATE_USUARIO[ci="8812345", apellido="Pérez Rojas"]
 ```

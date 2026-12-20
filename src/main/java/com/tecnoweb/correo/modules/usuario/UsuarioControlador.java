@@ -17,8 +17,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 public class UsuarioControlador {
-    private static final String ROLES = "^(DIRECTOR|TECNICO|DOCENTE|ESTUDIANTE|VISITANTE)$";
-    private static final String MENSAJE_ROL = "debe ser DIRECTOR, TECNICO, DOCENTE, ESTUDIANTE o VISITANTE";
+    private static final String ROLES = "^(DIR|TEC|DOC|EST)$";
+    private static final String MENSAJE_ROL = "debe ser uno de: DIR, TEC, DOC, EST";
     private static final int LIMITE_POR_DEFECTO = 20;
     private static final int LIMITE_MAXIMO = 100;
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -30,10 +30,10 @@ public class UsuarioControlador {
     }
 
     public Respuesta listar(Comando comando, String correoRemitente) {
-        comando.verificarParametros("rol", "activo", "categoria_id", "prioridad_codigo", "buscar", "pagina",
+        comando.verificarParametros("rol_codigo", "activo", "categoria_id", "prioridad_codigo", "buscar", "pagina",
                 "limite");
         Validador v = new Validador(comando::valor);
-        String rol = v.campo("rol").texto().patron(ROLES, MENSAJE_ROL).valor();
+        String rol = v.campo("rol_codigo").texto().patron(ROLES, MENSAJE_ROL).valor();
         Boolean activo = v.campo("activo").booleano().valor();
         Long categoriaId = v.campo("categoria_id").numero().minimo(1).valor();
         String prioridad = v.campo("prioridad_codigo").texto().minCaracteres(1).maxCaracteres(20).valor();
@@ -67,7 +67,7 @@ public class UsuarioControlador {
     }
 
     public Respuesta insertar(Comando comando, String correoRemitente) {
-        comando.verificarParametros("ci", "nombre", "apellido", "correo", "rol", "categoria_ids",
+        comando.verificarParametros("ci", "nombre", "apellido", "correo", "rol_codigo", "categoria_ids",
                 "prioridad_codigos");
         Validador v = new Validador(comando::valor);
         String ci = v.campo("ci").texto().requerido().minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX)
@@ -78,7 +78,7 @@ public class UsuarioControlador {
                 .minCaracteres(Usuario.APELLIDO_MIN).maxCaracteres(Usuario.APELLIDO_MAX).soloLetras().valor();
         String correo = v.campo("correo").correo().requerido()
                 .minCaracteres(Usuario.CORREO_MIN).maxCaracteres(Usuario.CORREO_MAX).valor();
-        String rol = v.campo("rol").texto().requerido().patron(ROLES, MENSAJE_ROL).valor();
+        String rol = v.campo("rol_codigo").texto().requerido().patron(ROLES, MENSAJE_ROL).valor();
         List<Long> categorias = v.campo("categoria_ids").listaDeNumeros().valor();
         List<String> prioridades = v.campo("prioridad_codigos").listaDeTextos().valor();
         v.verificar();
@@ -87,8 +87,8 @@ public class UsuarioControlador {
     }
 
     public Respuesta actualizar(Comando comando, String correoRemitente) {
-        comando.verificarParametros("ci", "nombre", "apellido", "correo", "rol", "activo",
-                "reiniciar_contrasenia", "categoria_ids", "prioridad_codigos");
+        comando.verificarParametros("ci", "nombre", "apellido", "correo", "rol_codigo", "activo",
+                "categoria_ids", "prioridad_codigos");
         Validador v = new Validador(comando::valor);
         String ci = v.campo("ci").texto().requerido().minCaracteres(Usuario.CI_MIN).maxCaracteres(Usuario.CI_MAX)
                 .valor();
@@ -98,14 +98,13 @@ public class UsuarioControlador {
                 .minCaracteres(Usuario.APELLIDO_MIN).maxCaracteres(Usuario.APELLIDO_MAX).soloLetras().valor();
         String correo = v.campo("correo").correo()
                 .minCaracteres(Usuario.CORREO_MIN).maxCaracteres(Usuario.CORREO_MAX).valor();
-        String rol = v.campo("rol").texto().patron(ROLES, MENSAJE_ROL).valor();
+        String rol = v.campo("rol_codigo").texto().patron(ROLES, MENSAJE_ROL).valor();
         Boolean activo = v.campo("activo").booleano().valor();
-        Boolean reiniciar = v.campo("reiniciar_contrasenia").booleano().valor();
         List<Long> categorias = v.campo("categoria_ids").listaDeNumeros().valor();
         List<String> prioridades = v.campo("prioridad_codigos").listaDeTextos().valor();
         v.verificar();
         Usuario usuario = servicio.actualizar(ci, new UsuarioServicio.DatosActualizacion(nombre, apellido, correo,
-                rol, activo, Boolean.TRUE.equals(reiniciar), categorias, prioridades), correoRemitente);
+                rol, activo, categorias, prioridades), correoRemitente);
         return detalleDe("Usuario Actualizado", usuario);
     }
 
@@ -119,9 +118,9 @@ public class UsuarioControlador {
     public Respuesta listarRoles(Comando comando, String correoRemitente) {
         comando.verificarParametros();
         List<List<String>> filas = servicio.listarRoles().stream()
-                .map(rol -> List.of(rol.getNombre(), rol.getCodigo(), si(rol.isEsInterno())))
+                .map(rol -> List.of(rol.getNombre(), rol.getCodigo(), rol.getDescripcion(), si(rol.isEsInterno())))
                 .toList();
-        return new Respuesta.Tabla("Roles", List.of("Rol", "Código", "Es interno"), filas);
+        return new Respuesta.Tabla("Roles", List.of("Rol", "Código","Descripcion", "Es interno"), filas);
     }
 
     private String leerCi(Comando comando) {

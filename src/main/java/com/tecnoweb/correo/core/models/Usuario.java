@@ -135,7 +135,7 @@ public class Usuario {
         return Db.consultar("SELECT " + COLUMNAS + " FROM usuario ORDER BY ci", Usuario::desde);
     }
 
-    public record Filtro(String rolNombre, Boolean activo, Long categoriaId, String prioridadCodigo, String buscar) {
+    public record Filtro(String rolCodigo, Boolean activo, Long categoriaId, String prioridadCodigo, String buscar) {
     }
 
     public static List<Usuario> listarFiltrado(Filtro filtro, int limite, int desplazamiento) {
@@ -161,9 +161,9 @@ public class Usuario {
 
     private static String condiciones(Filtro filtro, List<Object> parametros) {
         List<String> condiciones = new ArrayList<>();
-        if (filtro.rolNombre() != null) {
-            condiciones.add("rol_codigo IN (SELECT codigo FROM rol WHERE UPPER(nombre) = UPPER(?))");
-            parametros.add(filtro.rolNombre());
+        if (filtro.rolCodigo() != null) {
+            condiciones.add("rol_codigo = ?");
+            parametros.add(filtro.rolCodigo());
         }
         if (filtro.activo() != null) {
             condiciones.add("activo = ?");

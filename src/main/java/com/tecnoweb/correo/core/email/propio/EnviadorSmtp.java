@@ -15,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import javax.mail.MessagingException;
 
 public class EnviadorSmtp implements EnviadorDeCorreo {
-    private static final int TIEMPO_ESPERA_MS = 10_000;
     private static final String SALTO = "\r\n";
 
     private static class ErrorPermanenteSmtp extends IOException {
@@ -26,12 +25,14 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
 
     private static class SesionSmtp implements AutoCloseable {
         private final Logger logger;
+        private final int tiempoEsperaMs;
         private Socket socket;
         private BufferedReader lector;
         private DataOutputStream escritor;
 
-        SesionSmtp(Logger logger) {
+        SesionSmtp(Logger logger, int tiempoEsperaMs) {
             this.logger = logger;
+            this.tiempoEsperaMs = tiempoEsperaMs;
         }
 
         void conectar(String servidor, int puerto) throws IOException {
@@ -39,8 +40,8 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
                 throw new UnknownHostException("MAIL_HOST no configurado");
             }
             socket = new Socket();
-            socket.connect(new InetSocketAddress(servidor, puerto), TIEMPO_ESPERA_MS);
-            socket.setSoTimeout(TIEMPO_ESPERA_MS);
+            socket.connect(new InetSocketAddress(servidor, puerto), tiempoEsperaMs);
+            socket.setSoTimeout(tiempoEsperaMs);
             lector = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             escritor = new DataOutputStream(socket.getOutputStream());
             leerRespuesta();
@@ -123,7 +124,7 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
             logger.error("No se pudo armar el correo para " + destinatario + ": " + ex.getMessage());
             return ResultadoEnvio.errorPermanente(ex.getMessage());
         }
-        try (SesionSmtp sesion = new SesionSmtp(logger)) {
+        try (SesionSmtp sesion = new SesionSmtp(logger, configuracion.tiempoEsperaMs())) {
             sesion.conectar(configuracion.servidor(), configuracion.puertoSmtp());
             sesion.escribir("HELO " + configuracion.servidor() + SALTO);
             sesion.escribir("MAIL FROM:<" + configuracion.correo() + ">" + SALTO);
