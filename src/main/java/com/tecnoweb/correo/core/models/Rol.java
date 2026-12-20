@@ -1,49 +1,23 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "rol")
 public class Rol {
     public static final int CODIGO_MAX = 20;
-    public static final int NOMBRE_MAX = 50;
 
-    @Id
-    @Column(name = "codigo", nullable = false, length = CODIGO_MAX)
+    private static final String COLUMNAS = "codigo, nombre, descripcion, es_interno, fecha_creacion, fecha_actualizacion";
+
     private String codigo;
-
-    @Column(name = "nombre", nullable = false, unique = true, length = NOMBRE_MAX)
     private String nombre;
-
-    @Column(name = "descripcion", nullable = false, columnDefinition = "TEXT")
     private String descripcion;
-
-    @Column(name = "es_interno", nullable = false)
     private boolean esInterno;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @Column(name = "fecha_actualizacion", nullable = false)
     private OffsetDateTime fechaActualizacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-        this.fechaActualizacion = ahora;
-    }
-
-    @PreUpdate
-    protected void alActualizar() {
-        this.fechaActualizacion = OffsetDateTime.now();
-    }
 
     public String getCodigo() {
         return codigo;
@@ -81,11 +55,65 @@ public class Rol {
         return fechaCreacion;
     }
 
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
     public OffsetDateTime getFechaActualizacion() {
         return fechaActualizacion;
     }
 
     public void setFechaActualizacion(OffsetDateTime fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public static Optional<Rol> buscarPorCodigo(String codigo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM rol WHERE UPPER(codigo) = UPPER(?)", Rol::desde, codigo);
+    }
+
+    public static List<Rol> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM rol ORDER BY codigo", Rol::desde);
+    }
+
+    public static Optional<Rol> buscarPorNombre(String nombre) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM rol WHERE UPPER(nombre) = UPPER(?)", Rol::desde, nombre);
+    }
+
+    public Rol crear() {
+        return Db.consultarUno(
+                "INSERT INTO rol (codigo, nombre, descripcion, es_interno, fecha_creacion, fecha_actualizacion) "
+                        + "VALUES (?, ?, ?, ?, now(), now()) RETURNING " + COLUMNAS,
+                Rol::desde,
+                codigo,
+                nombre,
+                descripcion,
+                esInterno)
+                .orElseThrow();
+    }
+
+    public Rol actualizar() {
+        return Db.consultarUno(
+                "UPDATE rol SET nombre = ?, descripcion = ?, es_interno = ?, fecha_actualizacion = now() WHERE UPPER(codigo) = UPPER(?) RETURNING " + COLUMNAS,
+                Rol::desde,
+                nombre,
+                descripcion,
+                esInterno,
+                codigo)
+                .orElseThrow(() -> new IllegalStateException("No existe Rol para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM rol WHERE UPPER(codigo) = UPPER(?)", codigo) > 0;
+    }
+
+    private static Rol desde(ResultSet fila) throws SQLException {
+        Rol rol = new Rol();
+        rol.setCodigo(fila.getString("codigo"));
+        rol.setNombre(fila.getString("nombre"));
+        rol.setDescripcion(fila.getString("descripcion"));
+        rol.setEsInterno(fila.getBoolean("es_interno"));
+        rol.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        rol.setFechaActualizacion(fila.getObject("fecha_actualizacion", OffsetDateTime.class));
+        return rol;
     }
 }

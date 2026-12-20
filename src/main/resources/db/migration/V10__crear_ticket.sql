@@ -1,0 +1,20 @@
+CREATE TABLE ticket (
+    codigo varchar(20) not null,
+    asunto varchar(200) not null,
+    correo_hilo varchar(255),
+    descripcion TEXT not null,
+    estado varchar(40) default 'EN_ESPERA' not null,
+    fecha_actualizacion timestamp(6) with time zone not null,
+    fecha_cierre timestamp(6) with time zone,
+    fecha_creacion timestamp(6) with time zone not null,
+    fecha_respuesta timestamp(6) with time zone,
+    fecha_resuelto timestamp(6) with time zone,
+    prioridad_codigo varchar(20) not null,
+    solicitante_ci varchar(20) not null,
+    tecnico_asignado_ci varchar(20),
+    primary key (codigo),
+    check (estado IN ('EN_ESPERA','CLIENTE_ESPERANDO_RESPUESTA','ESPERANDO_POR_CLIENTE','RESUELTO','CERRADO')),
+    constraint fk_ticket_prioridad_codigo foreign key (prioridad_codigo) references prioridad,
+    constraint fk_ticket_solicitante_ci foreign key (solicitante_ci) references usuario,
+    constraint fk_ticket_tecnico_asignado_ci foreign key (tecnico_asignado_ci) references usuario
+);

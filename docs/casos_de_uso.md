@@ -1,7 +1,7 @@
 # Casos de uso
 
 - **CU1.** Gestión de Usuarios (Director, Docentes, Técnicos, Estudiantes, Visitantes).
-- **CU2.** Gestión de Integrar Widget de Chat en Moodle.
+- **CU2.** Gestión del Chatbot.
 - **CU3.** Gestión de Lenguaje Natural, Clasificar Categorías y Administrar Base de Conocimiento.
 - **CU4.** Gestión de Soporte Humano, Consolidar Datos de Moodle y Abrir Tickets.
 - **CU5.** Gestión de Notificaciones por Correo, Parsear Respuestas y Sincronizar Hilos de Tickets.

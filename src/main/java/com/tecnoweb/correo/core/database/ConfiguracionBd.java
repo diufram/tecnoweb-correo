@@ -7,13 +7,7 @@ public record ConfiguracionBd(
         String puerto,
         String baseDatos,
         String usuario,
-        String contrasenia,
-        boolean mostrarSql,
-        boolean formatearSql,
-        int maxIntentosConexion,
-        long esperaInicialMs) {
-    private static final int INTENTOS_POR_DEFECTO = 5;
-    private static final long ESPERA_INICIAL_POR_DEFECTO_MS = 1_000L;
+        String contrasenia) {
 
     public static ConfiguracionBd desde(Function<String, String> entorno) {
         return new ConfiguracionBd(
@@ -21,11 +15,7 @@ public record ConfiguracionBd(
                 valor(entorno, "DB_PORT", "5432"),
                 valor(entorno, "DB_DATABASE", "postgres"),
                 valor(entorno, "DB_USER", "postgres"),
-                valor(entorno, "DB_PASS", ""),
-                leerBooleano(valor(entorno, "HIBERNATE_SHOW_SQL", "false")),
-                leerBooleano(valor(entorno, "HIBERNATE_FORMAT_SQL", "false")),
-                Integer.parseInt(valor(entorno, "DB_CONNECT_ATTEMPTS", String.valueOf(INTENTOS_POR_DEFECTO))),
-                Long.parseLong(valor(entorno, "DB_CONNECT_WAIT_MS", String.valueOf(ESPERA_INICIAL_POR_DEFECTO_MS))));
+                valor(entorno, "DB_PASS", ""));
     }
 
     public String url() {
@@ -35,9 +25,5 @@ public record ConfiguracionBd(
     private static String valor(Function<String, String> entorno, String clave, String porDefecto) {
         String valor = entorno.apply(clave);
         return valor == null ? porDefecto : valor;
-    }
-
-    private static boolean leerBooleano(String valor) {
-        return "true".equalsIgnoreCase(valor) || "1".equals(valor) || "yes".equalsIgnoreCase(valor);
     }
 }

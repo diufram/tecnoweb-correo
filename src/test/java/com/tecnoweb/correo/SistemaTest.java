@@ -10,34 +10,50 @@ import com.tecnoweb.correo.core.email.gmail.ProveedorGmail;
 import com.tecnoweb.correo.core.email.propio.ProveedorPropio;
 import com.tecnoweb.correo.core.errores.ErrorAplicacion;
 import com.tecnoweb.correo.core.errores.ManejadorErrorInesperado;
+import com.tecnoweb.correo.core.llm.ClienteGroq;
 import com.tecnoweb.correo.core.logging.Logger;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class SistemaTest {
     private final Logger logger = new Logger("TEST", List.of());
+    private final List<Sistema> sistemasCreados = new ArrayList<>();
+
+    @AfterEach
+    void cerrarLasConexiones() {
+        sistemasCreados.forEach(sistema -> sistema.conexion().close());
+    }
+
+    private Sistema construir(String proveedor) {
+        Sistema sistema = Sistema.construir(entorno(proveedor)::get, logger);
+        sistemasCreados.add(sistema);
+        return sistema;
+    }
 
     @Test
     void armaElSistemaCompletoYLaAyudaListaLosComandosDelModuloDeUsuario() {
-        Sistema sistema = Sistema.construir(entorno("propio")::get, logger);
+        Sistema sistema = construir("propio");
 
-        Respuesta.Tabla ayuda = (Respuesta.Tabla) sistema.procesador().procesar("AYUDA[*]", "cualquiera@correo.com");
+        Respuesta.Tabla ayuda = (Respuesta.Tabla) sistema.procesador().procesar("HELP[]", "", "cualquiera@correo.com");
 
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("REGISTRAR_SOLICITANTE")));
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("LISTAR_USUARIO")));
         assertInstanceOf(ProveedorPropio.class, sistema.correo());
+        assertInstanceOf(ClienteGroq.class, sistema.asistente());
     }
 
     @Test
     void elProveedorDeCorreoSeEligeConLaConfiguracion() {
-        assertInstanceOf(ProveedorGmail.class, Sistema.construir(entorno("gmail")::get, logger).correo());
+        assertInstanceOf(ProveedorGmail.class, construir("gmail").correo());
     }
 
     @Test
     void elManejadorDeErroresTraduceUnErrorDeNegocioAlMensajeDelUsuario() {
-        Sistema sistema = Sistema.construir(entorno("propio")::get, logger);
+        Sistema sistema = construir("propio");
 
         assertEquals("El correo ya existe.",
                 sistema.manejadorDeErrores().manejar(new ErrorAplicacion("El correo ya existe."))

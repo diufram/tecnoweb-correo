@@ -25,7 +25,7 @@ public class RegistradorDeComandos {
 
         private Declaracion(String nombre) {
             this.nombre = nombre;
-            this.uso = nombre + "[*]";
+            this.uso = nombre + "[]";
         }
 
         public Declaracion publico() {
@@ -64,7 +64,7 @@ public class RegistradorDeComandos {
     public ComandoRegistrado buscar(String nombre) {
         ComandoRegistrado comando = comandos.get(nombre.toUpperCase(Locale.ROOT));
         if (comando == null) {
-            throw new ErrorComando("El comando '" + nombre + "' no existe. Envía AYUDA[*] para ver los disponibles.");
+            throw new ErrorComando("El comando '" + nombre + "' no existe. Envía HELP[] para ver los disponibles.");
         }
         return comando;
     }

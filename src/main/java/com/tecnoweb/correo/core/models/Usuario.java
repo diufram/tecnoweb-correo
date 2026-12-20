@@ -1,25 +1,17 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.ColumnDefault;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "usuario")
 public class Usuario {
     public static final int CI_MAX = 20;
     public static final int NOMBRE_MAX = 100;
     public static final int APELLIDO_MAX = 100;
     public static final int CORREO_MAX = 150;
-    public static final int HASH_CONTRASENIA_MAX = 255;
     public static final int CI_MIN = 5;
     public static final int NOMBRE_MIN = 2;
     public static final int APELLIDO_MIN = 2;
@@ -27,51 +19,19 @@ public class Usuario {
     public static final int CONTRASENIA_MIN = 6;
     public static final int CONTRASENIA_MAX = 50;
 
-    @Id
-    @Column(name = "ci", nullable = false, length = CI_MAX)
+    private static final String COLUMNAS = "ci, rol_codigo, nombre, apellido, correo, contrasenia, sesion, activo, fecha_creacion, fecha_actualizacion";
+
     private String ci;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "rol_codigo", nullable = false)
+    private String rolCodigo;
     private Rol rol;
-
-    @Column(name = "nombre", nullable = false, length = NOMBRE_MAX)
     private String nombre;
-
-    @Column(name = "apellido", length = APELLIDO_MAX)
     private String apellido;
-
-    @Column(name = "correo", nullable = false, unique = true, length = CORREO_MAX)
     private String correo;
-
-    @Column(name = "contrasenia", length = HASH_CONTRASENIA_MAX)
     private String contrasenia;
-
-    @ColumnDefault("false")
-    @Column(name = "sesion", nullable = false)
     private boolean sesion = false;
-
-    @ColumnDefault("true")
-    @Column(name = "activo", nullable = false)
     private boolean activo = true;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @Column(name = "fecha_actualizacion", nullable = false)
     private OffsetDateTime fechaActualizacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-        this.fechaActualizacion = ahora;
-    }
-
-    @PreUpdate
-    protected void alActualizar() {
-        this.fechaActualizacion = OffsetDateTime.now();
-    }
 
     public String getCi() {
         return ci;
@@ -81,12 +41,25 @@ public class Usuario {
         this.ci = ci;
     }
 
+    public String getRolCodigo() {
+        return rolCodigo;
+    }
+
+    public void setRolCodigo(String rolCodigo) {
+        this.rolCodigo = rolCodigo;
+        this.rol = null;
+    }
+
     public Rol getRol() {
+        if (rol == null && rolCodigo != null) {
+            rol = Rol.buscarPorCodigo(rolCodigo).orElse(null);
+        }
         return rol;
     }
 
     public void setRol(Rol rol) {
         this.rol = rol;
+        this.rolCodigo = rol == null ? null : rol.getCodigo();
     }
 
     public String getNombre() {
@@ -141,11 +114,87 @@ public class Usuario {
         return fechaCreacion;
     }
 
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
     public OffsetDateTime getFechaActualizacion() {
         return fechaActualizacion;
     }
 
     public void setFechaActualizacion(OffsetDateTime fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public static Optional<Usuario> buscarPorCi(String ci) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario WHERE ci = ?", Usuario::desde, ci);
+    }
+
+    public static List<Usuario> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM usuario ORDER BY ci", Usuario::desde);
+    }
+
+    public static Optional<Usuario> buscarPorCorreo(String correo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario WHERE LOWER(correo) = LOWER(?)", Usuario::desde, correo);
+    }
+
+    public static boolean existePorCi(String ci) {
+        return Db.consultarUno("SELECT EXISTS (SELECT 1 FROM usuario WHERE ci = ?)", fila -> fila.getBoolean(1), ci)
+                .orElse(false);
+    }
+
+    public static boolean existePorCorreo(String correo) {
+        return Db.consultarUno("SELECT EXISTS (SELECT 1 FROM usuario WHERE LOWER(correo) = LOWER(?))",
+                fila -> fila.getBoolean(1), correo).orElse(false);
+    }
+
+    public Usuario crear() {
+        return Db.consultarUno(
+                "INSERT INTO usuario (ci, rol_codigo, nombre, apellido, correo, contrasenia, sesion, activo, fecha_creacion, fecha_actualizacion) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, now(), now()) RETURNING " + COLUMNAS,
+                Usuario::desde,
+                ci,
+                rolCodigo,
+                nombre,
+                apellido,
+                correo,
+                contrasenia,
+                sesion,
+                activo)
+                .orElseThrow();
+    }
+
+    public Usuario actualizar() {
+        return Db.consultarUno(
+                "UPDATE usuario SET rol_codigo = ?, nombre = ?, apellido = ?, correo = ?, contrasenia = ?, sesion = ?, activo = ?, fecha_actualizacion = now() WHERE ci = ? RETURNING " + COLUMNAS,
+                Usuario::desde,
+                rolCodigo,
+                nombre,
+                apellido,
+                correo,
+                contrasenia,
+                sesion,
+                activo,
+                ci)
+                .orElseThrow(() -> new IllegalStateException("No existe Usuario para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM usuario WHERE ci = ?", ci) > 0;
+    }
+
+    private static Usuario desde(ResultSet fila) throws SQLException {
+        Usuario usuario = new Usuario();
+        usuario.setCi(fila.getString("ci"));
+        usuario.setRolCodigo(fila.getString("rol_codigo"));
+        usuario.setNombre(fila.getString("nombre"));
+        usuario.setApellido(fila.getString("apellido"));
+        usuario.setCorreo(fila.getString("correo"));
+        usuario.setContrasenia(fila.getString("contrasenia"));
+        usuario.setSesion(fila.getBoolean("sesion"));
+        usuario.setActivo(fila.getBoolean("activo"));
+        usuario.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        usuario.setFechaActualizacion(fila.getObject("fecha_actualizacion", OffsetDateTime.class));
+        return usuario;
     }
 }

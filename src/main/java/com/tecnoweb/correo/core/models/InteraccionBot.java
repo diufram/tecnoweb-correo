@@ -1,45 +1,20 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.Check;
-import org.hibernate.annotations.ColumnDefault;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "interaccion_bot")
-@Check(constraints = "estado IN ('NO_RESUELTO','RESUELTO','ESCALADO')")
 public class InteraccionBot {
-    public static final int ESTADO_MAX = 20;
+    private static final String COLUMNAS = "id, usuario_ci, estado, fecha_creacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = true)
-    @JoinColumn(name = "usuario_ci", nullable = true)
+    private String usuarioCi;
     private Usuario usuario;
-
-    @ColumnDefault("'NO_RESUELTO'")
-    @Column(name = "estado", nullable = false, length = ESTADO_MAX)
     private String estado = "NO_RESUELTO";
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-    }
 
     public Long getId() {
         return id;
@@ -49,12 +24,25 @@ public class InteraccionBot {
         this.id = id;
     }
 
+    public String getUsuarioCi() {
+        return usuarioCi;
+    }
+
+    public void setUsuarioCi(String usuarioCi) {
+        this.usuarioCi = usuarioCi;
+        this.usuario = null;
+    }
+
     public Usuario getUsuario() {
+        if (usuario == null && usuarioCi != null) {
+            usuario = Usuario.buscarPorCi(usuarioCi).orElse(null);
+        }
         return usuario;
     }
 
     public void setUsuario(Usuario usuario) {
         this.usuario = usuario;
+        this.usuarioCi = usuario == null ? null : usuario.getCi();
     }
 
     public String getEstado() {
@@ -67,5 +55,50 @@ public class InteraccionBot {
 
     public OffsetDateTime getFechaCreacion() {
         return fechaCreacion;
+    }
+
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
+    public static Optional<InteraccionBot> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM interaccion_bot WHERE id = ?", InteraccionBot::desde, id);
+    }
+
+    public static List<InteraccionBot> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM interaccion_bot ORDER BY id", InteraccionBot::desde);
+    }
+
+    public InteraccionBot crear() {
+        return Db.consultarUno(
+                "INSERT INTO interaccion_bot (usuario_ci, estado, fecha_creacion) "
+                        + "VALUES (?, ?, now()) RETURNING " + COLUMNAS,
+                InteraccionBot::desde,
+                usuarioCi,
+                estado)
+                .orElseThrow();
+    }
+
+    public InteraccionBot actualizar() {
+        return Db.consultarUno(
+                "UPDATE interaccion_bot SET usuario_ci = ?, estado = ? WHERE id = ? RETURNING " + COLUMNAS,
+                InteraccionBot::desde,
+                usuarioCi,
+                estado,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe InteraccionBot para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM interaccion_bot WHERE id = ?", id) > 0;
+    }
+
+    private static InteraccionBot desde(ResultSet fila) throws SQLException {
+        InteraccionBot interaccionBot = new InteraccionBot();
+        interaccionBot.setId(fila.getObject("id", Long.class));
+        interaccionBot.setUsuarioCi(fila.getString("usuario_ci"));
+        interaccionBot.setEstado(fila.getString("estado"));
+        interaccionBot.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        return interaccionBot;
     }
 }

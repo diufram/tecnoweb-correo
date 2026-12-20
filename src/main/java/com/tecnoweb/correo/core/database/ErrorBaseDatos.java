@@ -5,7 +5,7 @@ import java.net.SocketException;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTransientConnectionException;
-import org.hibernate.exception.JDBCConnectionException;
+import java.util.regex.Pattern;
 
 public class ErrorBaseDatos extends RuntimeException {
     public enum Tipo {
@@ -34,17 +34,32 @@ public class ErrorBaseDatos extends RuntimeException {
         }
     }
 
-    private static final String MENSAJE_SIN_CONEXION_DISPONIBLE = "Unable to acquire JDBC Connection";
+    private static final Pattern DETALLE_CON_DATOS_DE_LA_FILA =
+            Pattern.compile("(?m)^(\\s*Detail: Failing row contains ).*$");
+    private static final String DATOS_OMITIDOS = "(datos omitidos)";
 
     private final Tipo tipo;
 
     public ErrorBaseDatos(Throwable causa, Tipo tipo) {
-        super("Falló una operación con la base de datos (" + tipo + ")", causa);
+        super("Falló una operación con la base de datos (" + tipo + ")", sinDatosDeLaFila(causa));
         this.tipo = tipo;
     }
 
     public static ErrorBaseDatos desde(Throwable causa) {
         return new ErrorBaseDatos(causa, clasificar(causa));
+    }
+
+    private static Throwable sinDatosDeLaFila(Throwable causa) {
+        if (!(causa instanceof SQLException sql) || sql.getMessage() == null
+                || !DETALLE_CON_DATOS_DE_LA_FILA.matcher(sql.getMessage()).find()) {
+            return causa;
+        }
+        String mensaje = DETALLE_CON_DATOS_DE_LA_FILA.matcher(sql.getMessage())
+                .replaceAll("$1" + DATOS_OMITIDOS);
+        SQLException sinDatos = new SQLException(mensaje, sql.getSQLState(), sql.getErrorCode(),
+                sinDatosDeLaFila(sql.getCause()));
+        sinDatos.setStackTrace(sql.getStackTrace());
+        return sinDatos;
     }
 
     public static Tipo clasificar(Throwable error) {
@@ -86,11 +101,9 @@ public class ErrorBaseDatos extends RuntimeException {
     }
 
     private static boolean esFalloDeConexion(Throwable error) {
-        return error instanceof JDBCConnectionException
-                || error instanceof SQLTransientConnectionException
+        return error instanceof SQLTransientConnectionException
                 || error instanceof SQLNonTransientConnectionException
                 || error instanceof ConnectException
-                || error instanceof SocketException
-                || (error.getMessage() != null && error.getMessage().contains(MENSAJE_SIN_CONEXION_DISPONIBLE));
+                || error instanceof SocketException;
     }
 }

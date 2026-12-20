@@ -5,72 +5,78 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-
-import com.tecnoweb.correo.core.validacion.reglas.FormatoCorreo;
-import com.tecnoweb.correo.core.validacion.reglas.Longitud;
-import com.tecnoweb.correo.core.validacion.reglas.Minimo;
-import com.tecnoweb.correo.core.validacion.reglas.Obligatorio;
-import com.tecnoweb.correo.core.validacion.reglas.SoloLetras;
-import com.tecnoweb.correo.core.validacion.reglas.SoloNumeros;
-import com.tecnoweb.correo.core.validacion.reglas.Todas;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ValidadorTest {
-    private final Validador validador = new Validador();
+    private final Validador v = new Validador();
 
     @Test
     void devuelveLosValoresConvertidosCuandoTodoEsValido() {
-        assertEquals("Ana", validador.texto("nombre", "Ana", new Obligatorio<>(), new SoloLetras()));
-        assertEquals(7L, validador.numero("rol_id", 7L, new Obligatorio<>(), new Minimo(1)));
-        assertEquals("ana@correo.com", validador.correo("correo", "ana@correo.com", new Obligatorio<>()));
-        assertEquals(true, validador.booleano("activo", true));
-        assertEquals(LocalDate.of(2026, 3, 1), validador.fecha("desde", "2026-03-01"));
-        assertDoesNotThrow(validador::verificar);
+        assertEquals("Ana", v.campo("nombre", "Ana").texto().requerido().soloLetras().valor());
+        assertEquals(7L, v.campo("rol_id", 7L).numero().requerido().minimo(1).valor());
+        assertEquals("ana@correo.com", v.campo("correo", "ana@correo.com").correo().requerido().valor());
+        assertEquals(true, v.campo("activo", true).booleano().valor());
+        assertEquals(LocalDate.of(2026, 3, 1), v.campo("desde", LocalDate.of(2026, 3, 1)).fecha().valor());
+        assertDoesNotThrow(v::verificar);
     }
 
     @Test
     void unCampoOpcionalAusenteNoFallaNiAplicaLasDemasReglas() {
-        assertNull(validador.texto("apellido", null, new Longitud(2, 50), new SoloLetras()));
-        assertNull(validador.numero("tecnico_id", null, new Minimo(1)));
-        assertDoesNotThrow(validador::verificar);
+        assertNull(v.campo("apellido", null).texto().minCaracteres(2).maxCaracteres(50).soloLetras().valor());
+        assertNull(v.campo("tecnico_id", null).numero().minimo(1).valor());
+        assertNull(v.campo("desde", null).fecha().valor());
+        assertDoesNotThrow(v::verificar);
     }
 
     @Test
-    void unCampoObligatorioAusenteSeInforma() {
-        validador.texto("nombre", null, new Obligatorio<>());
+    void unCampoRequeridoAusenteSeInformaSinImportarElOrdenDeLaCadena() {
+        v.campo("nombre", null).texto().minCaracteres(3).requerido().valor();
+        v.campo("rol_id", null).numero().minimo(1).requerido().valor();
 
-        assertEquals(Map.of("nombre", "es obligatorio"), errores());
+        assertEquals(Map.of("nombre", "es obligatorio", "rol_id", "es obligatorio"), errores());
     }
 
     @Test
     void informaSoloElPrimerErrorDeCadaCampo() {
-        validador.texto("nombre", "A1", new Longitud(3, 10), new SoloLetras());
+        v.campo("nombre", "A1").texto().minCaracteres(3).maxCaracteres(10).soloLetras().valor();
 
         assertEquals(Map.of("nombre", "debe tener entre 3 y 10 caracteres"), errores());
     }
 
     @Test
+    void elMensajeDeLongitudDependeDeLosLimitesIndicados() {
+        v.campo("solo_minimo", "ab").texto().minCaracteres(3).valor();
+        v.campo("solo_maximo", "abcdef").texto().maxCaracteres(5).valor();
+
+        assertEquals(Map.of(
+                "solo_minimo", "debe tener al menos 3 caracteres",
+                "solo_maximo", "debe tener como máximo 5 caracteres"), errores());
+    }
+
+    @Test
     void agrupaLosErroresDeTodosLosCampos() {
-        validador.texto("nombre", "A1", new SoloLetras());
-        validador.numero("rol_id", 0L, new Minimo(1));
-        validador.correo("correo", "no-es-correo");
-        validador.fecha("desde", "01/03/2026");
+        v.campo("nombre", "A1").texto().soloLetras().valor();
+        v.campo("rol_id", 0L).numero().minimo(1).valor();
+        v.campo("cantidad", 11L).numero().maximo(10).valor();
+        v.campo("correo", "no-es-correo").correo().valor();
+        v.campo("desde", "01/03/2026").fecha().valor();
 
         assertEquals(Map.of(
                 "nombre", "debe contener solo letras",
                 "rol_id", "debe ser mayor o igual que 1",
+                "cantidad", "debe ser menor o igual que 10",
                 "correo", "debe ser un correo válido",
                 "desde", "debe ser una fecha válida con formato yyyy-MM-dd"), errores());
     }
 
     @Test
     void rechazaUnTipoIncorrecto() {
-        validador.texto("nombre", 5L);
-        validador.numero("rol_id", "dos");
-        validador.booleano("activo", "si");
-        validador.fecha("desde", 20260301L);
+        v.campo("nombre", 5L).texto().valor();
+        v.campo("rol_id", "dos").numero().valor();
+        v.campo("activo", "si").booleano().valor();
+        v.campo("desde", 20260301L).fecha().valor();
 
         assertEquals(Map.of(
                 "nombre", "debe ser un texto entre comillas",
@@ -80,39 +86,47 @@ class ValidadorTest {
     }
 
     @Test
-    void rechazaUnaFechaQueNoExisteEnElCalendario() {
-        validador.fecha("desde", "2026-02-30");
-
-        assertEquals(1, errores().size());
+    void unValorInvalidoDevuelveNuloYNoElDatoRechazado() {
+        assertNull(v.campo("nombre", "A1").texto().soloLetras().valor());
+        assertNull(v.campo("rol_id", 0L).numero().minimo(1).valor());
     }
 
     @Test
-    void unaReglaPuedeUsarseSolaOAgruparseConOtrasEnUnMismoCampo() {
-        Regla<String> nombrePersona = new Todas<>(new Longitud(2, 10), new SoloLetras());
+    void unaFechaEscritaComoTextoEntreComillasSeRechaza() {
+        v.campo("desde", "2026-03-01").fecha().valor();
 
-        validador.texto("nombre", "Ana", nombrePersona);
-        validador.texto("apellido", "P3rez", nombrePersona);
-        validador.texto("codigo", "12a", new SoloNumeros());
-        validador.texto("correo_alterno", "x", new FormatoCorreo());
+        assertEquals(Map.of("desde", "debe ser una fecha válida con formato yyyy-MM-dd"), errores());
+    }
+
+    @Test
+    void soloNumerosYPatronPropioValidanElTexto() {
+        v.campo("codigo", "12a").texto().soloNumeros().valor();
+        v.campo("placa", "abc").texto().patron("^\\d{3}[A-Z]{3}$", "debe tener el formato 123ABC").valor();
 
         assertEquals(Map.of(
-                "apellido", "debe contener solo letras",
                 "codigo", "debe contener solo números",
-                "correo_alterno", "debe ser un correo válido"), errores());
+                "placa", "debe tener el formato 123ABC"), errores());
     }
 
     @Test
-    void permiteReglasPropiasConElMismoContrato() {
-        Regla<String> empiezaConMayuscula = valor -> Character.isUpperCase(valor.charAt(0))
-                ? java.util.Optional.empty()
-                : java.util.Optional.of("debe empezar con mayúscula");
+    void campoSinValorExplicitoLoTomaDelOrigenPorSuNombre() {
+        Validador desdeOrigen = new Validador(Map.of("ci", "1234567", "edad", 20L)::get);
 
-        validador.texto("nombre", "ana", empiezaConMayuscula);
+        assertEquals("1234567", desdeOrigen.campo("ci").texto().requerido().valor());
+        assertEquals(20L, desdeOrigen.campo("edad").numero().valor());
+        assertNull(desdeOrigen.campo("apellido").texto().valor());
+        assertDoesNotThrow(desdeOrigen::verificar);
+    }
 
-        assertEquals(Map.of("nombre", "debe empezar con mayúscula"), errores());
+    @Test
+    void elMismoNombreDeCampoConservaSoloSuPrimerError() {
+        v.campo("ci", "1").texto().minCaracteres(5).valor();
+        v.campo("ci", null).texto().requerido().valor();
+
+        assertEquals(Map.of("ci", "debe tener al menos 5 caracteres"), errores());
     }
 
     private Map<String, String> errores() {
-        return assertThrows(ErrorValidacion.class, validador::verificar).getErroresPorCampo();
+        return assertThrows(ErrorValidacion.class, v::verificar).getErroresPorCampo();
     }
 }

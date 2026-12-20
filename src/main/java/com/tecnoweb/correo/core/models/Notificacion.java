@@ -1,47 +1,21 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "notificacion")
 public class Notificacion {
-    public static final int TIPO_MAX = 60;
-    public static final int TITULO_MAX = 200;
+    private static final String COLUMNAS = "id, tipo, titulo, mensaje, datos, fecha_creacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(name = "tipo", nullable = false, length = TIPO_MAX)
     private String tipo;
-
-    @Column(name = "titulo", nullable = false, length = TITULO_MAX)
     private String titulo;
-
-    @Column(name = "mensaje", nullable = false, columnDefinition = "TEXT")
     private String mensaje;
-
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "datos", columnDefinition = "jsonb")
     private String datos;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-    }
 
     public Long getId() {
         return id;
@@ -85,5 +59,56 @@ public class Notificacion {
 
     public OffsetDateTime getFechaCreacion() {
         return fechaCreacion;
+    }
+
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
+    public static Optional<Notificacion> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM notificacion WHERE id = ?", Notificacion::desde, id);
+    }
+
+    public static List<Notificacion> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM notificacion ORDER BY id", Notificacion::desde);
+    }
+
+    public Notificacion crear() {
+        return Db.consultarUno(
+                "INSERT INTO notificacion (tipo, titulo, mensaje, datos, fecha_creacion) "
+                        + "VALUES (?, ?, ?, ?::jsonb, now()) RETURNING " + COLUMNAS,
+                Notificacion::desde,
+                tipo,
+                titulo,
+                mensaje,
+                datos)
+                .orElseThrow();
+    }
+
+    public Notificacion actualizar() {
+        return Db.consultarUno(
+                "UPDATE notificacion SET tipo = ?, titulo = ?, mensaje = ?, datos = ?::jsonb WHERE id = ? RETURNING " + COLUMNAS,
+                Notificacion::desde,
+                tipo,
+                titulo,
+                mensaje,
+                datos,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe Notificacion para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM notificacion WHERE id = ?", id) > 0;
+    }
+
+    private static Notificacion desde(ResultSet fila) throws SQLException {
+        Notificacion notificacion = new Notificacion();
+        notificacion.setId(fila.getObject("id", Long.class));
+        notificacion.setTipo(fila.getString("tipo"));
+        notificacion.setTitulo(fila.getString("titulo"));
+        notificacion.setMensaje(fila.getString("mensaje"));
+        notificacion.setDatos(fila.getString("datos"));
+        notificacion.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        return notificacion;
     }
 }
