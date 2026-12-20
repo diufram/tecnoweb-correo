@@ -1,52 +1,23 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "ticket_adjuntos")
 public class TicketAdjuntos {
-    public static final int NOMBRE_ORIGINAL_MAX = 255;
-    public static final int EXTENSION_MAX = 20;
-    public static final int NOMBRE_ALMACENADO_MAX = 255;
+    private static final String COLUMNAS = "id, ticket_mensaje_id, nombre_original, extension, nombre_almacenado, ruta_almacenado, fecha_creacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ticket_mensaje_id", nullable = false)
+    private Long ticketMensajeId;
     private TicketMensaje ticketMensaje;
-
-    @Column(name = "nombre_original", nullable = false, length = NOMBRE_ORIGINAL_MAX)
     private String nombreOriginal;
-
-    @Column(name = "extension", nullable = false, length = EXTENSION_MAX)
     private String extension;
-
-    @Column(name = "nombre_almacenado", nullable = false, unique = true, length = NOMBRE_ALMACENADO_MAX)
     private String nombreAlmacenado;
-
-    @Column(name = "ruta_almacenado", nullable = false, columnDefinition = "TEXT")
     private String rutaAlmacenado;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-    }
 
     public Long getId() {
         return id;
@@ -56,12 +27,25 @@ public class TicketAdjuntos {
         this.id = id;
     }
 
+    public Long getTicketMensajeId() {
+        return ticketMensajeId;
+    }
+
+    public void setTicketMensajeId(Long ticketMensajeId) {
+        this.ticketMensajeId = ticketMensajeId;
+        this.ticketMensaje = null;
+    }
+
     public TicketMensaje getTicketMensaje() {
+        if (ticketMensaje == null && ticketMensajeId != null) {
+            ticketMensaje = TicketMensaje.buscarPorId(ticketMensajeId).orElse(null);
+        }
         return ticketMensaje;
     }
 
     public void setTicketMensaje(TicketMensaje ticketMensaje) {
         this.ticketMensaje = ticketMensaje;
+        this.ticketMensajeId = ticketMensaje == null ? null : ticketMensaje.getId();
     }
 
     public String getNombreOriginal() {
@@ -98,5 +82,59 @@ public class TicketAdjuntos {
 
     public OffsetDateTime getFechaCreacion() {
         return fechaCreacion;
+    }
+
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
+    public static Optional<TicketAdjuntos> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_adjuntos WHERE id = ?", TicketAdjuntos::desde, id);
+    }
+
+    public static List<TicketAdjuntos> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_adjuntos ORDER BY id", TicketAdjuntos::desde);
+    }
+
+    public TicketAdjuntos crear() {
+        return Db.consultarUno(
+                "INSERT INTO ticket_adjuntos (ticket_mensaje_id, nombre_original, extension, nombre_almacenado, ruta_almacenado, fecha_creacion) "
+                        + "VALUES (?, ?, ?, ?, ?, now()) RETURNING " + COLUMNAS,
+                TicketAdjuntos::desde,
+                ticketMensajeId,
+                nombreOriginal,
+                extension,
+                nombreAlmacenado,
+                rutaAlmacenado)
+                .orElseThrow();
+    }
+
+    public TicketAdjuntos actualizar() {
+        return Db.consultarUno(
+                "UPDATE ticket_adjuntos SET ticket_mensaje_id = ?, nombre_original = ?, extension = ?, nombre_almacenado = ?, ruta_almacenado = ? WHERE id = ? RETURNING " + COLUMNAS,
+                TicketAdjuntos::desde,
+                ticketMensajeId,
+                nombreOriginal,
+                extension,
+                nombreAlmacenado,
+                rutaAlmacenado,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe TicketAdjuntos para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM ticket_adjuntos WHERE id = ?", id) > 0;
+    }
+
+    private static TicketAdjuntos desde(ResultSet fila) throws SQLException {
+        TicketAdjuntos ticketAdjuntos = new TicketAdjuntos();
+        ticketAdjuntos.setId(fila.getObject("id", Long.class));
+        ticketAdjuntos.setTicketMensajeId(fila.getObject("ticket_mensaje_id", Long.class));
+        ticketAdjuntos.setNombreOriginal(fila.getString("nombre_original"));
+        ticketAdjuntos.setExtension(fila.getString("extension"));
+        ticketAdjuntos.setNombreAlmacenado(fila.getString("nombre_almacenado"));
+        ticketAdjuntos.setRutaAlmacenado(fila.getString("ruta_almacenado"));
+        ticketAdjuntos.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        return ticketAdjuntos;
     }
 }

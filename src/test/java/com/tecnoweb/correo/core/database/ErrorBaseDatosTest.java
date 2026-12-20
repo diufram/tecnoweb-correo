@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import jakarta.persistence.PersistenceException;
 import java.net.ConnectException;
 import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
@@ -39,14 +38,14 @@ class ErrorBaseDatosTest {
     @Test
     void reconoceUnaConexionCaidaAunqueNoHayaCodigoSql() {
         assertEquals(ErrorBaseDatos.Tipo.CONEXION,
-                ErrorBaseDatos.clasificar(new PersistenceException(new ConnectException("rechazada"))));
+                ErrorBaseDatos.clasificar(new RuntimeException(new ConnectException("rechazada"))));
         assertEquals(ErrorBaseDatos.Tipo.CONEXION,
-                ErrorBaseDatos.clasificar(new PersistenceException(new SQLTransientConnectionException("pool agotado"))));
+                ErrorBaseDatos.clasificar(new RuntimeException(new SQLTransientConnectionException("pool agotado"))));
     }
 
     @Test
     void buscaElCodigoEnLaCadenaDeCausas() {
-        PersistenceException envuelto = new PersistenceException(new RuntimeException(new SQLException("x", "23505")));
+        RuntimeException envuelto = new RuntimeException(new RuntimeException(new SQLException("x", "23505")));
 
         assertEquals(ErrorBaseDatos.Tipo.DATO_DUPLICADO, ErrorBaseDatos.clasificar(envuelto));
     }
@@ -70,6 +69,6 @@ class ErrorBaseDatosTest {
     }
 
     private ErrorBaseDatos.Tipo clasificar(String estadoSql) {
-        return ErrorBaseDatos.clasificar(new PersistenceException(new SQLException("detalle técnico", estadoSql)));
+        return ErrorBaseDatos.clasificar(new RuntimeException(new SQLException("detalle técnico", estadoSql)));
     }
 }

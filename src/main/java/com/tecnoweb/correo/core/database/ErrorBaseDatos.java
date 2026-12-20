@@ -5,7 +5,6 @@ import java.net.SocketException;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTransientConnectionException;
-import org.hibernate.exception.JDBCConnectionException;
 
 public class ErrorBaseDatos extends RuntimeException {
     public enum Tipo {
@@ -33,8 +32,6 @@ public class ErrorBaseDatos extends RuntimeException {
             return mensajeParaUsuario == null;
         }
     }
-
-    private static final String MENSAJE_SIN_CONEXION_DISPONIBLE = "Unable to acquire JDBC Connection";
 
     private final Tipo tipo;
 
@@ -86,11 +83,9 @@ public class ErrorBaseDatos extends RuntimeException {
     }
 
     private static boolean esFalloDeConexion(Throwable error) {
-        return error instanceof JDBCConnectionException
-                || error instanceof SQLTransientConnectionException
+        return error instanceof SQLTransientConnectionException
                 || error instanceof SQLNonTransientConnectionException
                 || error instanceof ConnectException
-                || error instanceof SocketException
-                || (error.getMessage() != null && error.getMessage().contains(MENSAJE_SIN_CONEXION_DISPONIBLE));
+                || error instanceof SocketException;
     }
 }

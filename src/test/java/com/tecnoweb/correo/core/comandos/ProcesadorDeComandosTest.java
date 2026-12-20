@@ -4,17 +4,35 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
-import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
+import com.tecnoweb.correo.core.seeders.RolSeeder;
 import com.tecnoweb.correo.core.seguridad.RolSistema;
+import com.tecnoweb.correo.pruebas.BaseDeDatosDePrueba;
 import java.util.List;
-import java.util.Optional;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class ProcesadorDeComandosTest {
+    private static BaseDeDatosDePrueba baseDeDatos;
+
     private final RegistradorDeComandos registrador = new RegistradorDeComandos();
-    private final ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador, usuarios());
+    private final ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador);
+
+    @BeforeAll
+    static void abrirLaBaseConDosUsuarios() {
+        baseDeDatos = BaseDeDatosDePrueba.abrir();
+        new RolSeeder(new Logger("TEST", List.of())).sembrarSiNoExiste();
+        crearUsuario("1111111", "director@correo.com", "DIR");
+        crearUsuario("2222222", "docente@correo.com", "DOC");
+    }
+
+    @AfterAll
+    static void cerrarLaBase() {
+        baseDeDatos.close();
+    }
 
     ProcesadorDeComandosTest() {
         registrador.comando("registrar_solicitante").publico()
@@ -79,24 +97,12 @@ class ProcesadorDeComandosTest {
                 () -> registrador.comando("LISTAR_USUARIO").publico().ejecuta((comando, remitente) -> null));
     }
 
-    private static UsuarioRepositorio usuarios() {
-        return new UsuarioRepositorio(null) {
-            @Override
-            public Optional<Usuario> buscarPorCorreo(String correo) {
-                return switch (correo) {
-                    case "director@correo.com" -> Optional.of(usuarioConRol("DIRECTOR"));
-                    case "docente@correo.com" -> Optional.of(usuarioConRol("DOCENTE"));
-                    default -> Optional.empty();
-                };
-            }
-        };
-    }
-
-    private static Usuario usuarioConRol(String nombreDeRol) {
-        Rol rol = new Rol();
-        rol.setNombre(nombreDeRol);
+    private static void crearUsuario(String ci, String correo, String codigoDeRol) {
         Usuario usuario = new Usuario();
-        usuario.setRol(rol);
-        return usuario;
+        usuario.setCi(ci);
+        usuario.setCorreo(correo);
+        usuario.setNombre("Nombre");
+        usuario.setRol(Rol.buscarPorCodigo(codigoDeRol).orElseThrow());
+        usuario.crear();
     }
 }

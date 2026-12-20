@@ -1,91 +1,87 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import jakarta.persistence.EmbeddedId;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapsId;
-import jakarta.persistence.Table;
-import java.io.Serializable;
-import java.util.Objects;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "ticket_categoria")
 public class TicketCategoria {
-    @Embeddable
-    public static class Clave implements Serializable {
-        @Column(name = "ticket_codigo", length = 20)
-        private String ticketCodigo;
+    private static final String COLUMNAS = "ticket_codigo, categoria_id";
 
-        @Column(name = "categoria_id")
-        private Long categoriaId;
-
-        public Clave() {
-        }
-
-        public Clave(String ticketCodigo, Long categoriaId) {
-            this.ticketCodigo = ticketCodigo;
-            this.categoriaId = categoriaId;
-        }
-
-        public String getTicketCodigo() {
-            return ticketCodigo;
-        }
-
-        public Long getCategoriaId() {
-            return categoriaId;
-        }
-
-        @Override
-        public boolean equals(Object objeto) {
-            if (this == objeto) {
-                return true;
-            }
-            if (!(objeto instanceof Clave otra)) {
-                return false;
-            }
-            return Objects.equals(ticketCodigo, otra.ticketCodigo) && Objects.equals(categoriaId, otra.categoriaId);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(ticketCodigo, categoriaId);
-        }
-    }
-
-    @EmbeddedId
-    private Clave id = new Clave();
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId("ticketCodigo")
-    @JoinColumn(name = "ticket_codigo", columnDefinition = "VARCHAR(20)")
+    private String ticketCodigo;
     private Ticket ticket;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId("categoriaId")
-    @JoinColumn(name = "categoria_id")
+    private Long categoriaId;
     private Categoria categoria;
 
-    public Clave getId() {
-        return id;
+    public String getTicketCodigo() {
+        return ticketCodigo;
+    }
+
+    public void setTicketCodigo(String ticketCodigo) {
+        this.ticketCodigo = ticketCodigo;
+        this.ticket = null;
     }
 
     public Ticket getTicket() {
+        if (ticket == null && ticketCodigo != null) {
+            ticket = Ticket.buscarPorCodigo(ticketCodigo).orElse(null);
+        }
         return ticket;
     }
 
     public void setTicket(Ticket ticket) {
         this.ticket = ticket;
+        this.ticketCodigo = ticket == null ? null : ticket.getCodigo();
+    }
+
+    public Long getCategoriaId() {
+        return categoriaId;
+    }
+
+    public void setCategoriaId(Long categoriaId) {
+        this.categoriaId = categoriaId;
+        this.categoria = null;
     }
 
     public Categoria getCategoria() {
+        if (categoria == null && categoriaId != null) {
+            categoria = Categoria.buscarPorId(categoriaId).orElse(null);
+        }
         return categoria;
     }
 
     public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
+        this.categoriaId = categoria == null ? null : categoria.getId();
+    }
+
+    public static Optional<TicketCategoria> buscarPorId(String ticketCodigo, Long categoriaId) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_categoria WHERE ticket_codigo = ? AND categoria_id = ?", TicketCategoria::desde, ticketCodigo, categoriaId);
+    }
+
+    public static List<TicketCategoria> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_categoria ORDER BY ticket_codigo, categoria_id", TicketCategoria::desde);
+    }
+
+    public TicketCategoria crear() {
+        return Db.consultarUno(
+                "INSERT INTO ticket_categoria (ticket_codigo, categoria_id) "
+                        + "VALUES (?, ?) RETURNING " + COLUMNAS,
+                TicketCategoria::desde,
+                ticketCodigo,
+                categoriaId)
+                .orElseThrow();
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM ticket_categoria WHERE ticket_codigo = ? AND categoria_id = ?", ticketCodigo, categoriaId) > 0;
+    }
+
+    private static TicketCategoria desde(ResultSet fila) throws SQLException {
+        TicketCategoria ticketCategoria = new TicketCategoria();
+        ticketCategoria.setTicketCodigo(fila.getString("ticket_codigo"));
+        ticketCategoria.setCategoriaId(fila.getObject("categoria_id", Long.class));
+        return ticketCategoria;
     }
 }

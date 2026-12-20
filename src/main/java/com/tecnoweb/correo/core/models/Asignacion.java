@@ -1,63 +1,24 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.Check;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "asignacion")
-@Check(constraints = "estado IN ('PENDIENTE','APROBADA','RECHAZADA') AND tipo_origen IN ('AUTOMATICA','ASIGNACION_DIRECTA','SOLICITUD_TECNICO')")
 public class Asignacion {
-    public static final int ESTADO_MAX = 20;
-    public static final int TIPO_ORIGEN_MAX = 30;
+    private static final String COLUMNAS = "id, ticket_codigo, estado, tipo_origen, motivo_solicitud, motivo_resolucion, fecha_creacion, fecha_actualizacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ticket_codigo", nullable = false)
+    private String ticketCodigo;
     private Ticket ticket;
-
-    @Column(name = "estado", nullable = false, length = ESTADO_MAX)
     private String estado;
-
-    @Column(name = "tipo_origen", nullable = false, length = TIPO_ORIGEN_MAX)
     private String tipoOrigen;
-
-    @Column(name = "motivo_solicitud", columnDefinition = "TEXT")
     private String motivoSolicitud;
-
-    @Column(name = "motivo_resolucion", columnDefinition = "TEXT")
     private String motivoResolucion;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @Column(name = "fecha_actualizacion", nullable = false)
     private OffsetDateTime fechaActualizacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-        this.fechaActualizacion = ahora;
-    }
-
-    @PreUpdate
-    protected void alActualizar() {
-        this.fechaActualizacion = OffsetDateTime.now();
-    }
 
     public Long getId() {
         return id;
@@ -67,12 +28,25 @@ public class Asignacion {
         this.id = id;
     }
 
+    public String getTicketCodigo() {
+        return ticketCodigo;
+    }
+
+    public void setTicketCodigo(String ticketCodigo) {
+        this.ticketCodigo = ticketCodigo;
+        this.ticket = null;
+    }
+
     public Ticket getTicket() {
+        if (ticket == null && ticketCodigo != null) {
+            ticket = Ticket.buscarPorCodigo(ticketCodigo).orElse(null);
+        }
         return ticket;
     }
 
     public void setTicket(Ticket ticket) {
         this.ticket = ticket;
+        this.ticketCodigo = ticket == null ? null : ticket.getCodigo();
     }
 
     public String getEstado() {
@@ -111,11 +85,66 @@ public class Asignacion {
         return fechaCreacion;
     }
 
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
     public OffsetDateTime getFechaActualizacion() {
         return fechaActualizacion;
     }
 
     public void setFechaActualizacion(OffsetDateTime fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public static Optional<Asignacion> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM asignacion WHERE id = ?", Asignacion::desde, id);
+    }
+
+    public static List<Asignacion> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM asignacion ORDER BY id", Asignacion::desde);
+    }
+
+    public Asignacion crear() {
+        return Db.consultarUno(
+                "INSERT INTO asignacion (ticket_codigo, estado, tipo_origen, motivo_solicitud, motivo_resolucion, fecha_creacion, fecha_actualizacion) "
+                        + "VALUES (?, ?, ?, ?, ?, now(), now()) RETURNING " + COLUMNAS,
+                Asignacion::desde,
+                ticketCodigo,
+                estado,
+                tipoOrigen,
+                motivoSolicitud,
+                motivoResolucion)
+                .orElseThrow();
+    }
+
+    public Asignacion actualizar() {
+        return Db.consultarUno(
+                "UPDATE asignacion SET ticket_codigo = ?, estado = ?, tipo_origen = ?, motivo_solicitud = ?, motivo_resolucion = ?, fecha_actualizacion = now() WHERE id = ? RETURNING " + COLUMNAS,
+                Asignacion::desde,
+                ticketCodigo,
+                estado,
+                tipoOrigen,
+                motivoSolicitud,
+                motivoResolucion,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe Asignacion para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM asignacion WHERE id = ?", id) > 0;
+    }
+
+    private static Asignacion desde(ResultSet fila) throws SQLException {
+        Asignacion asignacion = new Asignacion();
+        asignacion.setId(fila.getObject("id", Long.class));
+        asignacion.setTicketCodigo(fila.getString("ticket_codigo"));
+        asignacion.setEstado(fila.getString("estado"));
+        asignacion.setTipoOrigen(fila.getString("tipo_origen"));
+        asignacion.setMotivoSolicitud(fila.getString("motivo_solicitud"));
+        asignacion.setMotivoResolucion(fila.getString("motivo_resolucion"));
+        asignacion.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        asignacion.setFechaActualizacion(fila.getObject("fecha_actualizacion", OffsetDateTime.class));
+        return asignacion;
     }
 }

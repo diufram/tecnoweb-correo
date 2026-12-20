@@ -1,52 +1,21 @@
 package com.tecnoweb.correo.core.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import com.tecnoweb.correo.core.database.Db;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import org.hibernate.annotations.ColumnDefault;
+import java.util.List;
+import java.util.Optional;
 
-@Entity
-@Table(name = "categoria")
 public class Categoria {
-    public static final int NOMBRE_MAX = 100;
+    private static final String COLUMNAS = "id, nombre, descripcion, activo, fecha_creacion, fecha_actualizacion";
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(name = "nombre", nullable = false, unique = true, length = NOMBRE_MAX)
     private String nombre;
-
-    @Column(name = "descripcion", columnDefinition = "TEXT")
     private String descripcion;
-
-    @ColumnDefault("true")
-    @Column(name = "activo", nullable = false)
     private boolean activo = true;
-
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
-
-    @Column(name = "fecha_actualizacion", nullable = false)
     private OffsetDateTime fechaActualizacion;
-
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        this.fechaCreacion = ahora;
-        this.fechaActualizacion = ahora;
-    }
-
-    @PreUpdate
-    protected void alActualizar() {
-        this.fechaActualizacion = OffsetDateTime.now();
-    }
 
     public Long getId() {
         return id;
@@ -84,11 +53,64 @@ public class Categoria {
         return fechaCreacion;
     }
 
+    public void setFechaCreacion(OffsetDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
+
     public OffsetDateTime getFechaActualizacion() {
         return fechaActualizacion;
     }
 
     public void setFechaActualizacion(OffsetDateTime fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public static Optional<Categoria> buscarPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM categoria WHERE id = ?", Categoria::desde, id);
+    }
+
+    public static List<Categoria> listar() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM categoria ORDER BY id", Categoria::desde);
+    }
+
+    public static Optional<Categoria> buscarPorNombre(String nombre) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM categoria WHERE UPPER(nombre) = UPPER(?)", Categoria::desde, nombre);
+    }
+
+    public Categoria crear() {
+        return Db.consultarUno(
+                "INSERT INTO categoria (nombre, descripcion, activo, fecha_creacion, fecha_actualizacion) "
+                        + "VALUES (?, ?, ?, now(), now()) RETURNING " + COLUMNAS,
+                Categoria::desde,
+                nombre,
+                descripcion,
+                activo)
+                .orElseThrow();
+    }
+
+    public Categoria actualizar() {
+        return Db.consultarUno(
+                "UPDATE categoria SET nombre = ?, descripcion = ?, activo = ?, fecha_actualizacion = now() WHERE id = ? RETURNING " + COLUMNAS,
+                Categoria::desde,
+                nombre,
+                descripcion,
+                activo,
+                id)
+                .orElseThrow(() -> new IllegalStateException("No existe Categoria para actualizar"));
+    }
+
+    public boolean eliminar() {
+        return Db.ejecutar("DELETE FROM categoria WHERE id = ?", id) > 0;
+    }
+
+    private static Categoria desde(ResultSet fila) throws SQLException {
+        Categoria categoria = new Categoria();
+        categoria.setId(fila.getObject("id", Long.class));
+        categoria.setNombre(fila.getString("nombre"));
+        categoria.setDescripcion(fila.getString("descripcion"));
+        categoria.setActivo(fila.getBoolean("activo"));
+        categoria.setFechaCreacion(fila.getObject("fecha_creacion", OffsetDateTime.class));
+        categoria.setFechaActualizacion(fila.getObject("fecha_actualizacion", OffsetDateTime.class));
+        return categoria;
     }
 }

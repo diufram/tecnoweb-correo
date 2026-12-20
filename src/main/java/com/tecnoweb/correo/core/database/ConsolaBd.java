@@ -2,8 +2,6 @@ package com.tecnoweb.correo.core.database;
 
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 import com.tecnoweb.correo.core.logging.Logger;
-import com.tecnoweb.correo.core.repositorios.RolRepositorio;
-import com.tecnoweb.correo.core.repositorios.UsuarioRepositorio;
 import com.tecnoweb.correo.core.seeders.DatabaseSeeder;
 import com.tecnoweb.correo.core.seeders.RolSeeder;
 import com.tecnoweb.correo.core.seeders.UsuarioSeeder;
@@ -37,20 +35,15 @@ public class ConsolaBd {
     }
 
     private static void migrar(ConfiguracionBd configuracion, Logger logger) {
-        try (ConexionDatabase conexion = new ConexionDatabase(configuracion, logger)) {
-            conexion.conectar();
-            logger.exito("migrar: el esquema está creado y actualizado según los modelos");
-        }
+        int aplicadas = new MigracionesDeEsquema(configuracion).aplicar();
+        logger.exito("migrar: " + aplicadas + " migraciones aplicadas");
     }
 
     private static void sembrar(ConfiguracionBd configuracion, Logger logger) {
-        try (ConexionDatabase conexion = new ConexionDatabase(configuracion, logger)) {
-            conexion.conectar();
-            Transacciones transacciones = new Transacciones(conexion);
-            RolRepositorio roles = new RolRepositorio(transacciones);
-            UsuarioRepositorio usuarios = new UsuarioRepositorio(transacciones);
-            RolSeeder rolSeeder = new RolSeeder(roles, logger);
-            UsuarioSeeder usuarioSeeder = new UsuarioSeeder(usuarios, roles, new HashContrasenia(), logger);
+        try (ConexionBd conexion = new ConexionBd(configuracion)) {
+            Db.iniciar(conexion);
+            RolSeeder rolSeeder = new RolSeeder(logger);
+            UsuarioSeeder usuarioSeeder = new UsuarioSeeder(new HashContrasenia(), logger);
             new DatabaseSeeder(rolSeeder, usuarioSeeder, logger).sembrarSiNoExiste();
         }
     }
