@@ -14,6 +14,9 @@ import com.tecnoweb.correo.core.email.propio.ProveedorPropio;
 import com.tecnoweb.correo.core.errores.ManejadorDeErrores;
 import com.tecnoweb.correo.core.errores.ManejadorErrorAplicacion;
 import com.tecnoweb.correo.core.errores.ManejadorErrorInesperado;
+import com.tecnoweb.correo.core.llm.AsistenteLlm;
+import com.tecnoweb.correo.core.llm.ClienteGroq;
+import com.tecnoweb.correo.core.llm.ConfiguracionGroq;
 import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
 import com.tecnoweb.correo.modules.usuario.UsuarioComandos;
@@ -28,7 +31,8 @@ public record Sistema(
         ConexionBd conexion,
         ProcesadorDeComandos procesador,
         ManejadorDeErrores manejadorDeErrores,
-        ProveedorDeCorreo correo) {
+        ProveedorDeCorreo correo,
+        AsistenteLlm asistente) {
     public static Sistema construir(Function<String, String> entorno, Logger logger) {
         ConfiguracionBd configuracionBd = ConfiguracionBd.desde(entorno);
         ConexionBd conexion = new ConexionBd(configuracionBd);
@@ -44,7 +48,8 @@ public record Sistema(
                 new ManejadorErrorInesperado()), logger.paraOrigen("ERRORES"));
 
         return new Sistema(new MigracionesDeEsquema(configuracionBd), conexion, new ProcesadorDeComandos(registrador),
-                manejadorDeErrores, proveedoresDeCorreo().crearElConfigurado(entorno, logger));
+                manejadorDeErrores, proveedoresDeCorreo().crearElConfigurado(entorno, logger),
+                new ClienteGroq(ConfiguracionGroq.desde(entorno), logger.paraOrigen("GROQ")));
     }
 
     public static ProveedoresDeCorreo proveedoresDeCorreo() {
