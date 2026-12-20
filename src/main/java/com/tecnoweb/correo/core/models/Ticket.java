@@ -174,6 +174,11 @@ public class Ticket {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket WHERE codigo = ?", Ticket::desde, codigo);
     }
 
+    public static List<Ticket> listarAbiertosDeTecnico(String tecnicoCi) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket WHERE tecnico_asignado_ci = ? "
+                + "AND estado NOT IN ('RESUELTO', 'CERRADO') ORDER BY codigo", Ticket::desde, tecnicoCi);
+    }
+
     public static List<Ticket> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket ORDER BY codigo", Ticket::desde);
     }

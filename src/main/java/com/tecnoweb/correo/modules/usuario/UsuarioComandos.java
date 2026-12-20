@@ -13,34 +13,33 @@ public class UsuarioComandos implements ModuloDeComandos {
 
     @Override
     public void declarar(RegistradorDeComandos registrador) {
-        registrador.comando("REGISTRAR_SOLICITANTE")
-                .publico()
-                .uso("REGISTRAR_SOLICITANTE[rol_codigo:string, ci:string, nombre:string, apellido:string, contrasenia:string]")
-                .ejecuta(controlador::registrarSolicitante);
-        registrador.comando("REGISTRAR_TECNICO")
+        registrador.comando("LIST_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("REGISTRAR_TECNICO[ci:string, nombre:string, apellido:string, correo:string, contrasenia:string]")
-                .ejecuta(controlador::registrarTecnico);
-        registrador.comando("LISTAR_USUARIO")
-                .roles(RolSistema.DIRECTOR)
-                .uso("LISTAR_USUARIO[]")
+                .uso("LIST_USUARIO[rol?:string, activo?:boolean, categoria_id?:int, prioridad_codigo?:string, "
+                        + "buscar?:string, pagina?:int, limite?:int]")
                 .ejecuta(controlador::listar);
-        registrador.comando("MOSTRAR_USUARIO")
+        registrador.comando("VIEW_USUARIO")
+                .roles(RolSistema.DIRECTOR, RolSistema.TECNICO)
+                .uso("VIEW_USUARIO[ci:string]")
+                .ejecuta(controlador::ver);
+        registrador.comando("INSERT_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("MOSTRAR_USUARIO[ci:string]")
-                .ejecuta(controlador::mostrar);
-        registrador.comando("ACTUALIZAR_USUARIO")
+                .uso("INSERT_USUARIO[ci:string, nombre:string, apellido:string, correo:string, rol:string, "
+                        + "categoria_ids?:List<int>, prioridad_codigos?:List<string>]")
+                .ejecuta(controlador::insertar);
+        registrador.comando("UPDATE_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("ACTUALIZAR_USUARIO[ci:string, nombre?:string, apellido?:string, correo?:string, "
-                        + "contrasenia?:string, activo?:boolean]")
+                .uso("UPDATE_USUARIO[ci:string, nombre?:string, apellido?:string, correo?:string, rol?:string, "
+                        + "activo?:boolean, reiniciar_contrasenia?:boolean, categoria_ids?:List<int>, "
+                        + "prioridad_codigos?:List<string>]")
                 .ejecuta(controlador::actualizar);
-        registrador.comando("DESACTIVAR_USUARIO")
+        registrador.comando("DELETE_USUARIO")
                 .roles(RolSistema.DIRECTOR)
-                .uso("DESACTIVAR_USUARIO[ci:string]")
+                .uso("DELETE_USUARIO[ci:string]")
                 .ejecuta(controlador::desactivar);
-        registrador.comando("LISTAR_ROL")
+        registrador.comando("LIST_ROL")
                 .roles(RolSistema.DIRECTOR)
-                .uso("LISTAR_ROL[]")
+                .uso("LIST_ROL[]")
                 .ejecuta(controlador::listarRoles);
     }
 }

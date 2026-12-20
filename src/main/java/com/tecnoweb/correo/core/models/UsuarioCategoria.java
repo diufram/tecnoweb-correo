@@ -70,6 +70,11 @@ public class UsuarioCategoria {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario_categoria WHERE usuario_ci = ? AND categoria_id = ?", UsuarioCategoria::desde, usuarioCi, categoriaId);
     }
 
+    public static List<UsuarioCategoria> listarPorUsuario(String usuarioCi) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM usuario_categoria WHERE usuario_ci = ? ORDER BY categoria_id",
+                UsuarioCategoria::desde, usuarioCi);
+    }
+
     public static List<UsuarioCategoria> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM usuario_categoria ORDER BY usuario_ci, categoria_id", UsuarioCategoria::desde);
     }

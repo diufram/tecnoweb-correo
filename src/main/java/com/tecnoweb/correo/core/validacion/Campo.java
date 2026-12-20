@@ -23,6 +23,14 @@ public final class Campo {
         return new CampoNumero(validador, nombre, valor);
     }
 
+    public CampoLista<Long> listaDeNumeros() {
+        return new CampoLista<>(validador, nombre, valor, Long.class, "de números enteros");
+    }
+
+    public CampoLista<String> listaDeTextos() {
+        return new CampoLista<>(validador, nombre, valor, String.class, "de textos entre comillas");
+    }
+
     public CampoBooleano booleano() {
         return new CampoBooleano(validador, nombre, valor);
     }

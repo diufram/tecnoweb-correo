@@ -20,7 +20,6 @@ import com.tecnoweb.correo.core.llm.AsistenteLlm;
 import com.tecnoweb.correo.core.llm.ClienteGroq;
 import com.tecnoweb.correo.core.llm.ConfiguracionGroq;
 import com.tecnoweb.correo.core.logging.Logger;
-import com.tecnoweb.correo.core.seguridad.HashContrasenia;
 import com.tecnoweb.correo.modules.usuario.UsuarioComandos;
 import com.tecnoweb.correo.modules.usuario.UsuarioControlador;
 import com.tecnoweb.correo.modules.usuario.UsuarioServicio;
@@ -43,7 +42,7 @@ public record Sistema(
         Db.iniciar(conexion);
 
         RegistradorDeComandos registrador = new RegistradorDeComandos();
-        UsuarioServicio usuarioServicio = new UsuarioServicio(new HashContrasenia());
+        UsuarioServicio usuarioServicio = new UsuarioServicio();
         registrador.registrar(new UsuarioComandos(new UsuarioControlador(usuarioServicio)));
 
         ManejadorDeErrores manejadorDeErrores = new ManejadorDeErrores(List.of(
