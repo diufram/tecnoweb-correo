@@ -10,6 +10,7 @@ import com.tecnoweb.correo.core.email.gmail.ProveedorGmail;
 import com.tecnoweb.correo.core.email.propio.ProveedorPropio;
 import com.tecnoweb.correo.core.errores.ErrorAplicacion;
 import com.tecnoweb.correo.core.errores.ManejadorErrorInesperado;
+import com.tecnoweb.correo.core.llm.ClienteGroq;
 import com.tecnoweb.correo.core.logging.Logger;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,6 +43,7 @@ class SistemaTest {
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("REGISTRAR_SOLICITANTE")));
         assertTrue(ayuda.filas().stream().anyMatch(fila -> fila.get(0).equals("LISTAR_USUARIO")));
         assertInstanceOf(ProveedorPropio.class, sistema.correo());
+        assertInstanceOf(ClienteGroq.class, sistema.asistente());
     }
 
     @Test
