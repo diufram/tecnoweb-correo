@@ -20,12 +20,21 @@ public class ArmadorDeMensaje {
 
     public MimeMessage armar(String remitente, String destinatario, String asunto, String cuerpoHtml)
             throws MessagingException {
+        return armar(remitente, destinatario, asunto, cuerpoHtml, null);
+    }
+
+    public MimeMessage armar(String remitente, String destinatario, String asunto, String cuerpoHtml,
+            String enRespuestaA) throws MessagingException {
         MimeMessage mensaje = new MimeMessage(Session.getInstance(new Properties()));
         mensaje.setFrom(new InternetAddress(remitente));
         mensaje.setRecipient(Message.RecipientType.TO, new InternetAddress(destinatario, true));
         mensaje.setSubject(asunto, CODIFICACION);
         mensaje.setSentDate(new Date());
         mensaje.setContent(cuerpoHtml, "text/html; charset=" + CODIFICACION);
+        if (enRespuestaA != null && !enRespuestaA.isBlank()) {
+            mensaje.setHeader("In-Reply-To", enRespuestaA.trim());
+            mensaje.setHeader("References", enRespuestaA.trim());
+        }
         mensaje.saveChanges();
         return mensaje;
     }

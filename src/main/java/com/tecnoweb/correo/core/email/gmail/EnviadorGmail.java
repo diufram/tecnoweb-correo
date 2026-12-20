@@ -25,8 +25,14 @@ public class EnviadorGmail implements EnviadorDeCorreo {
 
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml) {
+        return enviar(destinatario, asunto, cuerpoHtml, null);
+    }
+
+    @Override
+    public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml, String enRespuestaA) {
         try {
-            MimeMessage mensaje = armarMensaje(destinatario, asunto, cuerpoHtml);
+            MimeMessage mensaje = armador.armar(configuracion.correo(), destinatario, asunto, cuerpoHtml,
+                    enRespuestaA);
             try (Transport transporte = Session.getInstance(armarPropiedades()).getTransport("smtp")) {
                 transporte.connect(configuracion.servidorSmtp(), configuracion.puertoSmtp(), configuracion.correo(),
                         configuracion.contrasenia());

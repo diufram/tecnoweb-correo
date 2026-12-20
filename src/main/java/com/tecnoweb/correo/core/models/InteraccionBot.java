@@ -65,6 +65,29 @@ public class InteraccionBot {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM interaccion_bot WHERE id = ?", InteraccionBot::desde, id);
     }
 
+    public static Optional<InteraccionBot> buscarUltimaDeUsuario(String usuarioCi) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM interaccion_bot WHERE usuario_ci = ? "
+                + "ORDER BY fecha_creacion DESC, id DESC LIMIT 1", InteraccionBot::desde, usuarioCi);
+    }
+
+    /** Lee la conversación y bloquea su fila hasta el fin de la transacción, para serializar los mensajes. */
+    public static Optional<InteraccionBot> bloquearPorId(Long id) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM interaccion_bot WHERE id = ? FOR UPDATE",
+                InteraccionBot::desde, id);
+    }
+
+    /**
+     * Pasa a RESUELTO las conversaciones abiertas cuyo último mensaje es del bot y tiene fecha anterior a
+     * {@code limite}. Devuelve cuántas cerró.
+     */
+    public static int cerrarInactivas(OffsetDateTime limite) {
+        return Db.ejecutar("UPDATE interaccion_bot b SET estado = 'RESUELTO' WHERE b.estado = 'NO_RESUELTO' "
+                + "AND (SELECT m.origen FROM interaccion_mensaje m WHERE m.interaccion_bot_id = b.id "
+                + "ORDER BY m.orden DESC LIMIT 1) = 'BOT' "
+                + "AND (SELECT max(m.fecha_creacion) FROM interaccion_mensaje m WHERE m.interaccion_bot_id = b.id) < ?",
+                limite);
+    }
+
     public static List<InteraccionBot> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM interaccion_bot ORDER BY id", InteraccionBot::desde);
     }

@@ -16,7 +16,12 @@ import org.json.JSONObject;
 public class ClienteGroq implements AsistenteLlm {
     private static final URI ENDPOINT = URI.create("https://api.groq.com/openai/v1/chat/completions");
     private static final double TEMPERATURA = 0.5;
-    private static final int MAXIMO_DE_TOKENS = 300;
+    private static final int MAXIMO_DE_TOKENS = 1000;
+    private static final int MAXIMO_DE_INTENTOS = 2;
+    private static final Duration ESPERA_ENTRE_INTENTOS = Duration.ofSeconds(1);
+    private static final Duration ESPERA_MAXIMA = Duration.ofSeconds(4);
+    private static final int CODIGO_LIMITE_DE_USO = 429;
+    private static final int CODIGO_ERROR_DEL_SERVIDOR = 500;
     private static final Duration TIEMPO_ESPERA = Duration.ofSeconds(10);
     private static final int PRIMER_CODIGO_DE_ERROR = 300;
 
@@ -41,21 +46,65 @@ public class ClienteGroq implements AsistenteLlm {
             logger.advertir("GROQ_API_KEY no está configurada; el asistente está desactivado");
             return Optional.empty();
         }
-        try {
-            HttpResponse<String> respuesta = http.send(armarSolicitud(instrucciones, mensajes),
-                    HttpResponse.BodyHandlers.ofString());
-            if (respuesta.statusCode() >= PRIMER_CODIGO_DE_ERROR) {
-                logger.error("Groq respondió con HTTP " + respuesta.statusCode());
+        HttpRequest solicitud = armarSolicitud(instrucciones, mensajes);
+        for (int intento = 1; intento <= MAXIMO_DE_INTENTOS; intento++) {
+            boolean hayOtroIntento = intento < MAXIMO_DE_INTENTOS;
+            try {
+                HttpResponse<String> respuesta = http.send(solicitud, HttpResponse.BodyHandlers.ofString());
+                int codigo = respuesta.statusCode();
+                if (codigo < PRIMER_CODIGO_DE_ERROR) {
+                    return extraerRespuesta(respuesta.body());
+                }
+                if (esTransitorio(codigo) && hayOtroIntento) {
+                    logger.advertir("Groq respondió con HTTP " + codigo + "; se reintenta");
+                    esperar(esperaIndicadaPor(respuesta));
+                    continue;
+                }
+                logger.error("Groq respondió con HTTP " + codigo);
+                return Optional.empty();
+            } catch (IOException ex) {
+                if (hayOtroIntento) {
+                    logger.advertir("Falló la consulta a Groq (" + ex.getMessage() + "); se reintenta");
+                    esperar(ESPERA_ENTRE_INTENTOS);
+                    continue;
+                }
+                logger.error("Falló la consulta a Groq: " + ex.getMessage());
+                return Optional.empty();
+            } catch (JSONException ex) {
+                logger.error("Groq devolvió una respuesta inválida: " + ex.getMessage());
+                return Optional.empty();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                logger.error("Se interrumpió la consulta a Groq");
                 return Optional.empty();
             }
-            return extraerRespuesta(respuesta.body());
-        } catch (IOException | JSONException ex) {
-            logger.error("Falló la consulta a Groq: " + ex.getMessage());
-            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    /** 429 (límite de uso) y 5xx (falla del servicio) suelen resolverse solos en segundos. */
+    private static boolean esTransitorio(int codigo) {
+        return codigo == CODIGO_LIMITE_DE_USO || codigo >= CODIGO_ERROR_DEL_SERVIDOR;
+    }
+
+    /** Usa Retry-After si viene, con un tope: mientras se espera, el sistema no lee el buzón. */
+    private static Duration esperaIndicadaPor(HttpResponse<String> respuesta) {
+        return respuesta.headers().firstValue("retry-after").map(valor -> {
+            try {
+                Duration indicada = Duration.ofMillis((long) (Double.parseDouble(valor.trim()) * 1000));
+                return indicada.compareTo(ESPERA_MAXIMA) > 0 ? ESPERA_MAXIMA : indicada;
+            } catch (NumberFormatException ex) {
+                return ESPERA_ENTRE_INTENTOS;
+            }
+        }).orElse(ESPERA_ENTRE_INTENTOS);
+    }
+
+    /** Si lo interrumpen, deja la marca puesta: el siguiente envío lanza InterruptedException y se corta. */
+    private static void esperar(Duration espera) {
+        try {
+            Thread.sleep(espera.toMillis());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            logger.error("Se interrumpió la consulta a Groq");
-            return Optional.empty();
         }
     }
 
@@ -81,12 +130,16 @@ public class ClienteGroq implements AsistenteLlm {
     private String armarCuerpo(String instrucciones, List<MensajeChat> mensajes) {
         JSONArray conversacion = new JSONArray().put(mensaje("system", instrucciones));
         mensajes.forEach(mensaje -> conversacion.put(mensaje(mensaje.rol(), mensaje.contenido())));
-        return new JSONObject()
+        JSONObject cuerpo = new JSONObject()
                 .put("model", configuracion.modelo())
                 .put("temperature", TEMPERATURA)
                 .put("max_completion_tokens", MAXIMO_DE_TOKENS)
-                .put("messages", conversacion)
-                .toString();
+                .put("messages", conversacion);
+        if (configuracion.modelo().contains("gpt-oss")) {
+            // Los modelos con razonamiento gastan tokens pensando: con poco razonamiento queda espacio para la respuesta.
+            cuerpo.put("reasoning_effort", "low");
+        }
+        return cuerpo.toString();
     }
 
     private static JSONObject mensaje(String rol, String contenido) {

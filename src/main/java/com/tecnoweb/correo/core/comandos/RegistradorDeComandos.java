@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.comandos;
 
+import com.tecnoweb.correo.core.errores.CodigoError;
 import com.tecnoweb.correo.core.seguridad.RolSistema;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -64,7 +65,8 @@ public class RegistradorDeComandos {
     public ComandoRegistrado buscar(String nombre) {
         ComandoRegistrado comando = comandos.get(nombre.toUpperCase(Locale.ROOT));
         if (comando == null) {
-            throw new ErrorComando("El comando '" + nombre + "' no existe. Envía HELP[] para ver los disponibles.");
+            throw new ErrorComando(CodigoError.E02,
+                    "El comando '" + nombre + "' no existe. Envía HELP[] para ver los disponibles.");
         }
         return comando;
     }

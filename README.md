@@ -53,6 +53,9 @@ Se envian en el **Asunto** del correo.
 | CU1 Usuarios | `UPDATE_USUARIO[ci="8812345", nombre="Ana", apellido="Pérez", correo="ana@uagrm.edu.bo", rol_codigo="TEC", activo=true, categoria_ids=[1,2,3], prioridad_codigos=["ALTA"]]` |
 | CU1 Usuarios | `DELETE_USUARIO[ci="8812345"]` |
 | CU1 Usuarios | `LIST_ROL[]` |
+| CU2 Chat con el bot | `CREATE_INTERACCION[mensaje="No puedo subir mi tarea en Cálculo"]` |
+| CU2 Chat con el bot | `CREATE_INTERACCION[mensaje=@cuerpo]` (el mensaje va en el cuerpo del correo) |
+| CU2 Chat con el bot | `VIEW_INTERACCION[]` |
 
 ### CU1 Usuarios: parámetros
 
@@ -67,6 +70,17 @@ En `HELP[]` los parámetros opcionales llevan `?` (por ejemplo, `rol?:string`); 
 | `DELETE_USUARIO` | `ci:string` | — | DIRECTOR |
 | `LIST_ROL` | — | — | DIRECTOR |
 
-`rol_codigo` es el código del rol: `DIR`, `TEC`, `DOC` o `EST` (usa `LIST_ROL[]` para verlos). Las categorías y prioridades solo se asignan a roles internos (`es_interno = true`: DIRECTOR y TECNICO); con un rol externo se rechazan.
+`rol_codigo` es el código del rol: `DIR`, `TEC`, `DOC`, `EST` o `VIS` (usa `LIST_ROL[]` para verlos). Las categorías y prioridades solo se asignan a roles internos (`es_interno = true`: DIRECTOR y TECNICO); con un rol externo se rechazan.
+
+### CU2 Chat con el bot: parámetros
+
+Solo los usan los solicitantes (roles externos: DOCENTE, ESTUDIANTE y VISITANTE); DIRECTOR y TECNICO reciben error de permiso. El sistema identifica al solicitante por el correo desde el que escribe.
+
+| Comando | Obligatorios | Opcionales | Qué hace |
+|---|---|---|---|
+| `CREATE_INTERACCION` | `mensaje:string` | — | Envía el mensaje al asistente y responde con su contestación. Continúa la última conversación abierta o abre una nueva. Si el mensaje trae un cierre ("gracias", "ya funcionó"…) y ninguna queja, la conversación pasa a `RESUELTO`. |
+| `VIEW_INTERACCION` | — | — | Muestra la última conversación con su estado y todos sus mensajes. |
+
+Las respuestas del asistente las genera Groq (`GROQ_API_KEY`) con las preguntas frecuentes activas y se guardan en la conversación. Una conversación sin respuesta del solicitante durante 2 horas pasa sola a `RESUELTO`, sin enviar correo.
 
 Los parámetros se escriben `clave=valor`; los opcionales se omiten. La sintaxis completa y los tipos están en `docs/comandos_globales.md`. Los demás casos de uso se agregan a medida que se implementan.

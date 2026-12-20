@@ -15,7 +15,7 @@
 | `nombre` | string | Sí | De 2 a 100 caracteres, solo letras | El campo 'nombre' debe tener entre 2 y 100 caracteres. |
 | `apellido` | string | No | De 2 a 100 caracteres, solo letras. La columna admite nulo | El campo 'apellido' debe tener entre 2 y 100 caracteres. |
 | `correo` | string | Sí | Correo válido de 5 a 150 caracteres; único | El campo 'correo' debe ser un correo válido. |
-| `rol_codigo` | string | Sí | Código de un rol asignable: `DIR`, `TEC`, `DOC`, `EST`; es la llave de `rol`. `VIS` no se admite: el visitante no es un usuario | El campo 'rol_codigo' debe ser uno de: DIR, TEC, DOC, EST. |
+| `rol_codigo` | string | Sí | Código de un rol asignable: `DIR`, `TEC`, `DOC`, `EST`, `VIS`; es la llave de `rol` | El campo 'rol_codigo' debe ser uno de: DIR, TEC, DOC, EST, VIS. |
 | `categoria_ids` | lista de int | No | Solo para `TECNICO` o `DIRECTOR`; cada categoría debe existir y estar activa | Ver *Errores* |
 | `prioridad_codigos` | lista de string | No | Solo para `TECNICO` o `DIRECTOR`; cada prioridad debe existir y estar activa | Ver *Errores* |
 

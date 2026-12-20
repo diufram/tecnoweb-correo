@@ -17,8 +17,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 public class UsuarioControlador {
-    private static final String ROLES = "^(DIR|TEC|DOC|EST)$";
-    private static final String MENSAJE_ROL = "debe ser uno de: DIR, TEC, DOC, EST";
+    private static final String ROLES = "^(DIR|TEC|DOC|EST|VIS)$";
+    private static final String MENSAJE_ROL = "debe ser uno de: DIR, TEC, DOC, EST, VIS";
     private static final int LIMITE_POR_DEFECTO = 20;
     private static final int LIMITE_MAXIMO = 100;
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");

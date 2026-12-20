@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.comandos;
 
+import com.tecnoweb.correo.core.errores.CodigoError;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,9 +44,9 @@ public record Comando(String nombre, Map<String, Object> parametros) {
             return;
         }
         if (definidos.length == 0) {
-            throw new ErrorComando("El comando " + nombre + " no recibe parámetros.");
+            throw new ErrorComando(CodigoError.E05, "El comando " + nombre + " no recibe parámetros.");
         }
-        throw new ErrorComando("El parámetro " + desconocidos.stream().map(clave -> "'" + clave + "'")
+        throw new ErrorComando(CodigoError.E05, "El parámetro " + desconocidos.stream().map(clave -> "'" + clave + "'")
                 .collect(Collectors.joining(", ")) + " no existe en el comando " + nombre
                 + ". Parámetros disponibles: " + String.join(", ", definidos) + ".");
     }

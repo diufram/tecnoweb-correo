@@ -11,7 +11,7 @@
 
 | Parámetro | Tipo | Obligatorio | Regla | Mensaje |
 |---|---|---|---|---|
-| `rol_codigo` | string | No | Código de un rol asignable: `DIR`, `TEC`, `DOC`, `EST` | El campo 'rol_codigo' debe ser uno de: DIR, TEC, DOC, EST. |
+| `rol_codigo` | string | No | Código de un rol asignable: `DIR`, `TEC`, `DOC`, `EST`, `VIS` | El campo 'rol_codigo' debe ser uno de: DIR, TEC, DOC, EST, VIS. |
 | `activo` | boolean | No | `true` o `false` | El campo 'activo' debe ser true o false. |
 | `categoria_id` | int | No | Mayor que 0 | El campo 'categoria_id' debe ser un número entero mayor que 0. |
 | `prioridad_codigo` | string | No | De 1 a 20 caracteres | El campo 'prioridad_codigo' debe tener entre 1 y 20 caracteres. |

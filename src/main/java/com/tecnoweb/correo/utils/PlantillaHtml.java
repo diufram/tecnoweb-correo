@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.utils;
 
 import com.tecnoweb.correo.core.comandos.Respuesta;
+import com.tecnoweb.correo.core.errores.CodigoError;
 import java.util.Locale;
 
 public class PlantillaHtml {
@@ -131,7 +132,7 @@ public class PlantillaHtml {
         private String dibujarMensaje(Respuesta.Mensaje mensaje) {
                 return titulo(mensaje.titulo())
                                 + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
-                                + ";font-size:14px;line-height:1.6;'>" + escapar(mensaje.subtitulo()) + "</p>";
+                                + ";font-size:14px;line-height:1.6;white-space:pre-wrap;'>" + escapar(mensaje.subtitulo()) + "</p>";
         }
 
         private String titulo(String texto) {
@@ -247,13 +248,23 @@ public class PlantillaHtml {
                 return TITULO_SISTEMA + " - Error";
         }
 
+        public String asuntoDeError(CodigoError codigo) {
+                return codigo == null ? asuntoDeError() : TITULO_SISTEMA + " - Error " + codigo.name();
+        }
+
         public String renderizarError(String error) {
+                return renderizarError(error, null);
+        }
+
+        public String renderizarError(String error, CodigoError codigo) {
+                String detalle = codigo == null ? escapar(error)
+                                : "<strong>" + codigo.name() + "</strong> · " + escapar(error);
                 String body = "<h2 style='margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;color:" + DANGER_800
                                 + ";font-size:18px;'>Ocurrió un problema</h2>"
                                 + "<div style='margin:0 0 14px;padding:12px 14px;background:" + DANGER_50
                                 + ";border:1px solid " + DANGER_200 + ";border-radius:8px;color:" + DANGER_800
                                 + ";font-size:14px;line-height:1.55;'>"
-                                + escapar(error) + "</div>"
+                                + detalle + "</div>"
                                 + "<p style='margin:0;font-family:Arial,Helvetica,sans-serif;color:" + SLATE_700
                                 + ";font-size:14px;'>Envía <code style='background:" + SLATE_100 + ";border:1px solid "
                                 + SLATE_300
