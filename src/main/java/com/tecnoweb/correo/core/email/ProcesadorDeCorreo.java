@@ -29,7 +29,13 @@ public class ProcesadorDeCorreo {
 
     public ProcesadorDeCorreo(ProcesadorDeComandos comandos, ManejadorDeErrores manejadorDeErrores,
             PlantillaHtml plantilla, ProveedorDeCorreo proveedor, Logger logger) {
-        this(comandos, manejadorDeErrores, plantilla, proveedor.enviador(),
+        this(comandos, manejadorDeErrores, plantilla, proveedor, proveedor.enviador(), logger);
+    }
+
+    /** Igual que el anterior, pero con otro enviador (por ejemplo, uno con cola de reintentos). */
+    public ProcesadorDeCorreo(ProcesadorDeComandos comandos, ManejadorDeErrores manejadorDeErrores,
+            PlantillaHtml plantilla, ProveedorDeCorreo proveedor, EnviadorDeCorreo enviador, Logger logger) {
+        this(comandos, manejadorDeErrores, plantilla, enviador,
                 new FiltroDeAutomaticos(proveedor.correoDelSistema()), logger);
     }
 
@@ -72,13 +78,14 @@ public class ProcesadorDeCorreo {
             if (manejo.reintentar()) {
                 throw ex;
             }
-            asunto = plantilla.asuntoDeError();
+            asunto = plantilla.asuntoDeError(manejo.codigo().orElse(null));
             html = plantilla.renderizarError(
-                    manejo.mensajeParaUsuario().orElse(ManejadorErrorInesperado.MENSAJE_PARA_USUARIO));
+                    manejo.mensajeParaUsuario().orElse(ManejadorErrorInesperado.MENSAJE_PARA_USUARIO),
+                    manejo.codigo().orElse(null));
         }
 
         recordar(correo.idMensaje());
-        ResultadoEnvio envio = enviador.enviar(correo.remitente(), asunto, html);
+        ResultadoEnvio envio = enviador.enviar(correo.remitente(), asunto, html, correo.idMensaje());
         if (!envio.esExitoso()) {
             logger.error("no se pudo responder a " + correo.remitente() + " (" + envio.estado() + "): "
                     + envio.mensajeError() + ". El correo se da por procesado para no repetir el comando.");

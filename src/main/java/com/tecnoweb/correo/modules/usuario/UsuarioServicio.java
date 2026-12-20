@@ -2,6 +2,7 @@ package com.tecnoweb.correo.modules.usuario;
 
 import com.tecnoweb.correo.core.database.Db;
 import com.tecnoweb.correo.core.errores.ErrorAplicacion;
+import com.tecnoweb.correo.core.errores.ErrorNoEncontrado;
 import com.tecnoweb.correo.core.models.Categoria;
 import com.tecnoweb.correo.core.models.Prioridad;
 import com.tecnoweb.correo.core.models.Rol;
@@ -252,7 +253,7 @@ public class UsuarioServicio {
 
     private Usuario buscarUsuario(String ci) {
         return Usuario.buscarPorCi(ci)
-                .orElseThrow(() -> new ErrorAplicacion("No existe un usuario con CI " + ci + "."));
+                .orElseThrow(() -> new ErrorNoEncontrado("No existe un usuario con CI " + ci + "."));
     }
 
     private void exigirCorreoLibre(String correo) {
@@ -270,7 +271,7 @@ public class UsuarioServicio {
 
     private Rol buscarRol(String codigo) {
         return Rol.buscarPorCodigo(codigo.toUpperCase())
-                .orElseThrow(() -> new ErrorAplicacion("El rol '" + codigo
+                .orElseThrow(() -> new ErrorNoEncontrado("El rol '" + codigo
                         + "' no existe. Usa LIST_ROL[] para ver los roles."));
     }
 }

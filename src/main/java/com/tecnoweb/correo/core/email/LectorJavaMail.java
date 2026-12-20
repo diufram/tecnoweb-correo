@@ -2,8 +2,11 @@ package com.tecnoweb.correo.core.email;
 
 import com.tecnoweb.correo.core.logging.Logger;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.mail.Folder;
 import javax.mail.Message;
 import javax.mail.MessagingException;
@@ -22,6 +25,7 @@ public class LectorJavaMail implements LectorDeCorreo {
     }
 
     private static final String CARPETA_ENTRADA = "INBOX";
+    private static final Pattern NOMBRE_DE_COMANDO = Pattern.compile("^\\s*([A-Za-z]+(?:_[A-Za-z]+)*)\\s*\\[");
     private static final Carpetas SOLO_ENTRADA = almacen -> List.of(CARPETA_ENTRADA);
 
     private final AperturaDeBuzon apertura;
@@ -145,7 +149,7 @@ public class LectorJavaMail implements LectorDeCorreo {
     private Optional<CorreoRecibido> leer(Message mensaje) {
         try {
             CorreoRecibido correo = extractor.extraer(mensaje);
-            logger.informar("correo recibido de " + correo.remitente() + " con asunto '" + correo.asunto() + "'");
+            logger.informar("correo recibido de " + correo.remitente() + ": " + describirAsunto(correo.asunto()));
             if (correo.remitente().isBlank()) {
                 logger.advertir("el correo " + correo.idMensaje() + " no tiene remitente, se descarta");
                 return Optional.empty();
@@ -155,6 +159,16 @@ public class LectorJavaMail implements LectorDeCorreo {
             logger.error("no se pudo leer el correo: " + ex.getMessage(), ex);
             return Optional.empty();
         }
+    }
+
+    /** El asunto puede llevar datos privados (el mensaje del chat, por ejemplo): en el log solo va el nombre del comando. */
+    static String describirAsunto(String asunto) {
+        if (asunto == null) {
+            return "sin asunto";
+        }
+        Matcher comando = NOMBRE_DE_COMANDO.matcher(asunto);
+        return comando.find() ? "comando " + comando.group(1).toUpperCase(Locale.ROOT)
+                : "asunto sin formato de comando";
     }
 
     private boolean entregar(CorreoRecibido correo, Consumer<CorreoRecibido> alRecibir) {

@@ -83,6 +83,16 @@ public class InteraccionMensaje {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM interaccion_mensaje WHERE id = ?", InteraccionMensaje::desde, id);
     }
 
+    public static List<InteraccionMensaje> listarPorInteraccion(Long interaccionBotId) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM interaccion_mensaje WHERE interaccion_bot_id = ? "
+                + "ORDER BY orden ASC", InteraccionMensaje::desde, interaccionBotId);
+    }
+
+    public static int maximoOrden(Long interaccionBotId) {
+        return Db.consultarUno("SELECT COALESCE(MAX(orden), 0) FROM interaccion_mensaje WHERE interaccion_bot_id = ?",
+                fila -> fila.getInt(1), interaccionBotId).orElse(0);
+    }
+
     public static List<InteraccionMensaje> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM interaccion_mensaje ORDER BY id", InteraccionMensaje::desde);
     }

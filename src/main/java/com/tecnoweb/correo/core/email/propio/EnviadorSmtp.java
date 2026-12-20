@@ -115,11 +115,16 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
 
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml) {
+        return enviar(destinatario, asunto, cuerpoHtml, null);
+    }
+
+    @Override
+    public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml, String enRespuestaA) {
         long inicio = System.currentTimeMillis();
         String datos;
         try {
             datos = armador.comoDatosSmtp(armador.armar(configuracion.correo().trim(), destinatario.trim(), asunto,
-                    cuerpoHtml));
+                    cuerpoHtml, enRespuestaA));
         } catch (MessagingException | IOException ex) {
             logger.error("No se pudo armar el correo para " + destinatario + ": " + ex.getMessage());
             return ResultadoEnvio.errorPermanente(ex.getMessage());

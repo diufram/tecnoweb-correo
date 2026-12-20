@@ -92,6 +92,10 @@ public class Faq {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM faq WHERE id = ?", Faq::desde, id);
     }
 
+    public static List<Faq> listarActivas() {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM faq WHERE activo = TRUE ORDER BY id", Faq::desde);
+    }
+
     public static List<Faq> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM faq ORDER BY id", Faq::desde);
     }

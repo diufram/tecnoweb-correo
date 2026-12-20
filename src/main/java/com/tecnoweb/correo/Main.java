@@ -12,9 +12,12 @@ public class Main {
     private static final String VARIABLE_INTERVALO = "MAIL_INTERVALO_SEGUNDOS";
     private static final long INTERVALO_POR_DEFECTO_SEGUNDOS = 5;
     private static final long ESPERA_AL_APAGAR_SEGUNDOS = 30;
+    private static final long INTERVALO_DE_REINTENTOS_SEGUNDOS = 15;
+    private static final long INTERVALO_DE_INACTIVIDAD_MINUTOS = 10;
 
     private static Sistema sistema;
     private static ScheduledExecutorService planificador;
+    private static ScheduledExecutorService tareasDeFondo;
     private static Logger logger;
 
     public static void main(String[] args) {
@@ -33,6 +36,12 @@ public class Main {
         // y si una revisión tarda más que el intervalo, la siguiente no se encima.
         planificador = Executors.newSingleThreadScheduledExecutor(tarea -> new Thread(tarea, "lector-correo"));
         planificador.scheduleWithFixedDelay(sistema.servicioDeCorreo()::revisarBuzon, 0, intervalo, TimeUnit.SECONDS);
+        // Tareas ligeras en otro hilo para que una revisión lenta del buzón no las retrase.
+        tareasDeFondo = Executors.newSingleThreadScheduledExecutor(tarea -> new Thread(tarea, "tareas-de-fondo"));
+        tareasDeFondo.scheduleWithFixedDelay(sistema.colaDeReintentos()::reintentar,
+                INTERVALO_DE_REINTENTOS_SEGUNDOS, INTERVALO_DE_REINTENTOS_SEGUNDOS, TimeUnit.SECONDS);
+        tareasDeFondo.scheduleWithFixedDelay(Main::cerrarConversacionesInactivas,
+                INTERVALO_DE_INACTIVIDAD_MINUTOS, INTERVALO_DE_INACTIVIDAD_MINUTOS, TimeUnit.MINUTES);
         logger.exito("Sistema listo. Revisando el buzón cada " + intervalo + " s con el proveedor "
                 + entorno.apply("MAIL_PROVIDER") + ".");
     }
@@ -51,8 +60,23 @@ public class Main {
                 Thread.currentThread().interrupt();
             }
         }
+        if (tareasDeFondo != null) {
+            tareasDeFondo.shutdownNow();
+        }
         sistema.conexion().close();
         logger.informar("Apagado completado");
+    }
+
+    /** Nunca lanza: si una tarea programada lanza, el planificador la cancela para siempre. */
+    private static void cerrarConversacionesInactivas() {
+        try {
+            int cerradas = sistema.interacciones().cerrarInactivas();
+            if (cerradas > 0) {
+                logger.informar("Conversaciones cerradas por inactividad: " + cerradas);
+            }
+        } catch (RuntimeException ex) {
+            logger.error("Falló el cierre de conversaciones inactivas: " + ex.getMessage(), ex);
+        }
     }
 
     static long intervaloEnSegundos(Function<String, String> entorno) {

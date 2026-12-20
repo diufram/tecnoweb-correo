@@ -11,6 +11,6 @@ public class ManejadorErrorAplicacion implements ManejadorDeError<ErrorAplicacio
     @Override
     public ResultadoManejo manejar(ErrorAplicacion error, Logger logger) {
         logger.advertir(error.getMessage());
-        return ResultadoManejo.responder(error.getMessage());
+        return ResultadoManejo.responder(error.getMessage(), error.getCodigo());
     }
 }
