@@ -6,7 +6,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class InteraccionBot {
@@ -119,6 +121,21 @@ public class InteraccionBot {
                 .siHay(filtro.usuarioCi(), "usuario_ci = ?", filtro.usuarioCi())
                 .siHay(filtro.desde(), "fecha_creacion::date >= ?", filtro.desde())
                 .siHay(filtro.hasta(), "fecha_creacion::date <= ?", filtro.hasta());
+    }
+
+    /** Las conversaciones creadas en el periodo, contadas por estado. */
+    public static Map<String, Long> contarPorEstado(LocalDate desde, LocalDate hasta) {
+        Map<String, Long> conteo = new HashMap<>();
+        Db.consultar("SELECT estado, count(*) FROM interaccion_bot WHERE fecha_creacion::date BETWEEN ? AND ? "
+                + "GROUP BY estado", fila -> conteo.put(fila.getString(1), fila.getLong(2)), desde, hasta);
+        return conteo;
+    }
+
+    /** Los mensajes que respondió el bot en las conversaciones creadas en el periodo. */
+    public static long contarRespuestasDelBot(LocalDate desde, LocalDate hasta) {
+        return Db.consultarUno("SELECT count(*) FROM interaccion_mensaje m JOIN interaccion_bot i "
+                + "ON i.id = m.interaccion_bot_id WHERE m.origen = 'BOT' AND i.fecha_creacion::date BETWEEN ? AND ?",
+                fila -> fila.getLong(1), desde, hasta).orElse(0L);
     }
 
     public static List<InteraccionBot> listar() {

@@ -52,6 +52,9 @@ import com.tecnoweb.correo.modules.notificacion.NotificacionServicio;
 import com.tecnoweb.correo.modules.prioridad.PrioridadComandos;
 import com.tecnoweb.correo.modules.prioridad.PrioridadControlador;
 import com.tecnoweb.correo.modules.prioridad.PrioridadServicio;
+import com.tecnoweb.correo.modules.reporte.ReporteComandos;
+import com.tecnoweb.correo.modules.reporte.ReporteControlador;
+import com.tecnoweb.correo.modules.reporte.ReporteServicio;
 import com.tecnoweb.correo.modules.ticket.TicketComandos;
 import com.tecnoweb.correo.modules.ticket.TicketControlador;
 import com.tecnoweb.correo.modules.ticket.RespuestasDeTicketPorCorreo;
@@ -73,7 +76,8 @@ public record Sistema(
         ServicioDeCorreo servicioDeCorreo,
         AsistenteLlm asistente,
         ColaDeReintentos colaDeReintentos,
-        InteraccionServicio interacciones) {
+        InteraccionServicio interacciones,
+        TicketServicio tickets) {
     public static Sistema construir(Function<String, String> entorno, Logger logger) {
         ConfiguracionBd configuracionBd = ConfiguracionBd.desde(entorno);
         ConexionBd conexion = new ConexionBd(configuracionBd);
@@ -101,6 +105,7 @@ public record Sistema(
         registrador.registrar(new BandejaComandos(new BandejaControlador(new BandejaServicio())));
         registrador.registrar(new AuditoriaComandos(new AuditoriaControlador(new AuditoriaServicio())));
         registrador.registrar(new MetricasComandos(new MetricasControlador(new MetricasServicio())));
+        registrador.registrar(new ReporteComandos(new ReporteControlador(new ReporteServicio())));
 
         ManejadorDeErrores manejadorDeErrores = new ManejadorDeErrores(List.of(
                 new ManejadorErrorBd(),
@@ -115,7 +120,8 @@ public record Sistema(
                 logger.paraOrigen("CORREO"));
 
         return new Sistema(new MigracionesDeEsquema(configuracionBd), conexion, procesador, manejadorDeErrores,
-                correo, servicioDeCorreo, asistente, colaDeReintentos, interacciones);
+                correo, servicioDeCorreo, asistente, colaDeReintentos, interacciones,
+                ticketServicio);
     }
 
     /** El dominio del correo del sistema, que usan los Message-ID propios (por ejemplo, el hilo de un ticket). */

@@ -14,11 +14,15 @@ public class Main {
     private static final long ESPERA_AL_APAGAR_SEGUNDOS = 30;
     private static final long INTERVALO_DE_REINTENTOS_SEGUNDOS = 15;
     private static final long INTERVALO_DE_INACTIVIDAD_MINUTOS = 10;
+    private static final String VARIABLE_DIAS_DE_CIERRE = "CIERRE_AUTOMATICO_DIAS";
+    private static final int DIAS_DE_CIERRE_POR_DEFECTO = 3;
+    private static final long INTERVALO_DE_CIERRE_MINUTOS = 60;
 
     private static Sistema sistema;
     private static ScheduledExecutorService planificador;
     private static ScheduledExecutorService tareasDeFondo;
     private static Logger logger;
+    private static int diasDeCierre;
 
     public static void main(String[] args) {
         logger = ConfiguradorLogs.crearLogger("SYSTEM");
@@ -32,6 +36,7 @@ public class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
         long intervalo = intervaloEnSegundos(entorno);
+        diasDeCierre = diasDeCierre(entorno);
         // Un solo hilo y espera fija entre revisiones: nunca hay dos lecturas del buzón a la vez,
         // y si una revisión tarda más que el intervalo, la siguiente no se encima.
         planificador = Executors.newSingleThreadScheduledExecutor(tarea -> new Thread(tarea, "lector-correo"));
@@ -42,6 +47,8 @@ public class Main {
                 INTERVALO_DE_REINTENTOS_SEGUNDOS, INTERVALO_DE_REINTENTOS_SEGUNDOS, TimeUnit.SECONDS);
         tareasDeFondo.scheduleWithFixedDelay(Main::cerrarConversacionesInactivas,
                 INTERVALO_DE_INACTIVIDAD_MINUTOS, INTERVALO_DE_INACTIVIDAD_MINUTOS, TimeUnit.MINUTES);
+        tareasDeFondo.scheduleWithFixedDelay(Main::cerrarTicketsResueltos, 0, INTERVALO_DE_CIERRE_MINUTOS,
+                TimeUnit.MINUTES);
         logger.exito("Sistema listo. Revisando el buzón cada " + intervalo + " s con el proveedor "
                 + entorno.apply("MAIL_PROVIDER") + ".");
     }
@@ -76,6 +83,35 @@ public class Main {
             }
         } catch (RuntimeException ex) {
             logger.error("Falló el cierre de conversaciones inactivas: " + ex.getMessage(), ex);
+        }
+    }
+
+    /** Nunca lanza, por la misma razón que el cierre de conversaciones. */
+    private static void cerrarTicketsResueltos() {
+        try {
+            int cerrados = sistema.tickets().cerrarResueltos(diasDeCierre);
+            if (cerrados > 0) {
+                logger.informar("Tickets resueltos cerrados automáticamente: " + cerrados);
+            }
+        } catch (RuntimeException ex) {
+            logger.error("Falló el cierre automático de tickets: " + ex.getMessage(), ex);
+        }
+    }
+
+    static int diasDeCierre(Function<String, String> entorno) {
+        String valor = entorno.apply(VARIABLE_DIAS_DE_CIERRE);
+        if (valor == null || valor.isBlank()) {
+            return DIAS_DE_CIERRE_POR_DEFECTO;
+        }
+        try {
+            int dias = Integer.parseInt(valor.trim());
+            if (dias < 1) {
+                throw new NumberFormatException();
+            }
+            return dias;
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(VARIABLE_DIAS_DE_CIERRE + " debe ser un entero mayor a 0 y vale '"
+                    + valor + "'");
         }
     }
 

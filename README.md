@@ -96,6 +96,11 @@ Se envian en el **Asunto** del correo.
 | CU7 MTTR | `VIEW_MTTR_USUARIO[usuario_ci="8812345", prioridad_codigo="ALTA"]` |
 | CU7 MTTR | `LIST_MTTR_USUARIO[rol="TECNICO", categoria_id=2]` |
 | CU7 MTTR | `VIEW_MTTR_GENERAL[desde=2026-08-01, hasta=2026-12-15, prioridad_codigo="ALTA"]` |
+| CU8 Reportes | `LIST_REPORTE_TICKET_USUARIO[tipo_usuario="SOLICITANTE", usuario_cis=["7654321"], desde=2026-11-01, hasta=2026-11-30]` |
+| CU8 Reportes | `LIST_REPORTE_TICKET_CATEGORIA[categoria_ids=[1,3], prioridad_codigo="ALTA"]` |
+| CU8 Reportes | `LIST_REPORTE_TICKET_PRIORIDAD[prioridad_codigos=["ALTA","MEDIA"], categoria_id=2]` |
+| CU8 Reportes | `VIEW_REPORTE_BOT[desde=2026-12-01, hasta=2026-12-15]` |
+| CU8 Reportes | `LIST_REPORTE_CIERRE[tipo_cierre="CORRECTO", tecnico_ci="8812345", pagina=1, limite=20]` |
 
 ### CU1 Usuarios: parámetros
 
@@ -172,6 +177,20 @@ Solo consulta. Los filtros `desde`, `hasta`, `categoria_id` y `prioridad_codigo`
 | `VIEW_MTTR_GENERAL` | — | filtros | DIRECTOR |
 
 Sin `usuario_ci` se mide al remitente. `rol` es `TECNICO` o `DIRECTOR`. El FRT de un usuario cuenta desde que recibió el ticket (su asignación aprobada) hasta la primera respuesta de soporte (`fecha_respuesta`); el FRT general, desde la creación del ticket. El MTTR es (`fecha_resuelto` − asignación) − tiempo en pausa, donde la pausa es el tiempo en `ESPERANDO_POR_CLIENTE` reconstruido con los mensajes (un mensaje de soporte la abre y el siguiente del cliente la cierra). El cumplimiento de SLA es el porcentaje de tickets resueltos con MTTR menor o igual a `sla_horas_resolucion` de su prioridad. Los rankings van del más rápido al más lento, con los "sin datos" al final. Un técnico que consulta a otro usuario recibe `E06`.
+
+### CU8 Reportes: parámetros
+
+Solo consulta y solo DIRECTOR. Sin `desde` y `hasta` se toman los últimos 30 días.
+
+| Comando | Obligatorios | Opcionales | Qué muestra |
+|---|---|---|---|
+| `LIST_REPORTE_TICKET_USUARIO` | — | `tipo_usuario:string` (`ASIGNADO` o `SOLICITANTE`), `usuario_cis:List<string>` + filtros | Tickets por estado, una fila por usuario |
+| `LIST_REPORTE_TICKET_CATEGORIA` | — | `categoria_ids:List<int>` + filtros | Tickets por estado, una fila por categoría |
+| `LIST_REPORTE_TICKET_PRIORIDAD` | — | `prioridad_codigos:List<string>` + filtros | Tickets por estado, una fila por prioridad |
+| `VIEW_REPORTE_BOT` | — | `desde:fecha`, `hasta:fecha` | Conversaciones resueltas, escaladas y en curso |
+| `LIST_REPORTE_CIERRE` | — | `tipo_cierre:string` (`CORRECTO` o `MANUAL`), `tecnico_ci:string`, `pagina:int`, `limite:int` + filtros | Resumen y listado de tickets cerrados |
+
+Los filtros son `desde`, `hasta`, `categoria_id` y `prioridad_codigo`. Un cierre es **correcto** cuando lo hizo el sistema: un ticket que lleva `CIERRE_AUTOMATICO_DIAS` días (3 por defecto) en `RESUELTO` sin respuesta del solicitante se cierra solo (se revisa al arrancar y cada hora). El detalle de cada reporte está en `docs/casos_de_uso/CU08 - Reportes y Estadísticas/CU08.md`.
 
 ### CU4 Tickets: parámetros
 
