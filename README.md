@@ -15,30 +15,149 @@ Copia `.env.example` a `.env` y completa los valores (ver comentarios en el arch
 Los adjuntos de los tickets se guardan en la carpeta `PATH_FILE` (obligatoria solo si llegan tickets con adjuntos) y cada uno puede pesar hasta `ADJUNTOS_MAX_MB` MB (por defecto 10).
 Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial y `SEED_CONTRASENIA` la contrasenia de los usuarios sembrados.
 
-## Ejecucion
+### Conexión a PostgreSQL mediante Túnel SSH (VPS)
 
-Ejecutar (compilar primero: `exec:java` solo no copia los recursos, como los scripts de `db/migration`):
+Si tu base de datos PostgreSQL está en un VPS que requiere **túnel SSH** (como en la pestaña SSH de DBeaver), habilita las siguientes variables en `.env` y tanto el servidor como los comandos de `ConsolaBd` abrirán y cerrarán el túnel automáticamente:
 
+```env
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=mesa-ayuda
+DB_USER=postgres
+DB_PASS=123
+
+DB_SSH_ENABLED=true
+DB_SSH_HOST=162.243.204.100
+DB_SSH_PORT=22
+DB_SSH_USER=tu_usuario_ssh
+DB_SSH_PASS=tu_contrasenia_ssh
+```
+*(Para conexiones directas sin túnel SSH, deja `DB_SSH_ENABLED=false` o comenta las variables `DB_SSH_*`).*
+
+## Ejecucion y Comandos del Proyecto
+
+> **Nota para Windows (PowerShell / CMD):** usa `.\mvnw.cmd` y mantén entre comillas los parámetros `"-Dexec.mainClass=..."` y `"-Dexec.args=..."` (PowerShell separa los puntos si no llevan comillas). En **Linux / macOS / Git Bash** usa `./mvnw`.
+
+### 1. Levantar el proyecto
+
+1. **(Opcional) Levantar PostgreSQL con Docker:**
+
+```bash
+docker compose up -d
+```
+
+2. **Compilar y levantar el servidor de mesa de ayuda por correo** (al iniciar también aplica automáticamente las migraciones pendientes):
+
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java
+```
+
+**Linux / macOS / Git Bash:**
 ```bash
 ./mvnw compile exec:java
 ```
 
-Migrar la base de datos (aplica con Flyway los scripts de `src/main/resources/db/migration`; no borra datos):
-
-```bash
-./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="migrar"
+*(Alternativa empaquetando el JAR ejecutable)*:
+```powershell
+.\mvnw.cmd clean package -DskipTests
+java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar
 ```
 
-Resetear la base de datos (borra y recrea el esquema `public`; destructivo, solo pruebas):
+3. **(Opcional) Probar la conexión POP3/IMAP y envío SMTP:**
 
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.ConsolaCorreo" "-Dexec.args=probar destinatario@correo.com"
+```
+
+**Linux / macOS / Git Bash:**
+```bash
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.ConsolaCorreo" -Dexec.args="probar destinatario@correo.com"
+```
+
+---
+
+### 2. Eliminar tablas, reconstruir la BD y cargar seeders (en un solo comando)
+
+Si necesitas **borrar todas las tablas**, **volver a crear todo el esquema desde cero** con Flyway y **cargar los seeders** en un solo paso:
+
+- **Reconstrucción limpia + seeders esenciales** (roles, categorías, prioridades, usuarios base y FAQ):
+
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd" "-Dexec.args=reconstruir --confirm"
+```
+
+**Linux / macOS / Git Bash:**
+```bash
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="reconstruir --confirm"
+```
+
+- **Reconstrucción limpia + seeders esenciales + volumen de 50 tickets para reportes y demostración:**
+
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd" "-Dexec.args=reconstruir --confirm --volumen"
+```
+
+**Linux / macOS / Git Bash:**
+```bash
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="reconstruir --confirm --volumen"
+```
+
+---
+
+### 3. Comandos individuales de Base de Datos y Seeders (paso a paso)
+
+1. **Eliminar todas las tablas (resetear esquema `public` — destructivo, solo pruebas/desarrollo):**
+
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd" "-Dexec.args=reset --confirm"
+```
+
+**Linux / macOS / Git Bash:**
 ```bash
 ./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="reset --confirm"
 ```
 
-Cargar las semillas (roles, usuarios director, docente y estudiante, categorias de problemas de Moodle, prioridades URGENTE/ALTA/MEDIA/BAJA y FAQ; solo inserta lo que falta):
+2. **Reconstruir tablas / Migrar la base de datos** (aplica con Flyway `V1`..`V20` de `src/main/resources/db/migration`; no borra datos):
 
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd" "-Dexec.args=migrar"
+```
+
+**Linux / macOS / Git Bash:**
+```bash
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="migrar"
+```
+
+3. **Cargar seeders esenciales para que funcione el proyecto** (5 roles, 12 categorías de Moodle, 4 prioridades `URGENTE`/`ALTA`/`MEDIA`/`BAJA`, usuarios base Director/Técnicos/Docente/Estudiante y 17 preguntas frecuentes FAQ; idempotente):
+
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd" "-Dexec.args=seed"
+```
+
+**Linux / macOS / Git Bash:**
 ```bash
 ./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="seed"
+```
+
+4. **Cargar seeder de volumen ejemplar (50 tickets para reportes CU7 y CU8):**
+
+Siembra automáticamente las semillas base (si faltan) y genera en lote **50 tickets realistas de soporte Moodle**, técnicos adicionales (`8812345` Ana Pérez, `7421890` Luis Camacho, `6354910` Carla Mendoza), solicitantes adicionales (incluyendo `7654321` Carlos Rojas), **20 conversaciones con el bot** (`RESUELTO`, `ESCALADO` y `NO_RESUELTO`), mensajes con tiempos de pausa reales, alertas de SLA, reaperturas, solicitudes de reasignación pendientes, cierres automáticos (`CORRECTO`) y manuales (`MANUAL` con motivos agrupados), historial y notificaciones:
+
+**Windows (PowerShell / CMD):**
+```powershell
+.\mvnw.cmd compile exec:java "-Dexec.mainClass=com.tecnoweb.correo.core.database.ConsolaBd" "-Dexec.args=seed-volumen"
+```
+
+**Linux / macOS / Git Bash:**
+```bash
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="seed-volumen"
 ```
 
 ## Comandos por email

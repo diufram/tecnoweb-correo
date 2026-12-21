@@ -6,9 +6,11 @@ import com.tecnoweb.correo.core.comandos.ProcesadorDeComandos;
 import com.tecnoweb.correo.core.comandos.RegistradorDeComandos;
 import com.tecnoweb.correo.core.database.ConexionBd;
 import com.tecnoweb.correo.core.database.ConfiguracionBd;
+import com.tecnoweb.correo.core.database.ConfiguracionSshBd;
 import com.tecnoweb.correo.core.database.Db;
 import com.tecnoweb.correo.core.database.ManejadorErrorBd;
 import com.tecnoweb.correo.core.database.MigracionesDeEsquema;
+import com.tecnoweb.correo.core.database.TunelSshBd;
 import com.tecnoweb.correo.core.email.ColaDeReintentos;
 import com.tecnoweb.correo.core.email.ProcesadorDeCorreo;
 import com.tecnoweb.correo.core.email.ProveedorDeCorreo;
@@ -79,49 +81,56 @@ public record Sistema(
         InteraccionServicio interacciones,
         TicketServicio tickets) {
     public static Sistema construir(Function<String, String> entorno, Logger logger) {
-        ConfiguracionBd configuracionBd = ConfiguracionBd.desde(entorno);
-        ConexionBd conexion = new ConexionBd(configuracionBd);
-        Db.iniciar(conexion);
+        TunelSshBd tunelSsh = TunelSshBd.abrir(ConfiguracionBd.desde(entorno), ConfiguracionSshBd.desde(entorno),
+                logger.paraOrigen("DATABASE"));
+        ConfiguracionBd configuracionBd = tunelSsh.configuracionEfectiva();
+        ConexionBd conexion = new ConexionBd(configuracionBd, tunelSsh);
+        try {
+            Db.iniciar(conexion);
 
-        AsistenteLlm asistente = new ClienteGroq(ConfiguracionGroq.desde(entorno), logger.paraOrigen("GROQ"));
-        ProveedorDeCorreo correo = proveedoresDeCorreo().crearElConfigurado(entorno, logger);
-        AlmacenDeAdjuntos adjuntos = new AlmacenDeAdjuntos(ConfiguracionAdjuntos.desde(entorno));
-        ColaDeReintentos colaDeReintentos = new ColaDeReintentos(correo.enviador(), logger.paraOrigen("CORREO"));
+            AsistenteLlm asistente = new ClienteGroq(ConfiguracionGroq.desde(entorno), logger.paraOrigen("GROQ"));
+            ProveedorDeCorreo correo = proveedoresDeCorreo().crearElConfigurado(entorno, logger);
+            AlmacenDeAdjuntos adjuntos = new AlmacenDeAdjuntos(ConfiguracionAdjuntos.desde(entorno));
+            ColaDeReintentos colaDeReintentos = new ColaDeReintentos(correo.enviador(), logger.paraOrigen("CORREO"));
 
-        RegistradorDeComandos registrador = new RegistradorDeComandos();
-        UsuarioServicio usuarioServicio = new UsuarioServicio();
-        registrador.registrar(new UsuarioComandos(new UsuarioControlador(usuarioServicio)));
-        registrador.registrar(new CategoriaComandos(new CategoriaControlador(new CategoriaServicio())));
-        registrador.registrar(new PrioridadComandos(new PrioridadControlador(new PrioridadServicio())));
-        registrador.registrar(new FaqComandos(new FaqControlador(new FaqServicio())));
-        BotDeSoporte bot = new BotDeSoporte(asistente, new ConocimientoFaq(), logger.paraOrigen("BOT"));
-        InteraccionServicio interacciones = new InteraccionServicio(bot);
-        registrador.registrar(new InteraccionComandos(new InteraccionControlador(interacciones)));
-        TicketServicio ticketServicio = new TicketServicio(adjuntos, dominioDe(correo.correoDelSistema()),
-                colaDeReintentos, new PlantillaHtml());
-        registrador.registrar(new TicketComandos(new TicketControlador(ticketServicio)));
-        registrador.registrar(new NotificacionComandos(new NotificacionControlador(new NotificacionServicio())));
-        registrador.registrar(new AsignacionComandos(new AsignacionControlador(new AsignacionServicio())));
-        registrador.registrar(new BandejaComandos(new BandejaControlador(new BandejaServicio())));
-        registrador.registrar(new AuditoriaComandos(new AuditoriaControlador(new AuditoriaServicio())));
-        registrador.registrar(new MetricasComandos(new MetricasControlador(new MetricasServicio())));
-        registrador.registrar(new ReporteComandos(new ReporteControlador(new ReporteServicio())));
+            RegistradorDeComandos registrador = new RegistradorDeComandos();
+            UsuarioServicio usuarioServicio = new UsuarioServicio();
+            registrador.registrar(new UsuarioComandos(new UsuarioControlador(usuarioServicio)));
+            registrador.registrar(new CategoriaComandos(new CategoriaControlador(new CategoriaServicio())));
+            registrador.registrar(new PrioridadComandos(new PrioridadControlador(new PrioridadServicio())));
+            registrador.registrar(new FaqComandos(new FaqControlador(new FaqServicio())));
+            BotDeSoporte bot = new BotDeSoporte(asistente, new ConocimientoFaq(), logger.paraOrigen("BOT"));
+            InteraccionServicio interacciones = new InteraccionServicio(bot);
+            registrador.registrar(new InteraccionComandos(new InteraccionControlador(interacciones)));
+            TicketServicio ticketServicio = new TicketServicio(adjuntos, dominioDe(correo.correoDelSistema()),
+                    colaDeReintentos, new PlantillaHtml());
+            registrador.registrar(new TicketComandos(new TicketControlador(ticketServicio)));
+            registrador.registrar(new NotificacionComandos(new NotificacionControlador(new NotificacionServicio())));
+            registrador.registrar(new AsignacionComandos(new AsignacionControlador(new AsignacionServicio())));
+            registrador.registrar(new BandejaComandos(new BandejaControlador(new BandejaServicio())));
+            registrador.registrar(new AuditoriaComandos(new AuditoriaControlador(new AuditoriaServicio())));
+            registrador.registrar(new MetricasComandos(new MetricasControlador(new MetricasServicio())));
+            registrador.registrar(new ReporteComandos(new ReporteControlador(new ReporteServicio())));
 
-        ManejadorDeErrores manejadorDeErrores = new ManejadorDeErrores(List.of(
-                new ManejadorErrorBd(),
-                new ManejadorErrorAplicacion(),
-                new ManejadorErrorInesperado()), logger.paraOrigen("ERRORES"));
+            ManejadorDeErrores manejadorDeErrores = new ManejadorDeErrores(List.of(
+                    new ManejadorErrorBd(),
+                    new ManejadorErrorAplicacion(),
+                    new ManejadorErrorInesperado()), logger.paraOrigen("ERRORES"));
 
-        ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador);
-        ProcesadorDeCorreo procesadorDeCorreo = new ProcesadorDeCorreo(procesador, manejadorDeErrores,
-                new PlantillaHtml(), correo, colaDeReintentos,
-                List.of(new RespuestasDeTicketPorCorreo(ticketServicio)), logger.paraOrigen("CORREO"));
-        ServicioDeCorreo servicioDeCorreo = new ServicioDeCorreo(correo, procesadorDeCorreo,
-                logger.paraOrigen("CORREO"));
+            ProcesadorDeComandos procesador = new ProcesadorDeComandos(registrador);
+            ProcesadorDeCorreo procesadorDeCorreo = new ProcesadorDeCorreo(procesador, manejadorDeErrores,
+                    new PlantillaHtml(), correo, colaDeReintentos,
+                    List.of(new RespuestasDeTicketPorCorreo(ticketServicio)), logger.paraOrigen("CORREO"));
+            ServicioDeCorreo servicioDeCorreo = new ServicioDeCorreo(correo, procesadorDeCorreo,
+                    logger.paraOrigen("CORREO"));
 
-        return new Sistema(new MigracionesDeEsquema(configuracionBd), conexion, procesador, manejadorDeErrores,
-                correo, servicioDeCorreo, asistente, colaDeReintentos, interacciones,
-                ticketServicio);
+            return new Sistema(new MigracionesDeEsquema(configuracionBd), conexion, procesador, manejadorDeErrores,
+                    correo, servicioDeCorreo, asistente, colaDeReintentos, interacciones,
+                    ticketServicio);
+        } catch (RuntimeException ex) {
+            conexion.close();
+            throw ex;
+        }
     }
 
     /** El dominio del correo del sistema, que usan los Message-ID propios (por ejemplo, el hilo de un ticket). */

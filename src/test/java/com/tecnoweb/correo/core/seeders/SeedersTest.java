@@ -32,7 +32,9 @@ class SeedersTest {
 
     @AfterAll
     static void cerrarLaBase() {
-        baseDeDatos.close();
+        if (baseDeDatos != null) {
+            baseDeDatos.close();
+        }
     }
 
     @BeforeEach
@@ -214,6 +216,44 @@ class SeedersTest {
         assertEquals(4, UsuarioPrioridad.listarPorUsuario("4915112").size());
         assertTrue(UsuarioCategoria.listarPorUsuario("0000002").isEmpty());
         assertTrue(UsuarioPrioridad.listarPorUsuario("0000002").isEmpty());
+    }
+
+    @Test
+    void elSeederDeVolumenInserta50TicketsYConversacionesSinDuplicar() {
+        HashContrasenia hash = new HashContrasenia();
+        new DatabaseSeeder(new RolSeeder(logger), new UsuarioSeeder(hash, logger),
+                new CategoriaSeeder(logger), new PrioridadSeeder(logger), new FaqSeeder(logger), logger)
+                .sembrarSiNoExiste();
+
+        TicketVolumenSeeder volumenSeeder = new TicketVolumenSeeder(hash, logger);
+        volumenSeeder.sembrarSiNoExiste();
+        volumenSeeder.sembrarSiNoExiste();
+
+        assertEquals(TicketVolumenSeeder.TOTAL_TICKETS_OBJETIVO,
+                com.tecnoweb.correo.core.models.Ticket.listar().size());
+        assertTrue(com.tecnoweb.correo.core.models.InteraccionBot.listar().size() >= 15);
+        assertTrue(com.tecnoweb.correo.core.models.Notificacion.listar().size() >= 5);
+
+        java.time.LocalDate hasta = java.time.LocalDate.now();
+        java.time.LocalDate desde = hasta.minusDays(30);
+        var filtro = new com.tecnoweb.correo.core.models.Ticket.FiltroMetricas(desde, hasta, null, null);
+
+        var metricas = new com.tecnoweb.correo.modules.metricas.MetricasServicio();
+        var frt = metricas.frtGeneral(filtro);
+        var mttr = metricas.mttrGeneral(filtro);
+        assertTrue(frt.horas() != null && frt.horas() > 0 && frt.respondidos() >= 20);
+        assertTrue(mttr.horas() != null && mttr.horas() > 0 && mttr.resueltos() >= 15);
+        assertTrue(mttr.cumplimientoSla() != null && mttr.cumplimientoSla() > 50.0);
+
+        var reportes = new com.tecnoweb.correo.modules.reporte.ReporteServicio();
+        assertTrue(reportes.porCategoria(filtro, null).size() >= 10);
+        assertEquals(4, reportes.porPrioridad(filtro, null).size());
+        var bot = reportes.bot(desde, hasta);
+        assertTrue(bot.resueltas() > 0 && bot.escaladas() > 0 && bot.enCurso() > 0);
+        var cierres = reportes.cierres(
+                new com.tecnoweb.correo.core.models.Ticket.FiltroCierre(desde, hasta, null, null, null),
+                null, new com.tecnoweb.correo.core.comandos.Paginacion(1, 20));
+        assertTrue(cierres.correctos() >= 10 && cierres.manuales() >= 5 && cierres.pendientes() >= 4);
     }
 
     private void sembrarRolesYUsuarios() {

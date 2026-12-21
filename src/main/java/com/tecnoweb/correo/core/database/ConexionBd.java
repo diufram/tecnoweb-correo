@@ -12,8 +12,13 @@ public class ConexionBd implements AutoCloseable {
     private static final long SIN_VERIFICAR_AL_CREAR = -1L;
 
     private final HikariDataSource pool;
+    private final TunelSshBd tunelSsh;
 
     public ConexionBd(ConfiguracionBd configuracion) {
+        this(configuracion, null);
+    }
+
+    public ConexionBd(ConfiguracionBd configuracion, TunelSshBd tunelSsh) {
         HikariConfig ajustes = new HikariConfig();
         ajustes.setJdbcUrl(configuracion.url());
         ajustes.setUsername(configuracion.usuario());
@@ -22,7 +27,9 @@ public class ConexionBd implements AutoCloseable {
         ajustes.setMaximumPoolSize(TAMANO_MAXIMO_DEL_POOL);
         ajustes.setConnectionTimeout(TIEMPO_ESPERA_CONEXION_MS);
         ajustes.setInitializationFailTimeout(SIN_VERIFICAR_AL_CREAR);
+        ajustes.addDataSourceProperty("reWriteBatchedInserts", "true");
         this.pool = new HikariDataSource(ajustes);
+        this.tunelSsh = tunelSsh;
     }
 
     public Connection abrir() throws SQLException {
@@ -31,6 +38,12 @@ public class ConexionBd implements AutoCloseable {
 
     @Override
     public void close() {
-        pool.close();
+        try {
+            pool.close();
+        } finally {
+            if (tunelSsh != null) {
+                tunelSsh.close();
+            }
+        }
     }
 }
