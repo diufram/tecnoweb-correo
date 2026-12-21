@@ -76,6 +76,99 @@ public class ErrorBaseDatos extends RuntimeException {
         return tipo;
     }
 
+    /** Devuelve la clase y mensaje de la causa más profunda con información útil. */
+    public static String describirCausaRaiz(Throwable error) {
+        Throwable raiz = error;
+        Throwable seleccionada = error;
+        while (raiz != null) {
+            if (raiz.getMessage() != null && !raiz.getMessage().isBlank()) {
+                seleccionada = raiz;
+            }
+            raiz = raiz.getCause();
+        }
+        if (seleccionada == null) {
+            return "sin detalle";
+        }
+        String detalle = seleccionada.getMessage();
+        return detalle == null || detalle.isBlank()
+                ? seleccionada.getClass().getSimpleName()
+                : seleccionada.getClass().getSimpleName() + ": " + detalle.replaceAll("\\s+", " ").trim();
+    }
+
+    /** Devuelve la primera ubicación de archivo y línea relevante del proyecto (o de la excepción). */
+    public static String ubicacionDe(Throwable error) {
+        StackTraceElement primero = null;
+        StackTraceElement respaldoProyecto = null;
+        for (Throwable actual = error; actual != null; actual = actual.getCause()) {
+            for (StackTraceElement frame : actual.getStackTrace()) {
+                if (primero == null) {
+                    primero = frame;
+                }
+                String clase = frame.getClassName();
+                if (clase.startsWith("com.tecnoweb.correo.")) {
+                    if (respaldoProyecto == null) {
+                        respaldoProyecto = frame;
+                    }
+                    if (!clase.equals(ErrorBaseDatos.class.getName())
+                            && !clase.equals(Db.class.getName())
+                            && !clase.equals(ConexionBd.class.getName())) {
+                        return formatearFrame(frame);
+                    }
+                }
+            }
+        }
+        if (respaldoProyecto != null) {
+            return formatearFrame(respaldoProyecto);
+        }
+        return primero != null ? formatearFrame(primero) : "ubicación desconocida";
+    }
+
+    /** Arma un mensaje claro para consola cuando falla la conexión a la base de datos. */
+    public static String describirFalloDeConexion(Throwable error, ConfiguracionBd configuracion) {
+        String destino = configuracion != null
+                ? configuracion.url() + ", usuario=" + configuracion.usuario()
+                : "base de datos configurada";
+        String estadoSql = buscarEstadoSql(error);
+        String sugerencia = sugerenciaPara(error, estadoSql);
+        return "No se pudo conectar correctamente a la base de datos (" + destino + ") en "
+                + ubicacionDe(error) + " | Causa: " + describirCausaRaiz(error) + " | " + sugerencia;
+    }
+
+    public static boolean esErrorDeConexionODestino(Throwable error) {
+        if (clasificar(error) == Tipo.CONEXION) {
+            return true;
+        }
+        String estado = buscarEstadoSql(error);
+        return estado != null && (estado.startsWith("28") || "3D000".equals(estado));
+    }
+
+    private static String formatearFrame(StackTraceElement frame) {
+        String archivo = frame.getFileName() != null ? frame.getFileName() : frame.getClassName();
+        return frame.getLineNumber() > 0 ? archivo + ":" + frame.getLineNumber() : archivo;
+    }
+
+    private static String buscarEstadoSql(Throwable error) {
+        for (Throwable actual = error; actual != null; actual = actual.getCause()) {
+            if (actual instanceof SQLException sql && sql.getSQLState() != null) {
+                return sql.getSQLState();
+            }
+        }
+        return null;
+    }
+
+    private static String sugerenciaPara(Throwable error, String estadoSql) {
+        if (estadoSql != null && estadoSql.startsWith("28")) {
+            return "Revisa DB_USER y DB_PASS en .env.";
+        }
+        if ("3D000".equals(estadoSql)) {
+            return "La base de datos indicada en DB_DATABASE no existe.";
+        }
+        if (clasificar(error) == Tipo.CONEXION) {
+            return "Verifica que PostgreSQL esté iniciado y que DB_HOST y DB_PORT sean correctos en .env.";
+        }
+        return "Verifica que PostgreSQL esté activo y revisa DB_HOST, DB_PORT, DB_DATABASE, DB_USER y DB_PASS en .env.";
+    }
+
     private static Tipo clasificarEslabon(Throwable eslabon) {
         if (esFalloDeConexion(eslabon)) {
             return Tipo.CONEXION;

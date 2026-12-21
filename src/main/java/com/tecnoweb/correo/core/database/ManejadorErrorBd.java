@@ -12,11 +12,17 @@ public class ManejadorErrorBd implements ManejadorDeError<ErrorBaseDatos> {
 
     @Override
     public ResultadoManejo manejar(ErrorBaseDatos error, Logger logger) {
+        String detalle = " en " + ErrorBaseDatos.ubicacionDe(error)
+                + " | Causa: " + ErrorBaseDatos.describirCausaRaiz(error);
         if (error.getTipo().esReintentable()) {
-            logger.advertir("Fallo recuperable de la base de datos (" + error.getTipo() + "); se reintentará");
+            String extra = error.getTipo() == ErrorBaseDatos.Tipo.CONEXION
+                    ? " | Verifica que la base de datos esté activa y accesible"
+                    : "";
+            logger.advertir("Fallo recuperable de la base de datos (" + error.getTipo() + ")" + detalle + extra
+                    + "; se reintentará");
             return ResultadoManejo.reintentarEnSilencio();
         }
-        logger.error("Falló una operación con la base de datos (" + error.getTipo() + ")", error);
+        logger.error("Falló una operación con la base de datos (" + error.getTipo() + ")" + detalle, error);
         return ResultadoManejo.responder(error.getTipo().getMensajeParaUsuario());
     }
 }

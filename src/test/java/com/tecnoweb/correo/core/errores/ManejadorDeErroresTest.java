@@ -54,6 +54,10 @@ class ManejadorDeErroresTest {
 
         assertTrue(resultado.mensajeParaUsuario().isEmpty());
         assertTrue(resultado.reintentar());
+        assertTrue(salida().contains("CONEXION"));
+        assertTrue(salida().contains("sin red"));
+        assertTrue(salida().contains("ManejadorDeErroresTest.java:"));
+        assertTrue(salida().contains("Verifica que la base de datos esté activa y accesible"));
     }
 
     @Test

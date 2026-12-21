@@ -13,6 +13,10 @@ public class MigracionesDeEsquema {
         this.configuracion = configuracion;
     }
 
+    public ConfiguracionBd configuracion() {
+        return configuracion;
+    }
+
     public int aplicar() {
         MigrateResult resultado = configurar().migrate();
         return resultado.migrationsExecuted;

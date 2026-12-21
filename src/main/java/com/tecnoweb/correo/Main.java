@@ -1,5 +1,6 @@
 package com.tecnoweb.correo;
 
+import com.tecnoweb.correo.core.database.ErrorBaseDatos;
 import com.tecnoweb.correo.core.logging.ConfiguradorLogs;
 import com.tecnoweb.correo.core.logging.Logger;
 import io.github.cdimascio.dotenv.Dotenv;
@@ -32,7 +33,19 @@ public class Main {
 
         Function<String, String> entorno = Dotenv.configure().ignoreIfMissing().load()::get;
         sistema = Sistema.construir(entorno, logger);
-        sistema.migraciones().aplicar();
+        try {
+            sistema.migraciones().aplicar();
+        } catch (RuntimeException ex) {
+            if (ErrorBaseDatos.esErrorDeConexionODestino(ex)) {
+                logger.error(ErrorBaseDatos.describirFalloDeConexion(ex, sistema.migraciones().configuracion()), ex);
+            } else {
+                logger.error("No se pudieron aplicar las migraciones de la base de datos en "
+                        + ErrorBaseDatos.ubicacionDe(ex) + " | Causa: " + ErrorBaseDatos.describirCausaRaiz(ex), ex);
+            }
+            sistema.conexion().close();
+            System.exit(1);
+            return;
+        }
         Runtime.getRuntime().addShutdownHook(new Thread(Main::apagar, "shutdown-hook"));
 
         long intervalo = intervaloEnSegundos(entorno);
@@ -82,7 +95,7 @@ public class Main {
                 logger.informar("Conversaciones cerradas por inactividad: " + cerradas);
             }
         } catch (RuntimeException ex) {
-            logger.error("Falló el cierre de conversaciones inactivas: " + ex.getMessage(), ex);
+            registrarErrorDeTarea("cerrar conversaciones inactivas", ex);
         }
     }
 
@@ -94,8 +107,17 @@ public class Main {
                 logger.informar("Tickets resueltos cerrados automáticamente: " + cerrados);
             }
         } catch (RuntimeException ex) {
-            logger.error("Falló el cierre automático de tickets: " + ex.getMessage(), ex);
+            registrarErrorDeTarea("cerrar tickets resueltos automáticamente", ex);
         }
+    }
+
+    private static void registrarErrorDeTarea(String tarea, RuntimeException ex) {
+        if (ErrorBaseDatos.esErrorDeConexionODestino(ex)) {
+            logger.error(ErrorBaseDatos.describirFalloDeConexion(ex, sistema.migraciones().configuracion()), ex);
+            return;
+        }
+        logger.error("Falló la tarea para " + tarea + " en " + ErrorBaseDatos.ubicacionDe(ex)
+                + " | Causa: " + ErrorBaseDatos.describirCausaRaiz(ex), ex);
     }
 
     static int diasDeCierre(Function<String, String> entorno) {

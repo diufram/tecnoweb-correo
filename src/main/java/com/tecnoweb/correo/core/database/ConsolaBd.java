@@ -38,8 +38,13 @@ public class ConsolaBd {
     }
 
     private static void migrar(ConfiguracionBd configuracion, Logger logger) {
-        int aplicadas = new MigracionesDeEsquema(configuracion).aplicar();
-        logger.exito("migrar: " + aplicadas + " migraciones aplicadas");
+        try {
+            int aplicadas = new MigracionesDeEsquema(configuracion).aplicar();
+            logger.exito("migrar: " + aplicadas + " migraciones aplicadas");
+        } catch (RuntimeException ex) {
+            registrarErrorBd(logger, "ejecutar las migraciones", configuracion, ex);
+            System.exit(1);
+        }
     }
 
     private static void sembrar(ConfiguracionBd configuracion, Logger logger) {
@@ -49,6 +54,9 @@ public class ConsolaBd {
             UsuarioSeeder usuarioSeeder = new UsuarioSeeder(new HashContrasenia(), logger);
             new DatabaseSeeder(rolSeeder, usuarioSeeder, new CategoriaSeeder(logger), new PrioridadSeeder(logger),
                     new FaqSeeder(logger), logger).sembrarSiNoExiste();
+        } catch (RuntimeException ex) {
+            registrarErrorBd(logger, "ejecutar los seeders", configuracion, ex);
+            System.exit(1);
         }
     }
 
@@ -66,8 +74,18 @@ public class ConsolaBd {
             sentencia.execute("GRANT ALL ON SCHEMA public TO " + entrecomillar(configuracion.usuario()));
             logger.exito("Base de datos reseteada");
         } catch (Exception ex) {
-            logger.error("No se pudo resetear la base de datos", ex);
+            registrarErrorBd(logger, "resetear la base de datos", configuracion, ex);
+            System.exit(1);
         }
+    }
+
+    private static void registrarErrorBd(Logger logger, String accion, ConfiguracionBd configuracion, Throwable error) {
+        if (ErrorBaseDatos.esErrorDeConexionODestino(error)) {
+            logger.error(ErrorBaseDatos.describirFalloDeConexion(error, configuracion), error);
+            return;
+        }
+        logger.error("No se pudo " + accion + " en " + ErrorBaseDatos.ubicacionDe(error)
+                + " | Causa: " + ErrorBaseDatos.describirCausaRaiz(error), error);
     }
 
     private static String entrecomillar(String identificador) {

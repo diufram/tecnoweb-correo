@@ -10,6 +10,8 @@ import com.tecnoweb.correo.core.models.Faq;
 import com.tecnoweb.correo.core.models.Prioridad;
 import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.models.Usuario;
+import com.tecnoweb.correo.core.models.UsuarioCategoria;
+import com.tecnoweb.correo.core.models.UsuarioPrioridad;
 import com.tecnoweb.correo.core.seguridad.HashContrasenia;
 import com.tecnoweb.correo.pruebas.BaseDeDatosDePrueba;
 import java.util.List;
@@ -64,27 +66,59 @@ class SeedersTest {
     @Test
     void elSeederDeUsuariosGuardaLaContraseniaConHashYElRolCorrespondiente() {
         new RolSeeder(logger).sembrarSiNoExiste();
+        new CategoriaSeeder(logger).sembrarSiNoExiste();
+        new PrioridadSeeder(logger).sembrarSiNoExiste();
 
         new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
 
         List<Usuario> usuarios = Usuario.listar();
-        assertEquals(3, usuarios.size());
+        assertEquals(5, usuarios.size());
         Usuario director = Usuario.buscarPorCi("0000001").orElseThrow();
         assertTrue(director.getContrasenia().startsWith("$2"));
-        assertEquals(3, usuarios.stream().map(Usuario::getContrasenia).distinct().count());
+        assertEquals(5, usuarios.stream().map(Usuario::getContrasenia).distinct().count());
         assertTrue(director.isActivo());
         assertTrue(director.isSesion());
         assertEquals("DIRECTOR", director.getRol().getNombre());
     }
 
     @Test
+    void asociaTodasLasCategoriasYPrioridadesSoloADirectorYTecnicosSinDuplicar() {
+        sembrarRolesYUsuarios();
+        new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
+
+        int totalCategorias = Categoria.listar().size();
+        int totalPrioridades = Prioridad.listar().size();
+        for (String ci : List.of("0000001", "4915112", "52152165")) {
+            assertEquals(totalCategorias, UsuarioCategoria.listarPorUsuario(ci).size());
+            assertEquals(totalPrioridades, UsuarioPrioridad.listarPorUsuario(ci).size());
+        }
+        for (String ci : List.of("0000002", "0000003")) {
+            assertTrue(UsuarioCategoria.listarPorUsuario(ci).isEmpty());
+            assertTrue(UsuarioPrioridad.listarPorUsuario(ci).isEmpty());
+        }
+    }
+
+    @Test
     void noVuelveACrearUsuariosQueYaExisten() {
+        sembrarRolesYUsuarios();
+
+        new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
+
+        assertEquals(5, Usuario.listar().size());
+    }
+
+    @Test
+    void fallaConUnMensajeClaroSiLasCategoriasOPrioridadesAunNoSeSembraron() {
         new RolSeeder(logger).sembrarSiNoExiste();
-        new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
 
-        new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
+        IllegalStateException sinCategorias = assertThrows(IllegalStateException.class,
+                () -> new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste());
+        assertTrue(sinCategorias.getMessage().contains("CategoriaSeeder"));
 
-        assertEquals(3, Usuario.listar().size());
+        new CategoriaSeeder(logger).sembrarSiNoExiste();
+        IllegalStateException sinPrioridades = assertThrows(IllegalStateException.class,
+                () -> new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste());
+        assertTrue(sinPrioridades.getMessage().contains("PrioridadSeeder"));
     }
 
     @Test
@@ -170,14 +204,22 @@ class SeedersTest {
                 .sembrarSiNoExiste();
 
         assertEquals(5, Rol.listar().size());
-        assertEquals(3, Usuario.listar().size());
+        assertEquals(5, Usuario.listar().size());
         assertEquals(12, Categoria.listar().size());
         assertEquals(4, Prioridad.listar().size());
         assertEquals(17, Faq.listar().size());
+        assertEquals(12, UsuarioCategoria.listarPorUsuario("0000001").size());
+        assertEquals(4, UsuarioPrioridad.listarPorUsuario("0000001").size());
+        assertEquals(12, UsuarioCategoria.listarPorUsuario("4915112").size());
+        assertEquals(4, UsuarioPrioridad.listarPorUsuario("4915112").size());
+        assertTrue(UsuarioCategoria.listarPorUsuario("0000002").isEmpty());
+        assertTrue(UsuarioPrioridad.listarPorUsuario("0000002").isEmpty());
     }
 
     private void sembrarRolesYUsuarios() {
         new RolSeeder(logger).sembrarSiNoExiste();
+        new CategoriaSeeder(logger).sembrarSiNoExiste();
+        new PrioridadSeeder(logger).sembrarSiNoExiste();
         new UsuarioSeeder(new HashContrasenia(), logger).sembrarSiNoExiste();
     }
 
