@@ -187,6 +187,52 @@ public class Usuario {
         return condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
     }
 
+    /** Cuántas de las categorías del ticket cubre un candidato. */
+    public record Cobertura(String ci, int categoriasCubiertas) {
+    }
+
+    /**
+     * Los usuarios activos de ese rol que atienden la prioridad y al menos una de las categorías, con cuántas cubren.
+     * Quien no tiene la prioridad o ninguna de las categorías no aparece.
+     */
+    public static List<Cobertura> candidatosParaTicket(String rolCodigo, String prioridadCodigo, List<Long> categoriaIds) {
+        String marcas = String.join(", ", java.util.Collections.nCopies(categoriaIds.size(), "?"));
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(prioridadCodigo);
+        parametros.addAll(categoriaIds);
+        parametros.add(rolCodigo);
+        return Db.consultar("SELECT u.ci, count(uc.categoria_id) AS cubiertas FROM usuario u "
+                + "JOIN usuario_prioridad up ON up.usuario_ci = u.ci AND up.prioridad_codigo = ? "
+                + "JOIN usuario_categoria uc ON uc.usuario_ci = u.ci AND uc.categoria_id IN (" + marcas + ") "
+                + "WHERE u.activo = TRUE AND u.rol_codigo = ? GROUP BY u.ci ORDER BY u.ci",
+                fila -> new Cobertura(fila.getString("ci"), fila.getInt("cubiertas")), parametros.toArray());
+    }
+
+    /** Si el usuario atiende la prioridad y al menos una de las categorías. */
+    public static boolean atiende(String ci, String prioridadCodigo, List<Long> categoriaIds) {
+        String marcas = String.join(", ", java.util.Collections.nCopies(categoriaIds.size(), "?"));
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(ci);
+        parametros.add(prioridadCodigo);
+        parametros.add(ci);
+        parametros.addAll(categoriaIds);
+        return Db.consultarUno("SELECT EXISTS (SELECT 1 FROM usuario_prioridad WHERE usuario_ci = ? "
+                + "AND prioridad_codigo = ?) AND EXISTS (SELECT 1 FROM usuario_categoria WHERE usuario_ci = ? "
+                + "AND categoria_id IN (" + marcas + "))", fila -> fila.getBoolean(1), parametros.toArray())
+                .orElse(false);
+    }
+
+    public static List<Usuario> listarActivosPorRol(String rolCodigo) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM usuario WHERE activo = TRUE AND rol_codigo = ? ORDER BY ci",
+                Usuario::desde, rolCodigo);
+    }
+
+    /** El director de respaldo: el activo más antiguo. */
+    public static Optional<Usuario> primerActivoPorRol(String rolCodigo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario WHERE activo = TRUE AND rol_codigo = ? "
+                + "ORDER BY fecha_creacion, ci LIMIT 1", Usuario::desde, rolCodigo);
+    }
+
     public static Optional<Usuario> buscarPorCorreo(String correo) {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario WHERE LOWER(correo) = LOWER(?)", Usuario::desde, correo);
     }

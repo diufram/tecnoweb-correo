@@ -76,14 +76,7 @@ public class PlantillaHtml {
         }
 
         public String renderizar(Respuesta respuesta) {
-                String cuerpo;
-                if (respuesta instanceof Respuesta.Tabla tabla) {
-                        cuerpo = dibujarTabla(tabla.titulo(), aMatriz(tabla));
-                } else if (respuesta instanceof Respuesta.Detalle detalle) {
-                        cuerpo = dibujarDetalle(detalle);
-                } else {
-                        cuerpo = dibujarMensaje((Respuesta.Mensaje) respuesta);
-                }
+                String cuerpo = dibujar(respuesta);
                 return envolver(
                                 TITULO_SISTEMA + " - Resultado",
                                 "Detalle de la consulta o modificación",
@@ -91,6 +84,21 @@ public class PlantillaHtml {
                                 PRIMARY_700,
                                 PRIMARY_100,
                                 cuerpo);
+        }
+
+        private String dibujar(Respuesta respuesta) {
+                if (respuesta instanceof Respuesta.Tabla tabla) {
+                        return dibujarTabla(tabla.titulo(), aMatriz(tabla));
+                }
+                if (respuesta instanceof Respuesta.Detalle detalle) {
+                        return dibujarDetalle(detalle);
+                }
+                if (respuesta instanceof Respuesta.Compuesta compuesta) {
+                        StringBuilder cuerpo = new StringBuilder();
+                        compuesta.partes().forEach(parte -> cuerpo.append(dibujar(parte)));
+                        return cuerpo.toString();
+                }
+                return dibujarMensaje((Respuesta.Mensaje) respuesta);
         }
 
         private String[][] aMatriz(Respuesta.Tabla tabla) {

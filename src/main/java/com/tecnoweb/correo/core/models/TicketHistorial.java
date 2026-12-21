@@ -83,6 +83,11 @@ public class TicketHistorial {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_historial WHERE id = ?", TicketHistorial::desde, id);
     }
 
+    public static List<TicketHistorial> listarPorTicket(String ticketCodigo) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_historial WHERE ticket_codigo = ? ORDER BY fecha_creacion, id",
+                TicketHistorial::desde, ticketCodigo);
+    }
+
     public static List<TicketHistorial> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_historial ORDER BY id", TicketHistorial::desde);
     }

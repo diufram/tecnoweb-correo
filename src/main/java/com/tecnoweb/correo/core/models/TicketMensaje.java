@@ -124,6 +124,11 @@ public class TicketMensaje {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_mensaje WHERE id = ?", TicketMensaje::desde, id);
     }
 
+    public static List<TicketMensaje> listarPorTicket(String ticketCodigo) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_mensaje WHERE ticket_codigo = ? ORDER BY fecha_creacion, id",
+                TicketMensaje::desde, ticketCodigo);
+    }
+
     public static List<TicketMensaje> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_mensaje ORDER BY id", TicketMensaje::desde);
     }

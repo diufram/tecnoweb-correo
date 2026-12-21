@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.email.propio;
 
 import com.tecnoweb.correo.core.email.ArmadorDeMensaje;
+import com.tecnoweb.correo.core.email.CorreoSaliente;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ResultadoEnvio;
 import com.tecnoweb.correo.core.logging.Logger;
@@ -120,11 +121,16 @@ public class EnviadorSmtp implements EnviadorDeCorreo {
 
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml, String enRespuestaA) {
+        return enviar(new CorreoSaliente(destinatario, asunto, cuerpoHtml, enRespuestaA));
+    }
+
+    @Override
+    public ResultadoEnvio enviar(CorreoSaliente correo) {
         long inicio = System.currentTimeMillis();
+        String destinatario = correo.destinatario().trim();
         String datos;
         try {
-            datos = armador.comoDatosSmtp(armador.armar(configuracion.correo().trim(), destinatario.trim(), asunto,
-                    cuerpoHtml, enRespuestaA));
+            datos = armador.comoDatosSmtp(armador.armar(configuracion.correo().trim(), correo));
         } catch (MessagingException | IOException ex) {
             logger.error("No se pudo armar el correo para " + destinatario + ": " + ex.getMessage());
             return ResultadoEnvio.errorPermanente(ex.getMessage());

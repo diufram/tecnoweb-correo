@@ -10,4 +10,9 @@ public interface EnviadorDeCorreo {
     default ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml, String enRespuestaA) {
         return enviar(destinatario, asunto, cuerpoHtml);
     }
+
+    /** Envía un correo completo, con su Message-ID y sus archivos adjuntos si los lleva. */
+    default ResultadoEnvio enviar(CorreoSaliente correo) {
+        return enviar(correo.destinatario(), correo.asunto(), correo.cuerpoHtml(), correo.enRespuestaA());
+    }
 }

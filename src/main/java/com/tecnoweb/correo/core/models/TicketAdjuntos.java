@@ -92,6 +92,12 @@ public class TicketAdjuntos {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_adjuntos WHERE id = ?", TicketAdjuntos::desde, id);
     }
 
+    public static List<TicketAdjuntos> listarPorTicket(String ticketCodigo) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_adjuntos WHERE ticket_mensaje_id IN "
+                + "(SELECT id FROM ticket_mensaje WHERE ticket_codigo = ?) ORDER BY id", TicketAdjuntos::desde,
+                ticketCodigo);
+    }
+
     public static List<TicketAdjuntos> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_adjuntos ORDER BY id", TicketAdjuntos::desde);
     }

@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.models;
 
 import com.tecnoweb.correo.core.database.Db;
+import com.tecnoweb.correo.core.database.Filtros;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -99,6 +100,35 @@ public class Asignacion {
 
     public static Optional<Asignacion> buscarPorId(Long id) {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM asignacion WHERE id = ?", Asignacion::desde, id);
+    }
+
+    public static Optional<Asignacion> buscarPendienteDeTicket(String ticketCodigo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM asignacion WHERE ticket_codigo = ? AND estado = 'PENDIENTE'",
+                Asignacion::desde, ticketCodigo);
+    }
+
+    /** Si {@code participanteCi} no es nulo, solo los trámites en los que participa ese usuario. */
+    public static List<Asignacion> listarFiltrado(String ticketCodigo, String estado, String tipoOrigen,
+            String participanteCi, int limite, int desplazamiento) {
+        Filtros filtros = filtros(ticketCodigo, estado, tipoOrigen, participanteCi);
+        return Db.consultar("SELECT " + COLUMNAS + " FROM asignacion" + filtros.donde()
+                + " ORDER BY fecha_creacion DESC, id DESC LIMIT ? OFFSET ?", Asignacion::desde,
+                filtros.parametrosCon(limite, desplazamiento));
+    }
+
+    public static long contarFiltrado(String ticketCodigo, String estado, String tipoOrigen, String participanteCi) {
+        Filtros filtros = filtros(ticketCodigo, estado, tipoOrigen, participanteCi);
+        return Db.consultarUno("SELECT count(*) FROM asignacion" + filtros.donde(), fila -> fila.getLong(1),
+                filtros.parametros()).orElse(0L);
+    }
+
+    private static Filtros filtros(String ticketCodigo, String estado, String tipoOrigen, String participanteCi) {
+        return new Filtros()
+                .siHay(ticketCodigo, "ticket_codigo = ?", ticketCodigo)
+                .siHay(estado, "estado = ?", estado)
+                .siHay(tipoOrigen, "tipo_origen = ?", tipoOrigen)
+                .siHay(participanteCi, "id IN (SELECT asignacion_id FROM usuario_asignacion WHERE usuario_ci = ?)",
+                        participanteCi);
     }
 
     public static List<Asignacion> listar() {

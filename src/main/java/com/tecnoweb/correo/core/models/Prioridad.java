@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.models;
 
 import com.tecnoweb.correo.core.database.Db;
+import com.tecnoweb.correo.core.database.Filtros;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -8,6 +9,12 @@ import java.util.List;
 import java.util.Optional;
 
 public class Prioridad {
+    public static final int CODIGO_MAX = 20;
+    public static final int NOMBRE_MAX = 50;
+    public static final int NOMBRE_MIN = 2;
+    public static final int PESO_NIVEL_MAX = 1000;
+    public static final int SLA_HORAS_MAX = 10_000;
+
     private static final String COLUMNAS = "codigo, nombre, peso_nivel, sla_horas_resolucion, activo, fecha_creacion, fecha_actualizacion";
 
     private String codigo;
@@ -76,6 +83,19 @@ public class Prioridad {
 
     public static Optional<Prioridad> buscarPorCodigo(String codigo) {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM prioridad WHERE codigo = ?", Prioridad::desde, codigo);
+    }
+
+    /** Las prioridades en el orden de la cola de atención (1 = más urgente). */
+    public static List<Prioridad> listarPorPeso(Boolean activo) {
+        Filtros filtros = new Filtros().siHay(activo, "activo = ?", activo);
+        return Db.consultar("SELECT " + COLUMNAS + " FROM prioridad" + filtros.donde() + " ORDER BY peso_nivel, codigo",
+                Prioridad::desde, filtros.parametros());
+    }
+
+    /** La prioridad activa que ya usa ese peso, sin contar la prioridad {@code exceptoCodigo}. */
+    public static Optional<Prioridad> buscarActivaConPeso(int pesoNivel, String exceptoCodigo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM prioridad WHERE activo = TRUE AND peso_nivel = ? "
+                + "AND codigo <> ?", Prioridad::desde, pesoNivel, exceptoCodigo == null ? "" : exceptoCodigo);
     }
 
     public static List<Prioridad> listar() {

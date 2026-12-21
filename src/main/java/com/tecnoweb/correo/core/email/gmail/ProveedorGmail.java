@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.email.gmail;
 
+import com.tecnoweb.correo.core.adjuntos.ConfiguracionAdjuntos;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ExtractorCorreo;
 import com.tecnoweb.correo.core.email.LectorDeCorreo;
@@ -36,7 +37,8 @@ public class ProveedorGmail implements ProveedorDeCorreo {
         ConfiguracionGmail configuracion = ConfiguracionGmail.desde(entorno);
         Logger loggerImap = logger.paraOrigen("GMAIL-IMAP");
         this.politica = politicaSegun(configuracion, loggerImap);
-        this.lector = new LectorJavaMail(() -> abrirImap(configuracion), new ExtractorCorreo(), loggerImap, politica,
+        this.lector = new LectorJavaMail(() -> abrirImap(configuracion),
+                new ExtractorCorreo(ConfiguracionAdjuntos.desde(entorno).maximoBytes()), loggerImap, politica,
                 ProveedorGmail::carpetasARevisar);
         this.enviador = new EnviadorGmail(configuracion, logger.paraOrigen("GMAIL-SMTP"));
         this.correoDelSistema = configuracion.correo();

@@ -12,6 +12,7 @@ Recibe correos (POP3), interpreta el comando del **asunto** y responde en HTML (
 ## Configuracion
 
 Copia `.env.example` a `.env` y completa los valores (ver comentarios en el archivo).
+Los adjuntos de los tickets se guardan en la carpeta `PATH_FILE` (obligatoria solo si llegan tickets con adjuntos) y cada uno puede pesar hasta `ADJUNTOS_MAX_MB` MB (por defecto 10).
 Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial y `SEED_CONTRASENIA` la contrasenia de los usuarios sembrados.
 
 ## Ejecucion
@@ -56,6 +57,34 @@ Se envian en el **Asunto** del correo.
 | CU2 Chat con el bot | `CREATE_INTERACCION[mensaje="No puedo subir mi tarea en Cálculo"]` |
 | CU2 Chat con el bot | `CREATE_INTERACCION[mensaje=@cuerpo]` (el mensaje va en el cuerpo del correo) |
 | CU2 Chat con el bot | `VIEW_INTERACCION[]` |
+| CU3 Categoria | `LIST_CATEGORIA[activo=true, buscar="tarea", pagina=1, limite=20]` |
+| CU3 Categoria | `VIEW_CATEGORIA[id=3]` |
+| CU3 Categoria | `INSERT_CATEGORIA[nombre="Error 404", descripcion="La página del curso devuelve un error 404"]` |
+| CU3 Categoria | `UPDATE_CATEGORIA[id=3, nombre="Error 404", descripcion="No se puede entregar la tarea", activo=true]` |
+| CU3 Categoria | `DELETE_CATEGORIA[id=3]` |
+| CU3 Prioridad | `LIST_PRIORIDAD[activo=true]` |
+| CU3 Prioridad | `VIEW_PRIORIDAD[codigo="ALTA"]` |
+| CU3 Prioridad | `INSERT_PRIORIDAD[codigo="ALTA", nombre="Alta", peso_nivel=1, sla_horas_resolucion=8]` |
+| CU3 Prioridad | `UPDATE_PRIORIDAD[codigo="ALTA", nombre="Alta", peso_nivel=2, sla_horas_resolucion=12, activo=true]` |
+| CU3 Prioridad | `DELETE_PRIORIDAD[codigo="BAJA"]` |
+| CU3 FAQ | `LIST_FAQ[activo=true, buscar="tarea", pagina=1, limite=20]` |
+| CU3 FAQ | `VIEW_FAQ[id=5]` |
+| CU3 FAQ | `INSERT_FAQ[pregunta="¿Cómo subo una tarea?", respuesta=@cuerpo]` |
+| CU3 FAQ | `UPDATE_FAQ[id=5, pregunta="¿Cómo subo una tarea?", respuesta=@cuerpo, activo=true]` |
+| CU3 FAQ | `DELETE_FAQ[id=5]` |
+| CU4 Ticket | `INSERT_TICKET[asunto="Error al ver mis notas", prioridad_codigo="MEDIA", categoria_ids=[3]]` (la descripción es el cuerpo del correo y los adjuntos son los del correo; lo envía el solicitante) |
+| CU4 Ticket | `LIST_TICKET[estado="CLIENTE_ESPERANDO_RESPUESTA", prioridad_codigo="ALTA", categoria_id=2, tecnico_ci="8812345", solicitante_ci="7654321", desde=2026-12-01, hasta=2026-12-31, pagina=1, limite=20]` |
+| CU4 Ticket | `VIEW_TICKET[codigo="TCK-0000105"]` |
+| CU4 Ticket | `VIEW_ADJUNTO[id=7]` |
+| CU4 Ticket | `UPDATE_TICKET[codigo="TCK-0000105", descripcion=@cuerpo, estado="RESUELTO"]` |
+| CU4 Ticket | `DELETE_TICKET[codigo="TCK-0000104", motivo="Duplicado de TCK-0000098"]` |
+| CU4 Asignacion | `LIST_ASIGNACION[ticket_codigo="TCK-0000105", estado="PENDIENTE", tipo_origen="SOLICITUD_TECNICO", pagina=1, limite=20]` |
+| CU4 Asignacion | `VIEW_ASIGNACION[id=33]` |
+| CU4 Asignacion | `INSERT_ASIGNACION[ticket_codigo="TCK-0000105", tecnico_ci="213", motivo="Luis conoce el curso de Cálculo"]` |
+| CU4 Asignacion | `UPDATE_ASIGNACION[id=33, estado="RECHAZADA", motivo_resolucion="Ana ya lo está atendiendo"]` |
+| CU5 Mensaje | `INSERT_TICKET_MENSAJE[ticket_codigo="TCK-0000105"]` (el mensaje es el cuerpo del correo y los archivos adjuntos del correo viajan al solicitante) |
+| CU5 Notificacion | `LIST_NOTIFICACION[leida=false, tipo="TICKET_ASIGNADO", pagina=1, limite=20]` |
+| CU5 Notificacion | `VIEW_NOTIFICACION[id=58]` |
 
 ### CU1 Usuarios: parámetros
 
@@ -82,5 +111,62 @@ Solo los usan los solicitantes (roles externos: DOCENTE, ESTUDIANTE y VISITANTE)
 | `VIEW_INTERACCION` | — | — | Muestra la última conversación con su estado y todos sus mensajes. |
 
 Las respuestas del asistente las genera Groq (`GROQ_API_KEY`) con las preguntas frecuentes activas y se guardan en la conversación. Una conversación sin respuesta del solicitante durante 2 horas pasa sola a `RESUELTO`, sin enviar correo.
+
+### CU5 Respuestas y notificaciones: parámetros
+
+Los tres comandos son del personal de plataforma (DIRECTOR y TECNICO).
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `INSERT_TICKET_MENSAJE` | `ticket_codigo:string` (y el cuerpo del correo como mensaje) | adjuntos del correo | DIRECTOR en cualquier ticket; TECNICO solo en los suyos |
+| `LIST_NOTIFICACION` | — | `leida:boolean`, `tipo:string`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO (las propias) |
+| `VIEW_NOTIFICACION` | `id:int` | — | DIRECTOR, TECNICO (las propias) |
+
+`INSERT_TICKET_MENSAJE` guarda el mensaje en el ticket y se lo envía al solicitante, con los archivos adjuntos, dentro del hilo del ticket (`Re: [TCK-...]`). Si el ticket no tenía hilo, lo crea con ese mismo correo. Los archivos de un mensaje no pueden sumar más de `ADJUNTOS_MAX_MB`. `LIST_NOTIFICACION` y `VIEW_NOTIFICACION` marcan como leídas las notificaciones que muestran; la lista muestra el estado que tenían antes ("Nueva" o "Leída").
+
+### CU4 Tickets: parámetros
+
+`INSERT_TICKET` solo lo envía el solicitante (DOCENTE, ESTUDIANTE o VISITANTE): el sistema lo identifica por su correo, toma el cuerpo del correo como descripción y como su primer mensaje, y guarda los adjuntos con ese mensaje. El ticket se asigna solo y queda en `CLIENTE_ESPERANDO_RESPUESTA`; si su última conversación con el bot está en `NO_RESUELTO`, pasa a `ESCALADO`; si no hay conversación o ya terminó, no se cambia nada y el ticket se abre igual. Todo lo demás es del personal de plataforma (DIRECTOR y TECNICO). Los tickets se identifican por su `codigo` (`TCK-` más 7 dígitos).
+
+El correo que recibe el solicitante al abrir el ticket inicia su hilo: el asunto es `[TCK-0000105] <asunto del ticket>` y muestra el estado. Si el solicitante responde a ese correo, el sistema lo reconoce antes de leerlo como comando: guarda su texto (sin el historial citado) y sus adjuntos como un mensaje más del ticket, vuelve el estado a `CLIENTE_ESPERANDO_RESPUESTA` si estaba en `ESPERANDO_POR_CLIENTE` o `RESUELTO` y guarda una notificación para el técnico asignado y los directores, y a cada uno le envía además un correo de aviso aparte (con otro asunto, fuera del hilo del ticket). Un ticket `CERRADO` no cambia y el solicitante recibe un aviso. Un correo es respuesta de un ticket si su `In-Reply-To` o `References` traen el `Message-ID` del hilo o, si no, si el asunto trae el código del ticket y lo escribe su propio solicitante. Lo que no pertenece a ningún ticket se lee como comando y, si tampoco lo es, recibe el error de siempre. El personal de plataforma no responde por este camino sino con comandos.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `INSERT_TICKET` | `asunto:string`, `prioridad_codigo:string`, `categoria_ids:List<int>` (y el cuerpo del correo) | adjuntos del correo | Solicitante |
+| `LIST_TICKET` | — | `estado:string`, `prioridad_codigo:string`, `categoria_id:int`, `tecnico_ci:string`, `solicitante_ci:string`, `desde:fecha`, `hasta:fecha`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO |
+| `VIEW_TICKET` | `codigo:string` | — | DIRECTOR, TECNICO |
+| `VIEW_ADJUNTO` | `id:int` | — | DIRECTOR, TECNICO |
+| `UPDATE_TICKET` | `codigo:string` | `descripcion:string`, `estado:string` (solo `"RESUELTO"`) | DIRECTOR; TECNICO solo sus tickets |
+| `DELETE_TICKET` | `codigo:string`, `motivo:string` | — | DIRECTOR |
+| `LIST_ASIGNACION` | — | `ticket_codigo:string`, `estado:string`, `tipo_origen:string`, `pagina:int`, `limite:int` | DIRECTOR; TECNICO solo sus trámites |
+| `VIEW_ASIGNACION` | `id:int` | — | DIRECTOR; TECNICO solo sus trámites |
+| `INSERT_ASIGNACION` | `ticket_codigo:string`, `tecnico_ci:string` | `motivo:string` (obligatorio para el técnico) | DIRECTOR asigna; TECNICO solicita sobre un ticket suyo |
+| `UPDATE_ASIGNACION` | `id:int`, `estado:string` (`"APROBADA"` o `"RECHAZADA"`) | `motivo_resolucion:string` (obligatorio al rechazar) | DIRECTOR |
+
+`VIEW_TICKET` muestra la ficha del ticket y su línea de tiempo (mensajes, adjuntos con su `id` e historial). El archivo de un adjunto se pide con `VIEW_ADJUNTO[id=...]`: la respuesta lo lleva adjunto, un archivo por correo. Los adjuntos se guardan en la carpeta `PATH_FILE` y cada uno puede pesar hasta `ADJUNTOS_MAX_MB` (10 por defecto).
+
+### CU3 Catálogos: parámetros
+
+`LIST_CATEGORIA` y `LIST_PRIORIDAD` son públicos: los puede enviar cualquiera, incluso sin estar registrado, porque el solicitante necesita los códigos y ids para abrir su ticket. Los otros 13 comandos son solo del DIRECTOR (rol `DIR` interno). DELETE nunca borra: desactiva (`activo = false`). Las categorías y las FAQ se identifican por `id` y las prioridades por `codigo`. En `UPDATE` solo se cambia lo que se envía.
+
+| Comando | Obligatorios | Opcionales |
+|---|---|---|
+| `LIST_CATEGORIA` | — | `activo:boolean`, `buscar:string`, `pagina:int`, `limite:int` |
+| `VIEW_CATEGORIA` | `id:int` | — |
+| `INSERT_CATEGORIA` | `nombre:string`, `descripcion:string` | — |
+| `UPDATE_CATEGORIA` | `id:int` | `nombre:string`, `descripcion:string`, `activo:boolean` |
+| `DELETE_CATEGORIA` | `id:int` | — |
+| `LIST_PRIORIDAD` | — | `activo:boolean` |
+| `VIEW_PRIORIDAD` | `codigo:string` | — |
+| `INSERT_PRIORIDAD` | `codigo:string`, `nombre:string`, `peso_nivel:int`, `sla_horas_resolucion:int` | — |
+| `UPDATE_PRIORIDAD` | `codigo:string` | `nombre:string`, `peso_nivel:int`, `sla_horas_resolucion:int`, `activo:boolean` |
+| `DELETE_PRIORIDAD` | `codigo:string` | — |
+| `LIST_FAQ` | — | `activo:boolean`, `buscar:string`, `pagina:int`, `limite:int` |
+| `VIEW_FAQ` | `id:int` | — |
+| `INSERT_FAQ` | `pregunta:string`, `respuesta:string` | — |
+| `UPDATE_FAQ` | `id:int` | `pregunta:string`, `respuesta:string`, `activo:boolean` |
+| `DELETE_FAQ` | `id:int` | — |
+
+El `codigo` de una prioridad va en mayúsculas, sin espacios (letras, números y guion bajo) y no se puede cambiar. `peso_nivel` (1 = más urgente) debe ser distinto entre las prioridades activas. El autor de una FAQ es el remitente de `INSERT_FAQ`. El bot toma los cambios de la FAQ en hasta 5 minutos.
 
 Los parámetros se escriben `clave=valor`; los opcionales se omiten. La sintaxis completa y los tipos están en `docs/comandos_globales.md`. Los demás casos de uso se agregan a medida que se implementan.

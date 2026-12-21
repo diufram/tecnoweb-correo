@@ -1,8 +1,10 @@
 package com.tecnoweb.correo.core.models;
 
 import com.tecnoweb.correo.core.database.Db;
+import com.tecnoweb.correo.core.database.Filtros;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -174,9 +176,79 @@ public class Ticket {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket WHERE codigo = ?", Ticket::desde, codigo);
     }
 
+    /** Lee el ticket y bloquea su fila hasta el fin de la transacción. */
+    public static Optional<Ticket> bloquearPorCodigo(String codigo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket WHERE codigo = ? FOR UPDATE", Ticket::desde, codigo);
+    }
+
+    public static Optional<Ticket> buscarPorCorreoHilo(String correoHilo) {
+        return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket WHERE correo_hilo = ?", Ticket::desde, correoHilo);
+    }
+
     public static List<Ticket> listarAbiertosDeTecnico(String tecnicoCi) {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket WHERE tecnico_asignado_ci = ? "
                 + "AND estado NOT IN ('RESUELTO', 'CERRADO') ORDER BY codigo", Ticket::desde, tecnicoCi);
+    }
+
+    /** El siguiente código libre: TCK- más 7 dígitos, tomado de una secuencia para que dos correos no repitan. */
+    public static String siguienteCodigo() {
+        return Db.consultarUno("SELECT 'TCK-' || LPAD(nextval('seq_ticket')::text, 7, '0')", fila -> fila.getString(1))
+                .orElseThrow();
+    }
+
+    public record Filtro(String estado, String prioridadCodigo, Long categoriaId, String tecnicoCi,
+            String solicitanteCi, LocalDate desde, LocalDate hasta) {
+    }
+
+    /** Ordenados por el peso de su prioridad (1 = más urgente) y luego por fecha de creación. */
+    public static List<Ticket> listarFiltrado(Filtro filtro, int limite, int desplazamiento) {
+        Filtros filtros = filtros(filtro);
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket" + filtros.donde()
+                + " ORDER BY (SELECT p.peso_nivel FROM prioridad p WHERE p.codigo = ticket.prioridad_codigo), "
+                + "fecha_creacion, codigo LIMIT ? OFFSET ?", Ticket::desde, filtros.parametrosCon(limite, desplazamiento));
+    }
+
+    public static long contarFiltrado(Filtro filtro) {
+        Filtros filtros = filtros(filtro);
+        return Db.consultarUno("SELECT count(*) FROM ticket" + filtros.donde(), fila -> fila.getLong(1),
+                filtros.parametros()).orElse(0L);
+    }
+
+    private static Filtros filtros(Filtro filtro) {
+        return new Filtros()
+                .siHay(filtro.estado(), "estado = ?", filtro.estado())
+                .siHay(filtro.prioridadCodigo(), "prioridad_codigo = ?", filtro.prioridadCodigo())
+                .siHay(filtro.categoriaId(), "codigo IN (SELECT ticket_codigo FROM ticket_categoria WHERE categoria_id = ?)",
+                        filtro.categoriaId())
+                .siHay(filtro.tecnicoCi(), "tecnico_asignado_ci = ?", filtro.tecnicoCi())
+                .siHay(filtro.solicitanteCi(), "solicitante_ci = ?", filtro.solicitanteCi())
+                .siHay(filtro.desde(), "fecha_creacion::date >= ?", filtro.desde())
+                .siHay(filtro.hasta(), "fecha_creacion::date <= ?", filtro.hasta());
+    }
+
+    public static long contarAbiertosDe(String tecnicoCi) {
+        return Db.consultarUno("SELECT count(*) FROM ticket WHERE tecnico_asignado_ci = ? "
+                + "AND estado NOT IN ('RESUELTO', 'CERRADO')", fila -> fila.getLong(1), tecnicoCi).orElse(0L);
+    }
+
+    /** FRT: horas promedio hasta la primera respuesta; de un técnico, o de todo el equipo si {@code tecnicoCi} es nulo. */
+    public static Optional<Double> promedioHorasHastaRespuesta(String tecnicoCi) {
+        return promedioDeHoras("fecha_respuesta", tecnicoCi);
+    }
+
+    /** MTTR: horas promedio hasta la resolución; de un técnico, o de todo el equipo si {@code tecnicoCi} es nulo. */
+    public static Optional<Double> promedioHorasHastaResolucion(String tecnicoCi) {
+        return promedioDeHoras("fecha_resuelto", tecnicoCi);
+    }
+
+    private static Optional<Double> promedioDeHoras(String columnaFinal, String tecnicoCi) {
+        Filtros filtros = new Filtros().agregar(columnaFinal + " IS NOT NULL")
+                .siHay(tecnicoCi, "tecnico_asignado_ci = ?", tecnicoCi);
+        return Db.consultarUno("SELECT avg(extract(epoch FROM (" + columnaFinal + " - fecha_creacion)) / 3600.0) "
+                + "FROM ticket" + filtros.donde(), fila -> {
+                    double promedio = fila.getDouble(1);
+                    return fila.wasNull() ? Optional.<Double>empty() : Optional.of(promedio);
+                }, filtros.parametros()).flatMap(promedio -> promedio);
     }
 
     public static List<Ticket> listar() {

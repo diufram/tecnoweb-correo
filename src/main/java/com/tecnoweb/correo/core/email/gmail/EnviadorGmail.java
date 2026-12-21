@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.email.gmail;
 
 import com.tecnoweb.correo.core.email.ArmadorDeMensaje;
+import com.tecnoweb.correo.core.email.CorreoSaliente;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ResultadoEnvio;
 import com.tecnoweb.correo.core.logging.Logger;
@@ -30,9 +31,14 @@ public class EnviadorGmail implements EnviadorDeCorreo {
 
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml, String enRespuestaA) {
+        return enviar(new CorreoSaliente(destinatario, asunto, cuerpoHtml, enRespuestaA));
+    }
+
+    @Override
+    public ResultadoEnvio enviar(CorreoSaliente correo) {
+        String destinatario = correo.destinatario();
         try {
-            MimeMessage mensaje = armador.armar(configuracion.correo(), destinatario, asunto, cuerpoHtml,
-                    enRespuestaA);
+            MimeMessage mensaje = armador.armar(configuracion.correo(), correo);
             try (Transport transporte = Session.getInstance(armarPropiedades()).getTransport("smtp")) {
                 transporte.connect(configuracion.servidorSmtp(), configuracion.puertoSmtp(), configuracion.correo(),
                         configuracion.contrasenia());
