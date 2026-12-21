@@ -226,6 +226,94 @@ public class Ticket {
                 .siHay(filtro.hasta(), "fecha_creacion::date <= ?", filtro.hasta());
     }
 
+    /**
+     * Tickets de una bandeja de CU6, por peso de su prioridad y antigüedad. {@code tecnicoCi} limita a los de ese
+     * técnico; con nulo salen los de todos (solo tiene sentido en las bandejas generales).
+     */
+    public static List<Ticket> listarBandeja(String tipo, String tecnicoCi, int limite, int desplazamiento) {
+        Filtros filtros = filtrosDeBandeja(tipo, tecnicoCi);
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket" + filtros.donde()
+                + " ORDER BY (SELECT p.peso_nivel FROM prioridad p WHERE p.codigo = ticket.prioridad_codigo), "
+                + "fecha_creacion, codigo LIMIT ? OFFSET ?", Ticket::desde, filtros.parametrosCon(limite, desplazamiento));
+    }
+
+    public static long contarBandeja(String tipo, String tecnicoCi) {
+        Filtros filtros = filtrosDeBandeja(tipo, tecnicoCi);
+        return Db.consultarUno("SELECT count(*) FROM ticket" + filtros.donde(), fila -> fila.getLong(1),
+                filtros.parametros()).orElse(0L);
+    }
+
+    private static Filtros filtrosDeBandeja(String tipo, String tecnicoCi) {
+        Filtros filtros = new Filtros().siHay(tecnicoCi, "tecnico_asignado_ci = ?", tecnicoCi);
+        return switch (tipo) {
+            case "MIS_TICKETS" -> filtros.agregar("estado NOT IN ('RESUELTO', 'CERRADO')");
+            case "POR_RESPONDER" -> filtros.agregar("estado = 'CLIENTE_ESPERANDO_RESPUESTA'");
+            case "ESPERANDO_CLIENTE" -> filtros.agregar("estado = 'ESPERANDO_POR_CLIENTE'");
+            case "SIN_ASIGNAR" -> filtros.agregar("estado = 'EN_ESPERA' AND tecnico_asignado_ci IS NULL");
+            case "RESUELTOS" -> filtros.agregar("estado = 'RESUELTO'");
+            // Con evento de SLA o ya consumido el 80 % de las horas de resolución de su prioridad.
+            case "SLA_EN_RIESGO" -> filtros.agregar("estado NOT IN ('RESUELTO', 'CERRADO') AND ("
+                    + "EXISTS (SELECT 1 FROM ticket_historial h WHERE h.ticket_codigo = ticket.codigo "
+                    + "AND h.tipo_evento IN ('SLA_POR_VENCER', 'SLA_VENCIDO')) "
+                    + "OR now() >= fecha_creacion + interval '1 hour' * (SELECT p.sla_horas_resolucion * 0.8::float8 "
+                    + "FROM prioridad p WHERE p.codigo = ticket.prioridad_codigo))");
+            default -> throw new IllegalArgumentException("Bandeja desconocida: " + tipo);
+        };
+    }
+
+    public record FiltroMetricas(LocalDate desde, LocalDate hasta, Long categoriaId, String prioridadCodigo) {
+    }
+
+    /**
+     * Lo que cada indicador de CU7 necesita de un ticket. {@code fechaAsignacion} es cuando el técnico actual recibió
+     * el ticket (la de su asignación aprobada; la de creación si no hay) y {@code pausaSegundos} el tiempo en
+     * ESPERANDO_POR_CLIENTE entre la asignación y la resolución.
+     */
+    public record FilaMetricas(String codigo, String estado, String tecnicoCi, OffsetDateTime fechaCreacion,
+            OffsetDateTime fechaAsignacion, OffsetDateTime fechaRespuesta, OffsetDateTime fechaResuelto,
+            int slaHoras, double pausaSegundos) {
+    }
+
+    /**
+     * Los tickets creados en el periodo, con los datos para FRT y MTTR; solo los de {@code tecnicoCi} si no es nulo.
+     * La pausa se arma con los mensajes: cada mensaje de SOPORTE abre una pausa (varios seguidos son una sola) y el
+     * siguiente mensaje del CLIENTE la cierra; la que queda abierta se corta al resolver.
+     */
+    public static List<FilaMetricas> listarParaMetricas(FiltroMetricas filtro, String tecnicoCi) {
+        Filtros filtros = new Filtros()
+                .siHay(tecnicoCi, "t.tecnico_asignado_ci = ?", tecnicoCi)
+                .siHay(filtro.desde(), "t.fecha_creacion::date >= ?", filtro.desde())
+                .siHay(filtro.hasta(), "t.fecha_creacion::date <= ?", filtro.hasta())
+                .siHay(filtro.categoriaId(),
+                        "t.codigo IN (SELECT ticket_codigo FROM ticket_categoria WHERE categoria_id = ?)",
+                        filtro.categoriaId())
+                .siHay(filtro.prioridadCodigo(), "t.prioridad_codigo = ?", filtro.prioridadCodigo());
+        String asignacion = "coalesce((SELECT max(a.fecha_actualizacion) FROM asignacion a "
+                + "JOIN usuario_asignacion ua ON ua.asignacion_id = a.id AND ua.rol_participacion = 'TECNICO_ASIGNADO' "
+                + "AND ua.usuario_ci = t.tecnico_asignado_ci WHERE a.ticket_codigo = t.codigo "
+                + "AND a.estado = 'APROBADA'), t.fecha_creacion)";
+        String pausa = "coalesce((SELECT sum(extract(epoch FROM greatest(interval '0', "
+                + "least(p.fin, t.fecha_resuelto) - greatest(p.inicio, " + asignacion + ")))) FROM ("
+                + "SELECT min(s.inicio) AS inicio, s.fin FROM (SELECT m.fecha_creacion AS inicio, "
+                + "(SELECT min(c.fecha_creacion) FROM ticket_mensaje c WHERE c.ticket_codigo = m.ticket_codigo "
+                + "AND c.tipo_emisor = 'CLIENTE' AND c.fecha_creacion > m.fecha_creacion) AS fin "
+                + "FROM ticket_mensaje m WHERE m.ticket_codigo = t.codigo AND m.tipo_emisor = 'SOPORTE') s "
+                + "GROUP BY s.fin) p), 0)";
+        return Db.consultar("SELECT t.codigo, t.estado, t.tecnico_asignado_ci, t.fecha_creacion, "
+                + asignacion + " AS fecha_asignacion, t.fecha_respuesta, t.fecha_resuelto, "
+                + "pr.sla_horas_resolucion, " + pausa + " AS pausa_segundos "
+                + "FROM ticket t JOIN prioridad pr ON pr.codigo = t.prioridad_codigo" + filtros.donde()
+                + " ORDER BY t.fecha_creacion, t.codigo",
+                fila -> new FilaMetricas(fila.getString("codigo"), fila.getString("estado"),
+                        fila.getString("tecnico_asignado_ci"),
+                        fila.getObject("fecha_creacion", OffsetDateTime.class),
+                        fila.getObject("fecha_asignacion", OffsetDateTime.class),
+                        fila.getObject("fecha_respuesta", OffsetDateTime.class),
+                        fila.getObject("fecha_resuelto", OffsetDateTime.class),
+                        fila.getInt("sla_horas_resolucion"), fila.getDouble("pausa_segundos")),
+                filtros.parametros());
+    }
+
     public static long contarAbiertosDe(String tecnicoCi) {
         return Db.consultarUno("SELECT count(*) FROM ticket WHERE tecnico_asignado_ci = ? "
                 + "AND estado NOT IN ('RESUELTO', 'CERRADO')", fila -> fila.getLong(1), tecnicoCi).orElse(0L);

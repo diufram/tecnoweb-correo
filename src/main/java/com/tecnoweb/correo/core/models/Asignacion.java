@@ -116,6 +116,14 @@ public class Asignacion {
                 filtros.parametrosCon(limite, desplazamiento));
     }
 
+    /** Solicitudes de reasignación por resolver: primero las de prioridad más urgente y luego las más antiguas. */
+    public static List<Asignacion> listarPendientes(int limite, int desplazamiento) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM asignacion WHERE estado = 'PENDIENTE' "
+                + "ORDER BY (SELECT p.peso_nivel FROM ticket t JOIN prioridad p ON p.codigo = t.prioridad_codigo "
+                + "WHERE t.codigo = asignacion.ticket_codigo), fecha_creacion, id LIMIT ? OFFSET ?",
+                Asignacion::desde, limite, desplazamiento);
+    }
+
     public static long contarFiltrado(String ticketCodigo, String estado, String tipoOrigen, String participanteCi) {
         Filtros filtros = filtros(ticketCodigo, estado, tipoOrigen, participanteCi);
         return Db.consultarUno("SELECT count(*) FROM asignacion" + filtros.donde(), fila -> fila.getLong(1),

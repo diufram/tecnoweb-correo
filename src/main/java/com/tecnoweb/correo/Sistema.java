@@ -26,9 +26,18 @@ import com.tecnoweb.correo.core.logging.Logger;
 import com.tecnoweb.correo.modules.asignacion.AsignacionComandos;
 import com.tecnoweb.correo.modules.asignacion.AsignacionControlador;
 import com.tecnoweb.correo.modules.asignacion.AsignacionServicio;
+import com.tecnoweb.correo.modules.auditoria.AuditoriaComandos;
+import com.tecnoweb.correo.modules.auditoria.AuditoriaControlador;
+import com.tecnoweb.correo.modules.auditoria.AuditoriaServicio;
+import com.tecnoweb.correo.modules.bandeja.BandejaComandos;
+import com.tecnoweb.correo.modules.bandeja.BandejaControlador;
+import com.tecnoweb.correo.modules.bandeja.BandejaServicio;
 import com.tecnoweb.correo.modules.categoria.CategoriaComandos;
 import com.tecnoweb.correo.modules.categoria.CategoriaControlador;
 import com.tecnoweb.correo.modules.categoria.CategoriaServicio;
+import com.tecnoweb.correo.modules.metricas.MetricasComandos;
+import com.tecnoweb.correo.modules.metricas.MetricasControlador;
+import com.tecnoweb.correo.modules.metricas.MetricasServicio;
 import com.tecnoweb.correo.modules.faq.FaqComandos;
 import com.tecnoweb.correo.modules.faq.FaqControlador;
 import com.tecnoweb.correo.modules.faq.FaqServicio;
@@ -89,6 +98,9 @@ public record Sistema(
         registrador.registrar(new TicketComandos(new TicketControlador(ticketServicio)));
         registrador.registrar(new NotificacionComandos(new NotificacionControlador(new NotificacionServicio())));
         registrador.registrar(new AsignacionComandos(new AsignacionControlador(new AsignacionServicio())));
+        registrador.registrar(new BandejaComandos(new BandejaControlador(new BandejaServicio())));
+        registrador.registrar(new AuditoriaComandos(new AuditoriaControlador(new AuditoriaServicio())));
+        registrador.registrar(new MetricasComandos(new MetricasControlador(new MetricasServicio())));
 
         ManejadorDeErrores manejadorDeErrores = new ManejadorDeErrores(List.of(
                 new ManejadorErrorBd(),

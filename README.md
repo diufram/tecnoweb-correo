@@ -77,6 +77,7 @@ Se envian en el **Asunto** del correo.
 | CU4 Ticket | `VIEW_TICKET[codigo="TCK-0000105"]` |
 | CU4 Ticket | `VIEW_ADJUNTO[id=7]` |
 | CU4 Ticket | `UPDATE_TICKET[codigo="TCK-0000105", descripcion=@cuerpo, estado="RESUELTO"]` |
+| CU4 Ticket | `UPDATE_TICKET[codigo="TCK-0000105", estado="CERRADO"]` |
 | CU4 Ticket | `DELETE_TICKET[codigo="TCK-0000104", motivo="Duplicado de TCK-0000098"]` |
 | CU4 Asignacion | `LIST_ASIGNACION[ticket_codigo="TCK-0000105", estado="PENDIENTE", tipo_origen="SOLICITUD_TECNICO", pagina=1, limite=20]` |
 | CU4 Asignacion | `VIEW_ASIGNACION[id=33]` |
@@ -85,6 +86,16 @@ Se envian en el **Asunto** del correo.
 | CU5 Mensaje | `INSERT_TICKET_MENSAJE[ticket_codigo="TCK-0000105"]` (el mensaje es el cuerpo del correo y los archivos adjuntos del correo viajan al solicitante) |
 | CU5 Notificacion | `LIST_NOTIFICACION[leida=false, tipo="TICKET_ASIGNADO", pagina=1, limite=20]` |
 | CU5 Notificacion | `VIEW_NOTIFICACION[id=58]` |
+| CU6 Bandeja | `LIST_BANDEJA[tipo="POR_RESPONDER", pagina=1, limite=20]` |
+| CU6 Historial | `LIST_TICKET_HISTORIAL[ticket_codigo="TCK-0000105", tipo_evento="ASIGNACION"]` |
+| CU6 Auditoria | `LIST_AUDITORIA_BOT[estado="RESUELTO", usuario_ci="7654321", desde=2026-12-01, hasta=2026-12-15, pagina=1, limite=20]` |
+| CU6 Auditoria | `VIEW_AUDITORIA_BOT[id=42]` |
+| CU7 FRT | `VIEW_FRT_USUARIO[usuario_ci="8812345", desde=2026-11-01, hasta=2026-11-30, categoria_id=2, prioridad_codigo="ALTA"]` |
+| CU7 FRT | `LIST_FRT_USUARIO[rol="TECNICO", usuario_cis=["8812345","213"]]` |
+| CU7 FRT | `VIEW_FRT_GENERAL[desde=2026-08-01, hasta=2026-12-15]` |
+| CU7 MTTR | `VIEW_MTTR_USUARIO[usuario_ci="8812345", prioridad_codigo="ALTA"]` |
+| CU7 MTTR | `LIST_MTTR_USUARIO[rol="TECNICO", categoria_id=2]` |
+| CU7 MTTR | `VIEW_MTTR_GENERAL[desde=2026-08-01, hasta=2026-12-15, prioridad_codigo="ALTA"]` |
 
 ### CU1 Usuarios: parámetros
 
@@ -124,6 +135,44 @@ Los tres comandos son del personal de plataforma (DIRECTOR y TECNICO).
 
 `INSERT_TICKET_MENSAJE` guarda el mensaje en el ticket y se lo envía al solicitante, con los archivos adjuntos, dentro del hilo del ticket (`Re: [TCK-...]`). Si el ticket no tenía hilo, lo crea con ese mismo correo. Los archivos de un mensaje no pueden sumar más de `ADJUNTOS_MAX_MB`. `LIST_NOTIFICACION` y `VIEW_NOTIFICACION` marcan como leídas las notificaciones que muestran; la lista muestra el estado que tenían antes ("Nueva" o "Leída").
 
+### CU6 Bandejas, historial y auditoría: parámetros
+
+Los cuatro comandos son de consulta (no escriben nada) y son del personal de plataforma (DIRECTOR y TECNICO). Las bandejas salen ordenadas por el peso de la prioridad (la más urgente primero) y luego por antigüedad.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `LIST_BANDEJA` | `tipo:string` | `pagina:int`, `limite:int` | DIRECTOR todas; TECNICO solo las de sus tickets |
+| `LIST_TICKET_HISTORIAL` | `ticket_codigo:string` | `tipo_evento:string` | DIRECTOR, TECNICO (cualquier ticket) |
+| `LIST_AUDITORIA_BOT` | — | `estado:string`, `usuario_ci:string`, `desde:fecha`, `hasta:fecha`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO |
+| `VIEW_AUDITORIA_BOT` | `id:int` | — | DIRECTOR, TECNICO |
+
+Bandejas de `LIST_BANDEJA` (`tipo`):
+
+- `MIS_TICKETS`: tickets abiertos asignados al remitente.
+- `POR_RESPONDER`: tickets del remitente en `CLIENTE_ESPERANDO_RESPUESTA`.
+- `ESPERANDO_CLIENTE`: tickets del remitente en `ESPERANDO_POR_CLIENTE`.
+- `SLA_EN_RIESGO`: tickets abiertos con evento `SLA_POR_VENCER` o `SLA_VENCIDO`, o que ya consumieron el 80 % de las `sla_horas_resolucion` de su prioridad. El técnico ve los suyos; el director, todos.
+- `RESUELTOS`: tickets en `RESUELTO` que aún no se cierran (técnico: los suyos; director: todos).
+- `SIN_ASIGNAR`: tickets en `EN_ESPERA` sin técnico. Solo DIRECTOR.
+- `SOLICITUDES`: asignaciones en `PENDIENTE`. Solo DIRECTOR.
+
+Un técnico que pide `SIN_ASIGNAR` o `SOLICITUDES` recibe `E06`. `LIST_TICKET_HISTORIAL` muestra fecha, evento y mensaje (el mensaje dice quién actuó; sin mensaje se muestra "Sistema"). `LIST_AUDITORIA_BOT` lista las conversaciones del bot (las más recientes primero) con su solicitante, estado (`NO_RESUELTO`, `RESUELTO` o `ESCALADO`), cantidad de mensajes y fecha; `VIEW_AUDITORIA_BOT` muestra una conversación completa, con cada mensaje marcado como del solicitante o del bot. La auditoría solo sirve para revisar: una respuesta equivocada se corrige con `INSERT_FAQ` o `UPDATE_FAQ`.
+
+### CU7 Indicadores FRT y MTTR: parámetros
+
+Solo consulta. Los filtros `desde`, `hasta`, `categoria_id` y `prioridad_codigo` son opcionales y valen para los seis comandos; sin fechas se toman los últimos 30 días (un ticket entra por su `fecha_creacion`). Los tiempos salen en horas con un decimal y un usuario sin tickets en el periodo muestra "sin datos", no 0.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `VIEW_FRT_USUARIO` | — | `usuario_ci:string` + filtros | DIRECTOR cualquiera; TECNICO solo él mismo |
+| `LIST_FRT_USUARIO` | — | `usuario_cis:List<string>`, `rol:string` + filtros | DIRECTOR |
+| `VIEW_FRT_GENERAL` | — | filtros | DIRECTOR |
+| `VIEW_MTTR_USUARIO` | — | `usuario_ci:string` + filtros | DIRECTOR cualquiera; TECNICO solo él mismo |
+| `LIST_MTTR_USUARIO` | — | `usuario_cis:List<string>`, `rol:string` + filtros | DIRECTOR |
+| `VIEW_MTTR_GENERAL` | — | filtros | DIRECTOR |
+
+Sin `usuario_ci` se mide al remitente. `rol` es `TECNICO` o `DIRECTOR`. El FRT de un usuario cuenta desde que recibió el ticket (su asignación aprobada) hasta la primera respuesta de soporte (`fecha_respuesta`); el FRT general, desde la creación del ticket. El MTTR es (`fecha_resuelto` − asignación) − tiempo en pausa, donde la pausa es el tiempo en `ESPERANDO_POR_CLIENTE` reconstruido con los mensajes (un mensaje de soporte la abre y el siguiente del cliente la cierra). El cumplimiento de SLA es el porcentaje de tickets resueltos con MTTR menor o igual a `sla_horas_resolucion` de su prioridad. Los rankings van del más rápido al más lento, con los "sin datos" al final. Un técnico que consulta a otro usuario recibe `E06`.
+
 ### CU4 Tickets: parámetros
 
 `INSERT_TICKET` solo lo envía el solicitante (DOCENTE, ESTUDIANTE o VISITANTE): el sistema lo identifica por su correo, toma el cuerpo del correo como descripción y como su primer mensaje, y guarda los adjuntos con ese mensaje. El ticket se asigna solo y queda en `CLIENTE_ESPERANDO_RESPUESTA`; si su última conversación con el bot está en `NO_RESUELTO`, pasa a `ESCALADO`; si no hay conversación o ya terminó, no se cambia nada y el ticket se abre igual. Todo lo demás es del personal de plataforma (DIRECTOR y TECNICO). Los tickets se identifican por su `codigo` (`TCK-` más 7 dígitos).
@@ -136,7 +185,7 @@ El correo que recibe el solicitante al abrir el ticket inicia su hilo: el asunto
 | `LIST_TICKET` | — | `estado:string`, `prioridad_codigo:string`, `categoria_id:int`, `tecnico_ci:string`, `solicitante_ci:string`, `desde:fecha`, `hasta:fecha`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO |
 | `VIEW_TICKET` | `codigo:string` | — | DIRECTOR, TECNICO |
 | `VIEW_ADJUNTO` | `id:int` | — | DIRECTOR, TECNICO |
-| `UPDATE_TICKET` | `codigo:string` | `descripcion:string`, `estado:string` (solo `"RESUELTO"`) | DIRECTOR; TECNICO solo sus tickets |
+| `UPDATE_TICKET` | `codigo:string` | `descripcion:string`, `estado:string` (`"RESUELTO"` o `"CERRADO"`; al cerrar se completa también la fecha de resolución si no la tenía) | DIRECTOR; TECNICO solo sus tickets |
 | `DELETE_TICKET` | `codigo:string`, `motivo:string` | — | DIRECTOR |
 | `LIST_ASIGNACION` | — | `ticket_codigo:string`, `estado:string`, `tipo_origen:string`, `pagina:int`, `limite:int` | DIRECTOR; TECNICO solo sus trámites |
 | `VIEW_ASIGNACION` | `id:int` | — | DIRECTOR; TECNICO solo sus trámites |
