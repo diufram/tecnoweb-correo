@@ -9,7 +9,7 @@ modules/usuario/
 └── UsuarioServicio.java     reglas de negocio y transacciones
 ```
 
-Módulos que existen: `usuario` (CU1), `interaccion` (CU2, con el bot y su base de conocimiento), `categoria`, `prioridad` y `faq` (CU3), `ticket` y `asignacion` (CU4 y la respuesta del equipo del CU5) y `notificacion` (CU5).
+Módulos que existen: `usuario` (CU1), `interaccion` (CU2, con el bot y su base de conocimiento), `categoria`, `prioridad` y `faq` (CU3), `ticket` y `asignacion` (CU4 y la respuesta del equipo del CU5), `notificacion` (CU5), `bandeja` (CU6: bandejas e historial de tickets) `auditoria` (CU6: conversaciones del bot) y `metricas` (CU7: FRT y MTTR).
 
 ## Responsabilidades
 

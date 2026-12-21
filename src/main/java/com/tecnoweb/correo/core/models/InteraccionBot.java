@@ -1,8 +1,10 @@
 package com.tecnoweb.correo.core.models;
 
 import com.tecnoweb.correo.core.database.Db;
+import com.tecnoweb.correo.core.database.Filtros;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -86,6 +88,37 @@ public class InteraccionBot {
                 + "ORDER BY m.orden DESC LIMIT 1) = 'BOT' "
                 + "AND (SELECT max(m.fecha_creacion) FROM interaccion_mensaje m WHERE m.interaccion_bot_id = b.id) < ?",
                 limite);
+    }
+
+    public record FiltroAuditoria(String estado, String usuarioCi, LocalDate desde, LocalDate hasta) {
+    }
+
+    /** Una conversación con la cantidad de mensajes que tiene. */
+    public record Resumen(InteraccionBot conversacion, int mensajes) {
+    }
+
+    /** Las más recientes primero. */
+    public static List<Resumen> listarAuditoria(FiltroAuditoria filtro, int limite, int desplazamiento) {
+        Filtros filtros = filtrosDeAuditoria(filtro);
+        return Db.consultar("SELECT " + COLUMNAS + ", (SELECT count(*) FROM interaccion_mensaje m "
+                + "WHERE m.interaccion_bot_id = interaccion_bot.id) AS mensajes FROM interaccion_bot" + filtros.donde()
+                + " ORDER BY fecha_creacion DESC, id DESC LIMIT ? OFFSET ?",
+                fila -> new Resumen(desde(fila), fila.getInt("mensajes")),
+                filtros.parametrosCon(limite, desplazamiento));
+    }
+
+    public static long contarAuditoria(FiltroAuditoria filtro) {
+        Filtros filtros = filtrosDeAuditoria(filtro);
+        return Db.consultarUno("SELECT count(*) FROM interaccion_bot" + filtros.donde(), fila -> fila.getLong(1),
+                filtros.parametros()).orElse(0L);
+    }
+
+    private static Filtros filtrosDeAuditoria(FiltroAuditoria filtro) {
+        return new Filtros()
+                .siHay(filtro.estado(), "estado = ?", filtro.estado())
+                .siHay(filtro.usuarioCi(), "usuario_ci = ?", filtro.usuarioCi())
+                .siHay(filtro.desde(), "fecha_creacion::date >= ?", filtro.desde())
+                .siHay(filtro.hasta(), "fecha_creacion::date <= ?", filtro.hasta());
     }
 
     public static List<InteraccionBot> listar() {

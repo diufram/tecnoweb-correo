@@ -43,6 +43,7 @@ import java.util.stream.Collectors;
 public class TicketServicio {
     static final String CLIENTE_ESPERANDO_RESPUESTA = "CLIENTE_ESPERANDO_RESPUESTA";
     static final String ESPERANDO_POR_CLIENTE = "ESPERANDO_POR_CLIENTE";
+    static final String EVENTO_CIERRE = "CIERRE";
     static final String RESUELTO = "RESUELTO";
     static final String CERRADO = "CERRADO";
     private static final int EXTRACTO_EN_NOTIFICACION = 200;
@@ -537,7 +538,7 @@ public class TicketServicio {
     // ---------------------------------------------------------------- cambios
 
     /**
-     * Cambia la descripción y/o marca el ticket como resuelto, con un evento de historial por cada cambio. Si
+     * Cambia la descripción y/o el estado del ticket (RESUELTO o CERRADO), con un evento de historial por cada cambio. Si
      * {@code soloLosAsignadosA} no es nulo, el ticket debe estar asignado a ese usuario (el caso del técnico).
      */
     public Ticket actualizar(String codigo, String descripcion, String estado, Usuario actor,
@@ -553,7 +554,7 @@ public class TicketServicio {
             boolean cambioDescripcion = descripcion != null && !descripcion.equals(ticket.getDescripcion());
             boolean cambioEstado = estado != null && !estado.equals(ticket.getEstado());
             if (cambioEstado) {
-                exigirTransicionAResuelto(ticket, estado);
+                exigirTransicionValida(ticket, estado);
             }
             if (cambioDescripcion) {
                 ticket.setDescripcion(descripcion);
@@ -562,10 +563,16 @@ public class TicketServicio {
             }
             if (cambioEstado) {
                 String anterior = ticket.getEstado();
-                ticket.setEstado(RESUELTO);
-                ticket.setFechaResuelto(OffsetDateTime.now());
-                registrar(codigo, RESUELTO,
-                        nombreDe(actor) + " cambió el estado de " + anterior + " a " + RESUELTO);
+                if (CERRADO.equals(estado)) {
+                    marcarCerrado(ticket);
+                    registrar(codigo, EVENTO_CIERRE,
+                            nombreDe(actor) + " cambió el estado de " + anterior + " a " + CERRADO);
+                } else {
+                    ticket.setEstado(RESUELTO);
+                    completarFechaResuelto(ticket);
+                    registrar(codigo, RESUELTO,
+                            nombreDe(actor) + " cambió el estado de " + anterior + " a " + RESUELTO);
+                }
             }
             return ticket.actualizar();
         });
@@ -578,22 +585,39 @@ public class TicketServicio {
             if (CERRADO.equals(ticket.getEstado())) {
                 throw new ErrorAplicacion("El ticket " + codigo + " ya está cerrado y un ticket cerrado no se reabre.");
             }
-            ticket.setEstado(CERRADO);
-            ticket.setFechaCierre(OffsetDateTime.now());
+            marcarCerrado(ticket);
             Ticket cerrado = ticket.actualizar();
-            registrar(codigo, "CIERRE_MANUAL",
+            registrar(codigo, EVENTO_CIERRE,
                     nombreDe(actor) + " cerró el ticket. Motivo: " + motivo);
             return cerrado;
         });
     }
 
-    private void exigirTransicionAResuelto(Ticket ticket, String estadoNuevo) {
+    /** RESUELTO solo desde un estado en atención; CERRADO desde cualquiera (el ticket cerrado ya se descartó antes). */
+    private void exigirTransicionValida(Ticket ticket, String estadoNuevo) {
         boolean desdeUnEstadoValido = CLIENTE_ESPERANDO_RESPUESTA.equals(ticket.getEstado())
                 || ESPERANDO_POR_CLIENTE.equals(ticket.getEstado());
-        if (!RESUELTO.equals(estadoNuevo) || !desdeUnEstadoValido) {
+        boolean valida = CERRADO.equals(estadoNuevo) || (RESUELTO.equals(estadoNuevo) && desdeUnEstadoValido);
+        if (!valida) {
             throw new ErrorAplicacion("No se puede pasar el ticket de " + ticket.getEstado() + " a " + estadoNuevo
-                    + ". Solo se marca RESUELTO, y solo desde " + CLIENTE_ESPERANDO_RESPUESTA + " o "
-                    + ESPERANDO_POR_CLIENTE + ".");
+                    + ". Solo se marca RESUELTO (desde " + CLIENTE_ESPERANDO_RESPUESTA + " o "
+                    + ESPERANDO_POR_CLIENTE + ") o CERRADO.");
+        }
+    }
+
+    /** Pasa a CERRADO con su fecha; si nunca se resolvió, la fecha de resolución se completa con la del cierre. */
+    private void marcarCerrado(Ticket ticket) {
+        ticket.setEstado(CERRADO);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        ticket.setFechaCierre(ahora);
+        if (ticket.getFechaResuelto() == null) {
+            ticket.setFechaResuelto(ahora);
+        }
+    }
+
+    private void completarFechaResuelto(Ticket ticket) {
+        if (ticket.getFechaResuelto() == null) {
+            ticket.setFechaResuelto(OffsetDateTime.now());
         }
     }
 

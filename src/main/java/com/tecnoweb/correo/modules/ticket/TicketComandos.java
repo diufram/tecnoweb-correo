@@ -38,7 +38,7 @@ public class TicketComandos implements ModuloDeComandos {
                 .ejecuta(controlador::insertarMensaje);
         registrador.comando("UPDATE_TICKET")
                 .roles(RolSistema.DIRECTOR, RolSistema.TECNICO)
-                .uso("UPDATE_TICKET[codigo:string, descripcion?:string, estado?:string]")
+                .uso("UPDATE_TICKET[codigo:string, descripcion?:string, estado?:string] (estado: RESUELTO o CERRADO)")
                 .ejecuta(controlador::actualizar);
         registrador.comando("DELETE_TICKET")
                 .roles(RolSistema.DIRECTOR)

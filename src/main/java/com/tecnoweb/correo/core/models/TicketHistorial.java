@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.models;
 
 import com.tecnoweb.correo.core.database.Db;
+import com.tecnoweb.correo.core.database.Filtros;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -86,6 +87,14 @@ public class TicketHistorial {
     public static List<TicketHistorial> listarPorTicket(String ticketCodigo) {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_historial WHERE ticket_codigo = ? ORDER BY fecha_creacion, id",
                 TicketHistorial::desde, ticketCodigo);
+    }
+
+    /** Con {@code tipoEvento} nulo salen todos los eventos del ticket. */
+    public static List<TicketHistorial> listarPorTicket(String ticketCodigo, String tipoEvento) {
+        Filtros filtros = new Filtros().agregar("ticket_codigo = ?", ticketCodigo)
+                .siHay(tipoEvento, "tipo_evento = ?", tipoEvento);
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_historial" + filtros.donde()
+                + " ORDER BY fecha_creacion, id", TicketHistorial::desde, filtros.parametros());
     }
 
     public static List<TicketHistorial> listar() {
