@@ -1,15 +1,13 @@
 services:
-  postgres-db:
-    image: postgres:15.0
-    container_name: correo_service
+  database:
+    image: postgres:15
     restart: unless-stopped
+    container_name: correo-db
     environment:
-      POSTGRES_DB: ${DB_DATABASE}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_DATABASE}
     ports:
-      - "${DB_PORT}:${DB_PORT}"
+      - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-volumes:
-  postgres_data:
+      - ./postgres_data:/var/lib/postgresql/data

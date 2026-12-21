@@ -12,333 +12,229 @@ Recibe correos (POP3), interpreta el comando del **asunto** y responde en HTML (
 ## Configuracion
 
 Copia `.env.example` a `.env` y completa los valores (ver comentarios en el archivo).
-Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial.
+Los adjuntos de los tickets se guardan en la carpeta `PATH_FILE` (obligatoria solo si llegan tickets con adjuntos) y cada uno puede pesar hasta `ADJUNTOS_MAX_MB` MB (por defecto 10).
+Opcional: `SEED_ADMIN_EMAIL` define el correo del usuario `DIRECTOR` inicial y `SEED_CONTRASENIA` la contrasenia de los usuarios sembrados.
 
 ## Ejecucion
 
-Ejecutar (compilar primero: `exec:java` solo no copia `persistence.xml`):
+Ejecutar (compilar primero: `exec:java` solo no copia los recursos, como los scripts de `db/migration`):
 
 ```bash
 ./mvnw compile exec:java
 ```
 
-Resetear base de datos (borra y recrea el esquema `public`; destructivo, solo pruebas):
+Migrar la base de datos (aplica con Flyway los scripts de `src/main/resources/db/migration`; no borra datos):
 
 ```bash
-./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="reset --confirm"
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="migrar"
 ```
 
-Cargar seeders (roles, usuario admin, usuario estudiante de prueba, FAQ; solo inserta lo que falta):
+Resetear la base de datos (borra y recrea el esquema `public`; destructivo, solo pruebas):
 
 ```bash
-./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.shared.infra.db.DatabaseCli" -Dexec.args="seed"
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="reset --confirm"
 ```
 
-Enviar correo de prueba:
+Cargar las semillas (roles, usuarios director, docente y estudiante, categorias de problemas de Moodle, prioridades URGENTE/ALTA/MEDIA/BAJA y FAQ; solo inserta lo que falta):
 
 ```bash
-./mvnw compile exec:java -Dexec.args="--test-email tu-correo@ejemplo.com"
+./mvnw compile exec:java -Dexec.mainClass="com.tecnoweb.correo.core.database.ConsolaBd" -Dexec.args="seed"
 ```
-
-Construir el JAR:
-
-```bash
-./mvnw package
-```
-
-Ejecutar el JAR:
-
-```bash
-java -jar target/tecnoweb-correo-1.0-SNAPSHOT.jar
-```
-
-Las tablas se crean al iniciar (`hibernate.hbm2ddl.auto=update`).
-
-## Logs
-
-Ademas de la consola, la app guarda todo lo que muestra en `logs/app.log` (carpeta configurable con `APP_LOG_DIR` en `.env`): correos recibidos, comandos ejecutados, advertencias y excepciones capturadas, estas ultimas con su stack trace.
-
-Cada linea lleva fecha y hora: `2026-11-19 14:32:10.123 [INFO] ANALYZER - Executed command LIST_TICKET for ...`. Para ver solo los errores: `grep "\[ERROR\]" logs/app.log`. Al llegar a 5 MB el archivo pasa a `app.log.1` y se crea uno nuevo. No se registran contenidos de mensajes ni claves.
-
-## Seguridad
-
-Antes de ejecutar un comando se valida que el remitente exista y este activo en la tabla `usuario`. Si no, se responde con error de autorizacion.
-
-Excepcion: `HELP[]` esta abierto a cualquier correo. Para usar el bot y abrir tickets, un usuario activo debe registrarte antes con `INSERT_USUARIO` (para `INSERT_TICKET` el rol debe ser `DOCENTE`, `ESTUDIANTE` o `VISITANTE`).
-
-Roles: `DIRECTOR`, `TECNICO` (internos) y `DOCENTE`, `ESTUDIANTE`, `VISITANTE` (solicitantes).
 
 ## Comandos por email
 
-Se envian en el **Asunto**. Formato: `COMANDO[param=valor, ...]`.
-Tipos: `string` entre comillas (`"..."`), `int` sin comillas, `boolean` (`true`/`false`) y arreglos (`[1,2,3]`).
-Envia `HELP[]` para ver la guia completa.
-Un parametro enviado vacio (`clave=` o `clave=""`) se trata como no enviado: en los opcionales no da error y en los requeridos se informa que falta.
-
-### General
-
-Muestra la guia de comandos.
-
-```text
-HELP[]
-```
-
-### Tickets
-
-Lista los tickets registrados con su codigo, solicitante, tecnico, prioridad, categorias, asunto, estado y fechas.
-
-```text
-LIST_TICKET[]
-```
-
-Detalle de un ticket y sus mensajes paginados (`page` defecto 1, `limit` defecto 10, max 50).
-
-```text
-SHOW_TICKET[id=1, page=1, limit=10]
-```
-
-Abre un ticket para el remitente (debe tener rol externo `es_interno=false`), asigna al primer `DIRECTOR` o `TECNICO` competente, abre el hilo de correo compartido y vincula automaticamente la ultima conversacion del bot si existe (`conversacion` opcional; acepta `categoria` o `categorias` como arreglo `int[]`).
-
-```text
-INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=[1,2], prioridad=1]
-```
-
-Responde un ticket como soporte (`DIRECTOR` o `TECNICO` asignado), cambia el estado a `ESPERANDO_POR_CLIENTE`, registra el mensaje y responde en el hilo de correo del solicitante (`response` hasta 2000 caracteres).
-
-```text
-TICKET_RESPONSE[id=1, response="Ya revisamos el laboratorio, por favor verifica el acceso."]
-```
-
-Marca un ticket como `RESUELTO` y registra `fecha_resuelto` (solo usuarios internos `es_interno=true`).
-
-```text
-RESOLVER_TICKET[id=1]
-```
-
-Cierra definitivamente un ticket (`CERRADO`) y registra `fecha_cierre` (solo usuarios internos `es_interno=true`).
-
-```text
-CERRAR_TICKET[id=1]
-```
-
-### Asignaciones y reasignaciones de tickets
-
-Solicita la reasignacion de un ticket a otro tecnico (solo el `TECNICO` actualmente asignado al ticket). Crea un tramite `SOLICITUD_TECNICO` en estado `PENDIENTE` y notifica a los `DIRECTOR` activos.
-
-```text
-SOLICITAR_REASIGNACION[ticket=1, tecnico=3, motivo="Requiere especialista en redes"]
-```
-
-Asigna o reasigna directamente un ticket a un tecnico (solo `DIRECTOR`). Crea un tramite `ASIGNACION_DIRECTA` en estado `APROBADA`, actualiza el tecnico asignado de inmediato y notifica a los tecnicos involucrados (`motivo` opcional).
-
-```text
-ASIGNAR_TICKET[ticket=1, tecnico=3, motivo="Redistribucion de carga"]
-```
-
-Aprueba (`aprobada=true`) o rechaza (`aprobada=false`) una solicitud pendiente de reasignacion (solo `DIRECTOR`, `motivo` opcional). Si se aprueba, reasigna el ticket al tecnico propuesto.
-
-```text
-RESOLVER_REASIGNACION[id=5, aprobada=true, motivo="Aprobado por especialidad"]
-```
-
-Lista los tramites de asignacion/reasignacion (solo roles internos: `DIRECTOR` ve todos; `TECNICO` solo donde participa). Filtros opcionales: `estado="PENDIENTE"|"APROBADA"|"RECHAZADA"` y `ticket=1`.
-
-```text
-LIST_ASIGNACION[]
-```
-
-```text
-LIST_ASIGNACION[estado="PENDIENTE", ticket=1]
-```
-
-### Bot de ayuda
-
-Pregunta al bot. `nueva=true` inicia una conversacion; `nueva=false` continua la ultima. El bot conversa con un LLM (API de Groq, ver `GROQ_API_KEY` en `.env.example`) que usa solo la tabla `faq` como conocimiento y recuerda los ultimos 3 mensajes. Si no puede ayudar, sugiere `INSERT_TICKET`. Sin `GROQ_API_KEY` responde con un mensaje fijo. Solo atiende temas de la mesa de ayuda, responde corto y admite hasta 20 consultas por hora por usuario. Para que recuerde la conversacion usa `nueva=false` (con `nueva=true` cada mensaje empieza de cero). Privacidad: la pregunta, el historial reciente y las FAQ se envian a Groq.
-
-```text
-BOT_PREGUNTAR[nueva=true, texto="Olvide mi contrasena"]
-```
-
-Continuar la ultima conversacion:
-
-```text
-BOT_PREGUNTAR[nueva=false, texto="Sigo sin poder entrar"]
-```
-
-Marcar tu ultima conversacion como resuelta por el bot:
-
-```text
-BOT_RESUELTO[]
-```
-
-Abrir un ticket si el bot no resolvio tu problema (se vincula tu ultima conversacion si existe):
-
-```text
-INSERT_TICKET[asunto="No puedo entrar al aula", descripcion="Al ingresar me aparece un error de acceso", categoria=[1,2], prioridad=1]
-```
-
-### Conversaciones y auditoria del bot
-
-Bandeja de conversaciones con el bot. Los roles internos ven todas; el resto solo las suyas. Filtros opcionales: `resuelto=true|false` y `ticket=true|false`.
-
-```text
-LIST_CONVERSACION[]
-```
-
-Solo las conversaciones que el bot resolvio:
-
-```text
-LIST_CONVERSACION[resuelto=true]
-```
-
-Resumen de resoluciones del bot (total, resueltas por el bot, escaladas a ticket, abiertas y tasa de resolucion). Solo roles internos.
-
-```text
-AUDITAR_BOT[]
-```
-
-### FAQ (solo roles internos)
-
-Preguntas frecuentes que usa el bot. Lista las FAQ (filtros: `activo=true|false`, `todos=true`).
-
-```text
-LIST_FAQ[]
-```
-
-Muestra una FAQ.
-
-```text
-SHOW_FAQ[id=1]
-```
-
-Crea una FAQ (`pregunta` unica; `pregunta` y `respuesta` hasta 255 caracteres).
-
-```text
-INSERT_FAQ[pregunta="Olvide mi contrasena", respuesta="Pulsa 'Olvide mi contrasena' en la plataforma."]
-```
-
-Actualiza una FAQ.
-
-```text
-UPDATE_FAQ[id=1, pregunta="Olvide mi contrasena", respuesta="Nueva respuesta", activo=true]
-```
-
-Desactiva una FAQ (el bot deja de usarla).
-
-```text
-DELETE_FAQ[id=1]
-```
-
-### Roles
-
-Lista roles; filtro opcional `es_interno`.
-
-```text
-LIST_ROLES[es_interno=true]
-```
-
-### Usuarios
-
-Lista usuarios activos (filtros: `activo=true|false`, `todos=true`).
-
-```text
-LIST_USUARIO[]
-```
-
-Muestra un usuario.
-
-```text
-SHOW_USUARIO[id=1]
-```
-
-Crea un usuario (`moodle_user_id`, `categoria` y `prioridad` son opcionales).
-
-```text
-INSERT_USUARIO[nombre="Carlos", apellido="Rojas", correo="carlos@uagrm.edu.bo", sesion=true, rol="TECNICO", moodle_user_id=101, categoria=[1,2], prioridad=[1,2]]
-```
-
-Actualiza un usuario.
-
-```text
-UPDATE_USUARIO[id=1, nombre="Carlos", apellido="Rojas", correo="carlos@uagrm.edu.bo", sesion=false, rol="TECNICO", categoria=[1], prioridad=[1,2], activo=true]
-```
-
-Desactiva un usuario (borrado logico).
-
-```text
-DELETE_USUARIO[id=1]
-```
-
-### Categorias
-
-Lista categorias activas (mismos filtros que usuarios).
-
-```text
-LIST_CATEGORIA[]
-```
-
-Muestra una categoria.
-
-```text
-SHOW_CATEGORIA[id=1]
-```
-
-Crea una categoria (`descripcion` opcional).
-
-```text
-INSERT_CATEGORIA[nombre="Subir examenes", descripcion="Problemas para subir examenes"]
-```
-
-Actualiza una categoria.
-
-```text
-UPDATE_CATEGORIA[id=1, nombre="Acceso Moodle", descripcion="Problemas de matricula", activo=true]
-```
-
-Desactiva una categoria.
-
-```text
-DELETE_CATEGORIA[id=1]
-```
-
-### Prioridades
-
-Lista prioridades activas (mismos filtros que usuarios).
-
-```text
-LIST_PRIORIDAD[]
-```
-
-Muestra una prioridad.
-
-```text
-SHOW_PRIORIDAD[id=1]
-```
-
-Crea una prioridad (`codigo` unico).
-
-```text
-INSERT_PRIORIDAD[nombre="Baja", codigo="LOW", peso=1, horas=20]
-```
-
-Actualiza una prioridad.
-
-```text
-UPDATE_PRIORIDAD[id=1, nombre="Alta Urgencia", codigo="ALTA", peso=2, horas=4, activo=true]
-```
-
-Desactiva una prioridad.
-
-```text
-DELETE_PRIORIDAD[id=1]
-```
-
-## Tickets por correo
-
-Al abrirse un ticket, el sistema envia un correo con asunto `CODIGO:asunto`. Responder a ese hilo agrega el mensaje al ticket.
-
-## Notas
-
-- POP3 funciona por polling (cada 5 s), no por push.
-- SMTP puede requerir auth, whitelist o relay permitido segun el proveedor.
-- Documentacion de diseno en `docs/`.
+Se envian en el **Asunto** del correo.
+
+| Caso de uso | Comando |
+|---|---|
+| Global | `HELP[]` |
+| CU1 Usuarios | `LIST_USUARIO[rol_codigo="TEC", activo=true, categoria_id=2, prioridad_codigo="ALTA", buscar="ana", pagina=1, limite=20]` |
+| CU1 Usuarios | `VIEW_USUARIO[ci="8812345"]` |
+| CU1 Usuarios | `INSERT_USUARIO[ci="8812345", nombre="Ana", apellido="Pérez", correo="ana@uagrm.edu.bo", rol_codigo="TEC", categoria_ids=[1,2,5], prioridad_codigos=["ALTA","MEDIA"]]` |
+| CU1 Usuarios | `UPDATE_USUARIO[ci="8812345", nombre="Ana", apellido="Pérez", correo="ana@uagrm.edu.bo", rol_codigo="TEC", activo=true, categoria_ids=[1,2,3], prioridad_codigos=["ALTA"]]` |
+| CU1 Usuarios | `DELETE_USUARIO[ci="8812345"]` |
+| CU1 Usuarios | `LIST_ROL[]` |
+| CU2 Chat con el bot | `CREATE_INTERACCION[mensaje="No puedo subir mi tarea en Cálculo"]` |
+| CU2 Chat con el bot | `CREATE_INTERACCION[mensaje=@cuerpo]` (el mensaje va en el cuerpo del correo) |
+| CU2 Chat con el bot | `VIEW_INTERACCION[]` |
+| CU3 Categoria | `LIST_CATEGORIA[activo=true, buscar="tarea", pagina=1, limite=20]` |
+| CU3 Categoria | `VIEW_CATEGORIA[id=3]` |
+| CU3 Categoria | `INSERT_CATEGORIA[nombre="Error 404", descripcion="La página del curso devuelve un error 404"]` |
+| CU3 Categoria | `UPDATE_CATEGORIA[id=3, nombre="Error 404", descripcion="No se puede entregar la tarea", activo=true]` |
+| CU3 Categoria | `DELETE_CATEGORIA[id=3]` |
+| CU3 Prioridad | `LIST_PRIORIDAD[activo=true]` |
+| CU3 Prioridad | `VIEW_PRIORIDAD[codigo="ALTA"]` |
+| CU3 Prioridad | `INSERT_PRIORIDAD[codigo="ALTA", nombre="Alta", peso_nivel=1, sla_horas_resolucion=8]` |
+| CU3 Prioridad | `UPDATE_PRIORIDAD[codigo="ALTA", nombre="Alta", peso_nivel=2, sla_horas_resolucion=12, activo=true]` |
+| CU3 Prioridad | `DELETE_PRIORIDAD[codigo="BAJA"]` |
+| CU3 FAQ | `LIST_FAQ[activo=true, buscar="tarea", pagina=1, limite=20]` |
+| CU3 FAQ | `VIEW_FAQ[id=5]` |
+| CU3 FAQ | `INSERT_FAQ[pregunta="¿Cómo subo una tarea?", respuesta=@cuerpo]` |
+| CU3 FAQ | `UPDATE_FAQ[id=5, pregunta="¿Cómo subo una tarea?", respuesta=@cuerpo, activo=true]` |
+| CU3 FAQ | `DELETE_FAQ[id=5]` |
+| CU4 Ticket | `INSERT_TICKET[asunto="Error al ver mis notas", prioridad_codigo="MEDIA", categoria_ids=[3]]` (la descripción es el cuerpo del correo y los adjuntos son los del correo; lo envía el solicitante) |
+| CU4 Ticket | `LIST_TICKET[estado="CLIENTE_ESPERANDO_RESPUESTA", prioridad_codigo="ALTA", categoria_id=2, tecnico_ci="8812345", solicitante_ci="7654321", desde=2026-12-01, hasta=2026-12-31, pagina=1, limite=20]` |
+| CU4 Ticket | `VIEW_TICKET[codigo="TCK-0000105"]` |
+| CU4 Ticket | `VIEW_ADJUNTO[id=7]` |
+| CU4 Ticket | `UPDATE_TICKET[codigo="TCK-0000105", descripcion=@cuerpo, estado="RESUELTO"]` |
+| CU4 Ticket | `UPDATE_TICKET[codigo="TCK-0000105", estado="CERRADO"]` |
+| CU4 Ticket | `DELETE_TICKET[codigo="TCK-0000104", motivo="Duplicado de TCK-0000098"]` |
+| CU4 Asignacion | `LIST_ASIGNACION[ticket_codigo="TCK-0000105", estado="PENDIENTE", tipo_origen="SOLICITUD_TECNICO", pagina=1, limite=20]` |
+| CU4 Asignacion | `VIEW_ASIGNACION[id=33]` |
+| CU4 Asignacion | `INSERT_ASIGNACION[ticket_codigo="TCK-0000105", tecnico_ci="213", motivo="Luis conoce el curso de Cálculo"]` |
+| CU4 Asignacion | `UPDATE_ASIGNACION[id=33, estado="RECHAZADA", motivo_resolucion="Ana ya lo está atendiendo"]` |
+| CU5 Mensaje | `INSERT_TICKET_MENSAJE[ticket_codigo="TCK-0000105"]` (el mensaje es el cuerpo del correo y los archivos adjuntos del correo viajan al solicitante) |
+| CU5 Notificacion | `LIST_NOTIFICACION[leida=false, tipo="TICKET_ASIGNADO", pagina=1, limite=20]` |
+| CU5 Notificacion | `VIEW_NOTIFICACION[id=58]` |
+| CU6 Bandeja | `LIST_BANDEJA[tipo="POR_RESPONDER", pagina=1, limite=20]` |
+| CU6 Historial | `LIST_TICKET_HISTORIAL[ticket_codigo="TCK-0000105", tipo_evento="ASIGNACION"]` |
+| CU6 Auditoria | `LIST_AUDITORIA_BOT[estado="RESUELTO", usuario_ci="7654321", desde=2026-12-01, hasta=2026-12-15, pagina=1, limite=20]` |
+| CU6 Auditoria | `VIEW_AUDITORIA_BOT[id=42]` |
+| CU7 FRT | `VIEW_FRT_USUARIO[usuario_ci="8812345", desde=2026-11-01, hasta=2026-11-30, categoria_id=2, prioridad_codigo="ALTA"]` |
+| CU7 FRT | `LIST_FRT_USUARIO[rol="TECNICO", usuario_cis=["8812345","213"]]` |
+| CU7 FRT | `VIEW_FRT_GENERAL[desde=2026-08-01, hasta=2026-12-15]` |
+| CU7 MTTR | `VIEW_MTTR_USUARIO[usuario_ci="8812345", prioridad_codigo="ALTA"]` |
+| CU7 MTTR | `LIST_MTTR_USUARIO[rol="TECNICO", categoria_id=2]` |
+| CU7 MTTR | `VIEW_MTTR_GENERAL[desde=2026-08-01, hasta=2026-12-15, prioridad_codigo="ALTA"]` |
+| CU8 Reportes | `LIST_REPORTE_TICKET_USUARIO[tipo_usuario="SOLICITANTE", usuario_cis=["7654321"], desde=2026-11-01, hasta=2026-11-30]` |
+| CU8 Reportes | `LIST_REPORTE_TICKET_CATEGORIA[categoria_ids=[1,3], prioridad_codigo="ALTA"]` |
+| CU8 Reportes | `LIST_REPORTE_TICKET_PRIORIDAD[prioridad_codigos=["ALTA","MEDIA"], categoria_id=2]` |
+| CU8 Reportes | `VIEW_REPORTE_BOT[desde=2026-12-01, hasta=2026-12-15]` |
+| CU8 Reportes | `LIST_REPORTE_CIERRE[tipo_cierre="CORRECTO", tecnico_ci="8812345", pagina=1, limite=20]` |
+
+### CU1 Usuarios: parámetros
+
+En `HELP[]` los parámetros opcionales llevan `?` (por ejemplo, `rol?:string`); el `?` solo es notación de la ayuda, no se escribe en el comando. Los demás son obligatorios. En los ejemplos de arriba se muestran todos los opcionales; se pueden omitir.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `LIST_USUARIO` | — | `rol_codigo:string`, `activo:boolean`, `categoria_id:int`, `prioridad_codigo:string`, `buscar:string`, `pagina:int`, `limite:int` | DIRECTOR |
+| `VIEW_USUARIO` | `ci:string` | — | DIRECTOR; TECNICO solo su propio `ci` |
+| `INSERT_USUARIO` | `ci:string`, `nombre:string`, `apellido:string`, `correo:string`, `rol_codigo:string` | `categoria_ids:List<int>`, `prioridad_codigos:List<string>` | DIRECTOR |
+| `UPDATE_USUARIO` | `ci:string` | `nombre:string`, `apellido:string`, `correo:string`, `rol_codigo:string`, `activo:boolean`, `categoria_ids:List<int>`, `prioridad_codigos:List<string>` | DIRECTOR |
+| `DELETE_USUARIO` | `ci:string` | — | DIRECTOR |
+| `LIST_ROL` | — | — | DIRECTOR |
+
+`rol_codigo` es el código del rol: `DIR`, `TEC`, `DOC`, `EST` o `VIS` (usa `LIST_ROL[]` para verlos). Las categorías y prioridades solo se asignan a roles internos (`es_interno = true`: DIRECTOR y TECNICO); con un rol externo se rechazan.
+
+### CU2 Chat con el bot: parámetros
+
+Solo los usan los solicitantes (roles externos: DOCENTE, ESTUDIANTE y VISITANTE); DIRECTOR y TECNICO reciben error de permiso. El sistema identifica al solicitante por el correo desde el que escribe.
+
+| Comando | Obligatorios | Opcionales | Qué hace |
+|---|---|---|---|
+| `CREATE_INTERACCION` | `mensaje:string` | — | Envía el mensaje al asistente y responde con su contestación. Continúa la última conversación abierta o abre una nueva. Si el mensaje trae un cierre ("gracias", "ya funcionó"…) y ninguna queja, la conversación pasa a `RESUELTO`. |
+| `VIEW_INTERACCION` | — | — | Muestra la última conversación con su estado y todos sus mensajes. |
+
+Las respuestas del asistente las genera Groq (`GROQ_API_KEY`) con las preguntas frecuentes activas y se guardan en la conversación. Una conversación sin respuesta del solicitante durante 2 horas pasa sola a `RESUELTO`, sin enviar correo.
+
+### CU5 Respuestas y notificaciones: parámetros
+
+Los tres comandos son del personal de plataforma (DIRECTOR y TECNICO).
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `INSERT_TICKET_MENSAJE` | `ticket_codigo:string` (y el cuerpo del correo como mensaje) | adjuntos del correo | DIRECTOR en cualquier ticket; TECNICO solo en los suyos |
+| `LIST_NOTIFICACION` | — | `leida:boolean`, `tipo:string`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO (las propias) |
+| `VIEW_NOTIFICACION` | `id:int` | — | DIRECTOR, TECNICO (las propias) |
+
+`INSERT_TICKET_MENSAJE` guarda el mensaje en el ticket y se lo envía al solicitante, con los archivos adjuntos, dentro del hilo del ticket (`Re: [TCK-...]`). Si el ticket no tenía hilo, lo crea con ese mismo correo. Los archivos de un mensaje no pueden sumar más de `ADJUNTOS_MAX_MB`. `LIST_NOTIFICACION` y `VIEW_NOTIFICACION` marcan como leídas las notificaciones que muestran; la lista muestra el estado que tenían antes ("Nueva" o "Leída").
+
+### CU6 Bandejas, historial y auditoría: parámetros
+
+Los cuatro comandos son de consulta (no escriben nada) y son del personal de plataforma (DIRECTOR y TECNICO). Las bandejas salen ordenadas por el peso de la prioridad (la más urgente primero) y luego por antigüedad.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `LIST_BANDEJA` | `tipo:string` | `pagina:int`, `limite:int` | DIRECTOR todas; TECNICO solo las de sus tickets |
+| `LIST_TICKET_HISTORIAL` | `ticket_codigo:string` | `tipo_evento:string` | DIRECTOR, TECNICO (cualquier ticket) |
+| `LIST_AUDITORIA_BOT` | — | `estado:string`, `usuario_ci:string`, `desde:fecha`, `hasta:fecha`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO |
+| `VIEW_AUDITORIA_BOT` | `id:int` | — | DIRECTOR, TECNICO |
+
+Bandejas de `LIST_BANDEJA` (`tipo`):
+
+- `MIS_TICKETS`: tickets abiertos asignados al remitente.
+- `POR_RESPONDER`: tickets del remitente en `CLIENTE_ESPERANDO_RESPUESTA`.
+- `ESPERANDO_CLIENTE`: tickets del remitente en `ESPERANDO_POR_CLIENTE`.
+- `SLA_EN_RIESGO`: tickets abiertos con evento `SLA_POR_VENCER` o `SLA_VENCIDO`, o que ya consumieron el 80 % de las `sla_horas_resolucion` de su prioridad. El técnico ve los suyos; el director, todos.
+- `RESUELTOS`: tickets en `RESUELTO` que aún no se cierran (técnico: los suyos; director: todos).
+- `SIN_ASIGNAR`: tickets en `EN_ESPERA` sin técnico. Solo DIRECTOR.
+- `SOLICITUDES`: asignaciones en `PENDIENTE`. Solo DIRECTOR.
+
+Un técnico que pide `SIN_ASIGNAR` o `SOLICITUDES` recibe `E06`. `LIST_TICKET_HISTORIAL` muestra fecha, evento y mensaje (el mensaje dice quién actuó; sin mensaje se muestra "Sistema"). `LIST_AUDITORIA_BOT` lista las conversaciones del bot (las más recientes primero) con su solicitante, estado (`NO_RESUELTO`, `RESUELTO` o `ESCALADO`), cantidad de mensajes y fecha; `VIEW_AUDITORIA_BOT` muestra una conversación completa, con cada mensaje marcado como del solicitante o del bot. La auditoría solo sirve para revisar: una respuesta equivocada se corrige con `INSERT_FAQ` o `UPDATE_FAQ`.
+
+### CU7 Indicadores FRT y MTTR: parámetros
+
+Solo consulta. Los filtros `desde`, `hasta`, `categoria_id` y `prioridad_codigo` son opcionales y valen para los seis comandos; sin fechas se toman los últimos 30 días (un ticket entra por su `fecha_creacion`). Los tiempos salen en horas con un decimal y un usuario sin tickets en el periodo muestra "sin datos", no 0.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `VIEW_FRT_USUARIO` | — | `usuario_ci:string` + filtros | DIRECTOR cualquiera; TECNICO solo él mismo |
+| `LIST_FRT_USUARIO` | — | `usuario_cis:List<string>`, `rol:string` + filtros | DIRECTOR |
+| `VIEW_FRT_GENERAL` | — | filtros | DIRECTOR |
+| `VIEW_MTTR_USUARIO` | — | `usuario_ci:string` + filtros | DIRECTOR cualquiera; TECNICO solo él mismo |
+| `LIST_MTTR_USUARIO` | — | `usuario_cis:List<string>`, `rol:string` + filtros | DIRECTOR |
+| `VIEW_MTTR_GENERAL` | — | filtros | DIRECTOR |
+
+Sin `usuario_ci` se mide al remitente. `rol` es `TECNICO` o `DIRECTOR`. El FRT de un usuario cuenta desde que recibió el ticket (su asignación aprobada) hasta la primera respuesta de soporte (`fecha_respuesta`); el FRT general, desde la creación del ticket. El MTTR es (`fecha_resuelto` − asignación) − tiempo en pausa, donde la pausa es el tiempo en `ESPERANDO_POR_CLIENTE` reconstruido con los mensajes (un mensaje de soporte la abre y el siguiente del cliente la cierra). El cumplimiento de SLA es el porcentaje de tickets resueltos con MTTR menor o igual a `sla_horas_resolucion` de su prioridad. Los rankings van del más rápido al más lento, con los "sin datos" al final. Un técnico que consulta a otro usuario recibe `E06`.
+
+### CU8 Reportes: parámetros
+
+Solo consulta y solo DIRECTOR. Sin `desde` y `hasta` se toman los últimos 30 días.
+
+| Comando | Obligatorios | Opcionales | Qué muestra |
+|---|---|---|---|
+| `LIST_REPORTE_TICKET_USUARIO` | — | `tipo_usuario:string` (`ASIGNADO` o `SOLICITANTE`), `usuario_cis:List<string>` + filtros | Tickets por estado, una fila por usuario |
+| `LIST_REPORTE_TICKET_CATEGORIA` | — | `categoria_ids:List<int>` + filtros | Tickets por estado, una fila por categoría |
+| `LIST_REPORTE_TICKET_PRIORIDAD` | — | `prioridad_codigos:List<string>` + filtros | Tickets por estado, una fila por prioridad |
+| `VIEW_REPORTE_BOT` | — | `desde:fecha`, `hasta:fecha` | Conversaciones resueltas, escaladas y en curso |
+| `LIST_REPORTE_CIERRE` | — | `tipo_cierre:string` (`CORRECTO` o `MANUAL`), `tecnico_ci:string`, `pagina:int`, `limite:int` + filtros | Resumen y listado de tickets cerrados |
+
+Los filtros son `desde`, `hasta`, `categoria_id` y `prioridad_codigo`. Un cierre es **correcto** cuando lo hizo el sistema: un ticket que lleva `CIERRE_AUTOMATICO_DIAS` días (3 por defecto) en `RESUELTO` sin respuesta del solicitante se cierra solo (se revisa al arrancar y cada hora). El detalle de cada reporte está en `docs/casos_de_uso/CU08 - Reportes y Estadísticas/CU08.md`.
+
+### CU4 Tickets: parámetros
+
+`INSERT_TICKET` solo lo envía el solicitante (DOCENTE, ESTUDIANTE o VISITANTE): el sistema lo identifica por su correo, toma el cuerpo del correo como descripción y como su primer mensaje, y guarda los adjuntos con ese mensaje. El ticket se asigna solo y queda en `CLIENTE_ESPERANDO_RESPUESTA`; si su última conversación con el bot está en `NO_RESUELTO`, pasa a `ESCALADO`; si no hay conversación o ya terminó, no se cambia nada y el ticket se abre igual. Todo lo demás es del personal de plataforma (DIRECTOR y TECNICO). Los tickets se identifican por su `codigo` (`TCK-` más 7 dígitos).
+
+El correo que recibe el solicitante al abrir el ticket inicia su hilo: el asunto es `[TCK-0000105] <asunto del ticket>` y muestra el estado. Si el solicitante responde a ese correo, el sistema lo reconoce antes de leerlo como comando: guarda su texto (sin el historial citado) y sus adjuntos como un mensaje más del ticket, vuelve el estado a `CLIENTE_ESPERANDO_RESPUESTA` si estaba en `ESPERANDO_POR_CLIENTE` o `RESUELTO` y guarda una notificación para el técnico asignado y los directores, y a cada uno le envía además un correo de aviso aparte (con otro asunto, fuera del hilo del ticket). Un ticket `CERRADO` no cambia y el solicitante recibe un aviso. Un correo es respuesta de un ticket si su `In-Reply-To` o `References` traen el `Message-ID` del hilo o, si no, si el asunto trae el código del ticket y lo escribe su propio solicitante. Lo que no pertenece a ningún ticket se lee como comando y, si tampoco lo es, recibe el error de siempre. El personal de plataforma no responde por este camino sino con comandos.
+
+| Comando | Obligatorios | Opcionales | Rol |
+|---|---|---|---|
+| `INSERT_TICKET` | `asunto:string`, `prioridad_codigo:string`, `categoria_ids:List<int>` (y el cuerpo del correo) | adjuntos del correo | Solicitante |
+| `LIST_TICKET` | — | `estado:string`, `prioridad_codigo:string`, `categoria_id:int`, `tecnico_ci:string`, `solicitante_ci:string`, `desde:fecha`, `hasta:fecha`, `pagina:int`, `limite:int` | DIRECTOR, TECNICO |
+| `VIEW_TICKET` | `codigo:string` | — | DIRECTOR, TECNICO |
+| `VIEW_ADJUNTO` | `id:int` | — | DIRECTOR, TECNICO |
+| `UPDATE_TICKET` | `codigo:string` | `descripcion:string`, `estado:string` (`"RESUELTO"` o `"CERRADO"`; al cerrar se completa también la fecha de resolución si no la tenía) | DIRECTOR; TECNICO solo sus tickets |
+| `DELETE_TICKET` | `codigo:string`, `motivo:string` | — | DIRECTOR |
+| `LIST_ASIGNACION` | — | `ticket_codigo:string`, `estado:string`, `tipo_origen:string`, `pagina:int`, `limite:int` | DIRECTOR; TECNICO solo sus trámites |
+| `VIEW_ASIGNACION` | `id:int` | — | DIRECTOR; TECNICO solo sus trámites |
+| `INSERT_ASIGNACION` | `ticket_codigo:string`, `tecnico_ci:string` | `motivo:string` (obligatorio para el técnico) | DIRECTOR asigna; TECNICO solicita sobre un ticket suyo |
+| `UPDATE_ASIGNACION` | `id:int`, `estado:string` (`"APROBADA"` o `"RECHAZADA"`) | `motivo_resolucion:string` (obligatorio al rechazar) | DIRECTOR |
+
+`VIEW_TICKET` muestra la ficha del ticket y su línea de tiempo (mensajes, adjuntos con su `id` e historial). El archivo de un adjunto se pide con `VIEW_ADJUNTO[id=...]`: la respuesta lo lleva adjunto, un archivo por correo. Los adjuntos se guardan en la carpeta `PATH_FILE` y cada uno puede pesar hasta `ADJUNTOS_MAX_MB` (10 por defecto).
+
+### CU3 Catálogos: parámetros
+
+`LIST_CATEGORIA` y `LIST_PRIORIDAD` son públicos: los puede enviar cualquiera, incluso sin estar registrado, porque el solicitante necesita los códigos y ids para abrir su ticket. Los otros 13 comandos son solo del DIRECTOR (rol `DIR` interno). DELETE nunca borra: desactiva (`activo = false`). Las categorías y las FAQ se identifican por `id` y las prioridades por `codigo`. En `UPDATE` solo se cambia lo que se envía.
+
+| Comando | Obligatorios | Opcionales |
+|---|---|---|
+| `LIST_CATEGORIA` | — | `activo:boolean`, `buscar:string`, `pagina:int`, `limite:int` |
+| `VIEW_CATEGORIA` | `id:int` | — |
+| `INSERT_CATEGORIA` | `nombre:string`, `descripcion:string` | — |
+| `UPDATE_CATEGORIA` | `id:int` | `nombre:string`, `descripcion:string`, `activo:boolean` |
+| `DELETE_CATEGORIA` | `id:int` | — |
+| `LIST_PRIORIDAD` | — | `activo:boolean` |
+| `VIEW_PRIORIDAD` | `codigo:string` | — |
+| `INSERT_PRIORIDAD` | `codigo:string`, `nombre:string`, `peso_nivel:int`, `sla_horas_resolucion:int` | — |
+| `UPDATE_PRIORIDAD` | `codigo:string` | `nombre:string`, `peso_nivel:int`, `sla_horas_resolucion:int`, `activo:boolean` |
+| `DELETE_PRIORIDAD` | `codigo:string` | — |
+| `LIST_FAQ` | — | `activo:boolean`, `buscar:string`, `pagina:int`, `limite:int` |
+| `VIEW_FAQ` | `id:int` | — |
+| `INSERT_FAQ` | `pregunta:string`, `respuesta:string` | — |
+| `UPDATE_FAQ` | `id:int` | `pregunta:string`, `respuesta:string`, `activo:boolean` |
+| `DELETE_FAQ` | `id:int` | — |
+
+El `codigo` de una prioridad va en mayúsculas, sin espacios (letras, números y guion bajo) y no se puede cambiar. `peso_nivel` (1 = más urgente) debe ser distinto entre las prioridades activas. El autor de una FAQ es el remitente de `INSERT_FAQ`. El bot toma los cambios de la FAQ en hasta 5 minutos.
+
+Los parámetros se escriben `clave=valor`; los opcionales se omiten. La sintaxis completa y los tipos están en `docs/comandos_globales.md`. Los demás casos de uso se agregan a medida que se implementan.
