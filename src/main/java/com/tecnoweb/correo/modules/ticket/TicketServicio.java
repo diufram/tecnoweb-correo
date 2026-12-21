@@ -401,7 +401,7 @@ public class TicketServicio {
 
     private ResultadoDeRespuesta guardarRespuesta(String codigo, Usuario usuario, String correo, String cuerpo,
             List<AlmacenDeAdjuntos.Guardado> guardados) {
-        Ticket ticket = buscar(codigo);
+        Ticket ticket = bloquear(codigo);
         String quien = usuario == null ? correo : nombreDe(usuario);
 
         TicketMensaje nuevo = new TicketMensaje();
@@ -544,7 +544,7 @@ public class TicketServicio {
     public Ticket actualizar(String codigo, String descripcion, String estado, Usuario actor,
             String soloLosAsignadosA) {
         return Db.transaccion(() -> {
-            Ticket ticket = buscar(codigo);
+            Ticket ticket = bloquear(codigo);
             if (soloLosAsignadosA != null && !soloLosAsignadosA.equals(ticket.getTecnicoAsignadoCi())) {
                 throw new ErrorPermiso();
             }
@@ -581,7 +581,7 @@ public class TicketServicio {
     /** Cierre manual: el ticket pasa a CERRADO, que es final (no se reabre). */
     public Ticket cerrar(String codigo, String motivo, Usuario actor) {
         return Db.transaccion(() -> {
-            Ticket ticket = buscar(codigo);
+            Ticket ticket = bloquear(codigo);
             if (CERRADO.equals(ticket.getEstado())) {
                 throw new ErrorAplicacion("El ticket " + codigo + " ya está cerrado y un ticket cerrado no se reabre.");
             }
@@ -591,6 +591,34 @@ public class TicketServicio {
                     nombreDe(actor) + " cerró el ticket. Motivo: " + motivo);
             return cerrado;
         });
+    }
+
+    /**
+     * Cierre correcto (CU8): pasa a CERRADO los tickets que llevan {@code dias} en RESUELTO sin respuesta del
+     * solicitante. Cada uno en su transacción y comprobando otra vez el estado con la fila bloqueada, porque el
+     * solicitante puede responder mientras tanto. Devuelve cuántos cerró.
+     */
+    public int cerrarResueltos(int dias) {
+        OffsetDateTime limite = OffsetDateTime.now().minusDays(dias);
+        int cerrados = 0;
+        for (String codigo : Ticket.listarCodigosResueltosAntesDe(limite)) {
+            boolean cerrado = Db.transaccion(() -> {
+                Ticket ticket = bloquear(codigo);
+                if (!RESUELTO.equals(ticket.getEstado()) || ticket.getFechaResuelto() == null
+                        || !ticket.getFechaResuelto().isBefore(limite)) {
+                    return false;
+                }
+                marcarCerrado(ticket);
+                ticket.actualizar();
+                registrar(codigo, "CIERRE_AUTOMATICO",
+                        "El sistema cerró el ticket tras " + dias + " días resuelto sin respuesta del solicitante");
+                return true;
+            });
+            if (cerrado) {
+                cerrados++;
+            }
+        }
+        return cerrados;
     }
 
     /** RESUELTO solo desde un estado en atención; CERRADO desde cualquiera (el ticket cerrado ya se descartó antes). */
@@ -623,6 +651,12 @@ public class TicketServicio {
 
     private Ticket buscar(String codigo) {
         return Ticket.buscarPorCodigo(codigo)
+                .orElseThrow(() -> new ErrorNoEncontrado("No existe el ticket " + codigo + "."));
+    }
+
+    /** Como {@link #buscar}, pero bloquea la fila hasta el fin de la transacción. */
+    private Ticket bloquear(String codigo) {
+        return Ticket.bloquearPorCodigo(codigo)
                 .orElseThrow(() -> new ErrorNoEncontrado("No existe el ticket " + codigo + "."));
     }
 

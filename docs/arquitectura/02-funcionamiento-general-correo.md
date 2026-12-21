@@ -1,6 +1,6 @@
 # Funcionamiento general de la interfaz por correo — Soporte Moodle
 
-Este documento reúne todo lo que el sistema hace con un correo antes y después de ejecutar un comando, sin entrar en los casos de uso. El detalle de cada comando (CU1 a CU7) está en el catálogo de comandos.
+Este documento reúne todo lo que el sistema hace con un correo antes y después de ejecutar un comando, sin entrar en los casos de uso. El detalle de cada comando (CU1 a CU8) está en el catálogo de comandos.
 
 El sistema lee el buzón de soporte por POP3 y responde por SMTP, ambos servidores hechos en Java. Cada correo que llega es una de dos cosas: una respuesta del solicitante a un hilo de ticket o un comando escrito en el asunto.
 
@@ -178,10 +178,10 @@ Si el servidor se reinicia, los correos que seguían en la cola se pierden; los 
 
 ## 6. Paquetes de la arquitectura
 
-Los 45 comandos se reparten en tres paquetes. `HELP[]` es transversal y no pertenece a ninguno.
+Los 50 comandos se reparten en tres paquetes. `HELP[]` es transversal y no pertenece a ninguno.
 
 | Paquete | Casos de uso |
 |---|---|
 | Usuario | CU1. Gestión de usuarios |
 | Soporte | CU2. Integración del widget de chat en Moodle · CU3. Lenguaje natural, categorías y base de conocimiento · CU4. Soporte humano, apertura de tickets y asignación · CU5. Notificaciones por correo, respuestas e hilos · CU6. Incidentes, bandejas y auditoría del bot |
-| Reporte | CU7. Indicadores y métricas de rendimiento (FRT, MTTR) · CU8. Reportes y estadísticas (por definir) |
+| Reporte | CU7. Indicadores y métricas de rendimiento (FRT, MTTR) · CU8. Reportes y estadísticas |

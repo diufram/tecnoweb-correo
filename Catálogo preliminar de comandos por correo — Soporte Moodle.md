@@ -155,7 +155,7 @@ Si el servidor se reinicia, los correos que seguían en la lista se pierden; los
 
 ## Paquetes de la arquitectura
 
-Los 45 comandos se reparten en tres paquetes: Usuario (CU1), Soporte (CU2 a CU6) y Reporte (CU7 y CU8). `HELP[]` es transversal y no pertenece a ningún paquete. El nombre del paquete encabeza la sección de cada caso de uso.
+Los 50 comandos se reparten en tres paquetes: Usuario (CU1), Soporte (CU2 a CU6) y Reporte (CU7 y CU8). `HELP[]` es transversal y no pertenece a ningún paquete. El nombre del paquete encabeza la sección de cada caso de uso.
 
 | Paquete | Caso de uso | Comandos |
 | --- | --- | --- |
@@ -166,7 +166,7 @@ Los 45 comandos se reparten en tres paquetes: Usuario (CU1), Soporte (CU2 a CU6)
 | Soporte | CU5. Notificaciones por correo, respuestas e hilos | `INSERT_TICKET_MENSAJE`, `LIST_NOTIFICACION`, `VIEW_NOTIFICACION` |
 | Soporte | CU6. Incidentes, bandejas y auditoría del bot | `LIST_BANDEJA`, `LIST_TICKET_HISTORIAL`, `LIST_AUDITORIA_BOT`, `VIEW_AUDITORIA_BOT` |
 | Reporte | CU7. Indicadores y métricas de rendimiento (FRT, MTTR) | `VIEW_FRT_USUARIO`, `LIST_FRT_USUARIO`, `VIEW_FRT_GENERAL`, `VIEW_MTTR_USUARIO`, `LIST_MTTR_USUARIO`, `VIEW_MTTR_GENERAL` |
-| Reporte | CU8. Reportes y estadísticas | Por definir |
+| Reporte | CU8. Reportes y estadísticas | `LIST_REPORTE_TICKET_USUARIO`, `LIST_REPORTE_TICKET_CATEGORIA`, `LIST_REPORTE_TICKET_PRIORIDAD`, `VIEW_REPORTE_BOT`, `LIST_REPORTE_CIERRE` |
 
 ## Usuario · CU1. Gestión de usuarios
 
@@ -482,8 +482,6 @@ Ejemplos:
 - `LIST_MTTR_USUARIO[rol="TECNICO", categoria_id=2]`
 - `VIEW_MTTR_GENERAL[desde=2026-08-01, hasta=2026-12-15, prioridad_codigo="ALTA"]`
 
-## Observaciones y decisiones pendientes
+## Reporte · CU8. Reportes y estadísticas
 
-Queda un punto abierto:
-
-1. **CU8.** Los reportes quedan fuera de este catálogo hasta que se defina qué mostrarán; los comandos de CU7 ya entregan los datos base.
+Cinco comandos de solo consulta, para el director. Sus parámetros y reglas están en `docs/casos_de_uso/CU08 - Reportes y Estadísticas/CU08.md`.
