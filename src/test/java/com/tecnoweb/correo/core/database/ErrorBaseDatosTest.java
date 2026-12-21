@@ -90,6 +90,33 @@ class ErrorBaseDatosTest {
         assertSame(original, ErrorBaseDatos.desde(original).getCause());
     }
 
+    @Test
+    void describeUnFalloDeConexionConDestinoCausaYUbicacion() {
+        ConfiguracionBd config = new ConfiguracionBd("localhost", "5432", "mesa_bd", "admin", "secreto123");
+        RuntimeException error = new RuntimeException("falló", new ConnectException("Connection refused"));
+
+        String mensaje = ErrorBaseDatos.describirFalloDeConexion(error, config);
+
+        assertTrue(mensaje.contains("jdbc:postgresql://localhost:5432/mesa_bd"));
+        assertTrue(mensaje.contains("usuario=admin"));
+        assertFalse(mensaje.contains("secreto123"));
+        assertTrue(mensaje.contains("ConnectException: Connection refused"));
+        assertTrue(mensaje.contains("ErrorBaseDatosTest.java:"));
+        assertTrue(mensaje.contains("DB_HOST"));
+    }
+
+    @Test
+    void detectaCredencialesInvalidasYBaseInexistenteParaElDiagnostico() {
+        ConfiguracionBd config = new ConfiguracionBd("localhost", "5432", "inexistente", "admin", "clave");
+        SQLException claveMala = new SQLException("password authentication failed", "28P01");
+        SQLException sinBase = new SQLException("database \"inexistente\" does not exist", "3D000");
+
+        assertTrue(ErrorBaseDatos.esErrorDeConexionODestino(claveMala));
+        assertTrue(ErrorBaseDatos.describirFalloDeConexion(claveMala, config).contains("DB_USER y DB_PASS"));
+        assertTrue(ErrorBaseDatos.esErrorDeConexionODestino(sinBase));
+        assertTrue(ErrorBaseDatos.describirFalloDeConexion(sinBase, config).contains("DB_DATABASE no existe"));
+    }
+
     private ErrorBaseDatos.Tipo clasificar(String estadoSql) {
         return ErrorBaseDatos.clasificar(new RuntimeException(new SQLException("detalle técnico", estadoSql)));
     }

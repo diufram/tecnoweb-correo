@@ -23,10 +23,10 @@ public class DatabaseSeeder {
     public void sembrarSiNoExiste() {
         logger.informar("Ejecutando semillas de la base de datos");
         rolSeeder.sembrarSiNoExiste();
-        usuarioSeeder.sembrarSiNoExiste();
         categoriaSeeder.sembrarSiNoExiste();
         prioridadSeeder.sembrarSiNoExiste();
+        usuarioSeeder.sembrarSiNoExiste();
         faqSeeder.sembrarSiNoExiste();
-        logger.exito("Semillas completadas (Rol, Usuario, Categoria, Prioridad, Faq)");
+        logger.exito("Semillas completadas (Rol, Categoria, Prioridad, Usuario, Faq)");
     }
 }
