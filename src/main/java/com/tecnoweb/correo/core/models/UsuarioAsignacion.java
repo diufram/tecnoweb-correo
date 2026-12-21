@@ -79,6 +79,11 @@ public class UsuarioAsignacion {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM usuario_asignacion WHERE asignacion_id = ? AND usuario_ci = ?", UsuarioAsignacion::desde, asignacionId, usuarioCi);
     }
 
+    public static List<UsuarioAsignacion> listarPorAsignacion(Long asignacionId) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM usuario_asignacion WHERE asignacion_id = ? ORDER BY fecha_accion",
+                UsuarioAsignacion::desde, asignacionId);
+    }
+
     public static List<UsuarioAsignacion> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM usuario_asignacion ORDER BY asignacion_id, usuario_ci", UsuarioAsignacion::desde);
     }

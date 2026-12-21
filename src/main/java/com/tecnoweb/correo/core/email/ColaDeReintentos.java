@@ -9,8 +9,10 @@ import java.util.function.Supplier;
 
 /**
  * Envía con el enviador real y, si el error es temporal, deja el correo en una cola en memoria que se reintenta
- * cada {@link #ESPERA} hasta {@link #MAXIMO_DE_INTENTOS} veces. Un error permanente o el último intento fallido se
- * descartan y se registran en el log. Si el servicio se reinicia, la cola se pierde: lo ya guardado en la base no.
+ * cada {@link #ESPERA} hasta {@link #MAXIMO_DE_INTENTOS} veces. El correo se conserva completo (incluido su
+ * Message-ID y sus archivos), así el hilo de un ticket no se rompe aunque el primer envío salga tarde. Un error
+ * permanente o el último intento fallido se descartan y se registran en el log. Si el servicio se reinicia, la cola
+ * se pierde: lo ya guardado en la base no.
  */
 public class ColaDeReintentos implements EnviadorDeCorreo {
     public static final int MAXIMO_DE_INTENTOS = 5;
@@ -18,18 +20,12 @@ public class ColaDeReintentos implements EnviadorDeCorreo {
 
     /** Un correo que no salió y espera su siguiente intento. */
     private static class CorreoPendiente {
-        final String destinatario;
-        final String asunto;
-        final String cuerpo;
-        final String enRespuestaA;
+        final CorreoSaliente correo;
         int intentos = 1;
         Instant proximoIntento;
 
-        CorreoPendiente(String destinatario, String asunto, String cuerpo, String enRespuestaA, Instant proximoIntento) {
-            this.destinatario = destinatario;
-            this.asunto = asunto;
-            this.cuerpo = cuerpo;
-            this.enRespuestaA = enRespuestaA;
+        CorreoPendiente(CorreoSaliente correo, Instant proximoIntento) {
+            this.correo = correo;
             this.proximoIntento = proximoIntento;
         }
     }
@@ -51,17 +47,21 @@ public class ColaDeReintentos implements EnviadorDeCorreo {
 
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml) {
-        return enviar(destinatario, asunto, cuerpoHtml, null);
+        return enviar(new CorreoSaliente(destinatario, asunto, cuerpoHtml, null));
     }
 
     @Override
     public ResultadoEnvio enviar(String destinatario, String asunto, String cuerpoHtml, String enRespuestaA) {
-        ResultadoEnvio resultado = enviador.enviar(destinatario, asunto, cuerpoHtml, enRespuestaA);
+        return enviar(new CorreoSaliente(destinatario, asunto, cuerpoHtml, enRespuestaA));
+    }
+
+    @Override
+    public ResultadoEnvio enviar(CorreoSaliente correo) {
+        ResultadoEnvio resultado = enviador.enviar(correo);
         if (resultado.estado() == ResultadoEnvio.Estado.ERROR_TRANSITORIO) {
-            pendientes.add(new CorreoPendiente(destinatario, asunto, cuerpoHtml, enRespuestaA,
-                    reloj.get().plus(ESPERA)));
-            logger.advertir("el correo para " + destinatario + " no salió; se reintentará en " + ESPERA.toSeconds()
-                    + " s (" + resultado.mensajeError() + ")");
+            pendientes.add(new CorreoPendiente(correo, reloj.get().plus(ESPERA)));
+            logger.advertir("el correo para " + correo.destinatario() + " no salió; se reintentará en "
+                    + ESPERA.toSeconds() + " s (" + resultado.mensajeError() + ")");
         }
         return resultado;
     }
@@ -85,11 +85,10 @@ public class ColaDeReintentos implements EnviadorDeCorreo {
     }
 
     private void reintentar(CorreoPendiente pendiente, Instant ahora) {
-        ResultadoEnvio resultado = enviador.enviar(pendiente.destinatario, pendiente.asunto, pendiente.cuerpo,
-                pendiente.enRespuestaA);
+        ResultadoEnvio resultado = enviador.enviar(pendiente.correo);
         if (resultado.esExitoso()) {
             pendientes.remove(pendiente);
-            logger.exito("correo para " + pendiente.destinatario + " enviado en el intento "
+            logger.exito("correo para " + pendiente.correo.destinatario() + " enviado en el intento "
                     + (pendiente.intentos + 1));
             return;
         }
@@ -97,8 +96,8 @@ public class ColaDeReintentos implements EnviadorDeCorreo {
         pendiente.proximoIntento = ahora.plus(ESPERA);
         if (resultado.esErrorPermanente() || pendiente.intentos >= MAXIMO_DE_INTENTOS) {
             pendientes.remove(pendiente);
-            logger.error("se descarta el correo para " + pendiente.destinatario + " tras " + pendiente.intentos
-                    + " intentos: " + resultado.mensajeError());
+            logger.error("se descarta el correo para " + pendiente.correo.destinatario() + " tras "
+                    + pendiente.intentos + " intentos: " + resultado.mensajeError());
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.tecnoweb.correo.core.email.propio;
 
+import com.tecnoweb.correo.core.adjuntos.ConfiguracionAdjuntos;
 import com.tecnoweb.correo.core.email.EnviadorDeCorreo;
 import com.tecnoweb.correo.core.email.ExtractorCorreo;
 import com.tecnoweb.correo.core.email.LectorDeCorreo;
@@ -20,7 +21,8 @@ public class ProveedorPropio implements ProveedorDeCorreo {
 
     public ProveedorPropio(Function<String, String> entorno, Logger logger) {
         ConfiguracionServidorPropio configuracion = ConfiguracionServidorPropio.desde(entorno);
-        this.lector = new LectorJavaMail(() -> abrirPop3(configuracion), new ExtractorCorreo(),
+        this.lector = new LectorJavaMail(() -> abrirPop3(configuracion),
+                new ExtractorCorreo(ConfiguracionAdjuntos.desde(entorno).maximoBytes()),
                 logger.paraOrigen("POP3"), new PoliticaBorrarProcesados());
         this.enviador = new EnviadorSmtp(configuracion, logger.paraOrigen("SMTP"));
         this.correoDelSistema = configuracion.correo();

@@ -13,6 +13,20 @@ public class ProcesadorDeComandos {
     }
 
     public Respuesta procesar(String asunto, String cuerpo, String correoRemitente) {
+        return procesar(asunto, cuerpo, correoRemitente, new ContextoDeCorreo(cuerpo, null, null));
+    }
+
+    /** Ejecuta el comando dejando disponible el contexto del correo (cuerpo, adjuntos) para las acciones que lo piden. */
+    public Respuesta procesar(String asunto, String cuerpo, String correoRemitente, ContextoDeCorreo contexto) {
+        ContextoDeCorreo.fijar(contexto);
+        try {
+            return ejecutar(asunto, cuerpo, correoRemitente);
+        } finally {
+            ContextoDeCorreo.limpiar();
+        }
+    }
+
+    private Respuesta ejecutar(String asunto, String cuerpo, String correoRemitente) {
         Comando comando = Comando.desde(asunto, cuerpo);
         if (GeneradorDeAyuda.NOMBRE_COMANDO.equalsIgnoreCase(comando.nombre())) {
             comando.verificarParametros();
@@ -29,7 +43,7 @@ public class ProcesadorDeComandos {
         }
         boolean permitido = Usuario.buscarPorCorreo(correoRemitente)
                 .filter(Usuario::isActivo)
-                .map(usuario -> comando.permite(usuario.getRol().getNombre()))
+                .map(usuario -> comando.permite(usuario.getRol()))
                 .orElse(false);
         if (!permitido) {
             throw new ErrorPermiso();

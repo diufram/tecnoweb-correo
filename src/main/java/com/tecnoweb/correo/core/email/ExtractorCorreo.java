@@ -1,11 +1,15 @@
 package com.tecnoweb.correo.core.email;
 
+import com.tecnoweb.correo.core.adjuntos.AdjuntoRecibido;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,13 +28,25 @@ public class ExtractorCorreo {
             "Auto-Submitted", "Precedence", "List-Unsubscribe", "List-Id", "X-Autoreply", "X-Auto-Response-Suppress",
             "Return-Path", "In-Reply-To", "References");
 
+    private final long maximoBytesPorAdjunto;
+
+    public ExtractorCorreo() {
+        this(Long.MAX_VALUE - 1);
+    }
+
+    /** Un adjunto que pese más de {@code maximoBytesPorAdjunto} no se lee: se informa su tamaño y nada más. */
+    public ExtractorCorreo(long maximoBytesPorAdjunto) {
+        this.maximoBytesPorAdjunto = maximoBytesPorAdjunto;
+    }
+
     public CorreoRecibido extraer(Message mensaje) throws MessagingException, IOException {
         StringBuilder texto = new StringBuilder();
         StringBuilder html = new StringBuilder();
-        recolectarCuerpo(mensaje, texto, html);
+        List<AdjuntoRecibido> adjuntos = new ArrayList<>();
+        recolectarCuerpo(mensaje, texto, html, adjuntos);
         String cuerpo = texto.isEmpty() ? quitarHtml(html.toString()) : texto.toString().trim();
         return new CorreoRecibido(extraerIdMensaje(mensaje), extraerRemitente(mensaje), extraerAsunto(mensaje), cuerpo,
-                extraerCabeceras(mensaje));
+                extraerCabeceras(mensaje), adjuntos);
     }
 
     private Map<String, String> extraerCabeceras(Message mensaje) throws MessagingException {
@@ -87,13 +103,14 @@ public class ExtractorCorreo {
         return inicio >= 0 && fin > inicio ? crudo.substring(inicio + 1, fin).trim() : crudo.trim();
     }
 
-    private void recolectarCuerpo(Part parte, StringBuilder texto, StringBuilder html)
+    private void recolectarCuerpo(Part parte, StringBuilder texto, StringBuilder html, List<AdjuntoRecibido> adjuntos)
             throws MessagingException, IOException {
         if (parte.isMimeType("multipart/*")) {
-            recolectarMultiparte(parte, texto, html);
+            recolectarMultiparte(parte, texto, html, adjuntos);
             return;
         }
         if (esAdjunto(parte)) {
+            adjuntos.add(leerAdjunto(parte));
             return;
         }
         if (parte.isMimeType("text/plain")) {
@@ -103,12 +120,25 @@ public class ExtractorCorreo {
         }
     }
 
-    private void recolectarMultiparte(Part parte, StringBuilder texto, StringBuilder html)
-            throws MessagingException, IOException {
+    private void recolectarMultiparte(Part parte, StringBuilder texto, StringBuilder html,
+            List<AdjuntoRecibido> adjuntos) throws MessagingException, IOException {
         if (parte.getContent() instanceof Multipart multiparte) {
             for (int i = 0; i < multiparte.getCount(); i++) {
-                recolectarCuerpo(multiparte.getBodyPart(i), texto, html);
+                recolectarCuerpo(multiparte.getBodyPart(i), texto, html, adjuntos);
             }
+        }
+    }
+
+    private AdjuntoRecibido leerAdjunto(Part parte) throws MessagingException, IOException {
+        String nombre = parte.getFileName();
+        nombre = nombre == null ? "adjunto" : MimeUtility.decodeText(nombre);
+        try (InputStream entrada = parte.getInputStream()) {
+            byte[] contenido = entrada.readNBytes((int) Math.min(maximoBytesPorAdjunto + 1, Integer.MAX_VALUE - 8));
+            if (contenido.length > maximoBytesPorAdjunto) {
+                long restante = entrada.transferTo(OutputStream.nullOutputStream());
+                return new AdjuntoRecibido(nombre, contenido.length + restante, null);
+            }
+            return new AdjuntoRecibido(nombre, contenido.length, contenido);
         }
     }
 

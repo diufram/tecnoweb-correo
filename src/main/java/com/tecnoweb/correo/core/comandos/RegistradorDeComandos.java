@@ -1,6 +1,7 @@
 package com.tecnoweb.correo.core.comandos;
 
 import com.tecnoweb.correo.core.errores.CodigoError;
+import com.tecnoweb.correo.core.models.Rol;
 import com.tecnoweb.correo.core.seguridad.RolSistema;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -13,6 +14,12 @@ import java.util.Set;
 public class RegistradorDeComandos {
     public record ComandoRegistrado(String nombre, String uso, boolean publico, Set<RolSistema> roles,
             AccionDeComando accion) {
+        /** Un rol está permitido si su código coincide con el de un rol del comando y su es_interno es el esperado. */
+        public boolean permite(Rol rol) {
+            return publico || rol != null && roles.stream().anyMatch(permitido ->
+                    permitido.getCodigo().equals(rol.getCodigo()) && permitido.esInterno() == rol.isEsInterno());
+        }
+
         public boolean permite(String nombreDeRol) {
             return publico || roles.stream().anyMatch(rol -> rol.name().equalsIgnoreCase(nombreDeRol));
         }

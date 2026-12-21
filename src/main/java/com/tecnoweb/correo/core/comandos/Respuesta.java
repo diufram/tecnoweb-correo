@@ -14,4 +14,8 @@ public sealed interface Respuesta {
 
     record Mensaje(String titulo, String subtitulo) implements Respuesta {
     }
+
+    /** Varias respuestas en un mismo correo, por ejemplo la ficha de un registro y una tabla con su historial. */
+    record Compuesta(String titulo, List<Respuesta> partes) implements Respuesta {
+    }
 }

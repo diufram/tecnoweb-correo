@@ -42,7 +42,7 @@ Reglas:
 | Tipo | Clase Java | Formato en el asunto | Ejemplo |
 |---|---|---|---|
 | int | `Integer` | Dígitos, signo opcional | `id=15` |
-| double | `Double` | Punto decimal | `sla_horas_resolucion=4.5` |
+| double | `Double` | Punto decimal | `factor=4.5` |
 | string | `String` | Entre comillas dobles; `\"` y `\\` escapan | `nombre="Error 404"` |
 | boolean | `Boolean` | `true` o `false`, sin comillas | `activo=false` |
 | fecha | `LocalDate` | `yyyy-MM-dd` sin comillas (ISO-8601) | `desde=2026-12-01` |
@@ -56,7 +56,7 @@ El tipo lo fija el esquema de cada comando, no el valor: el parser reconoce el l
 - **Rangos de fecha:** `desde:fecha` y `hasta:fecha`, ambos inclusivos y con `desde ≤ hasta`.
 - **Texto largo:** el valor `@cuerpo`, sin comillas, toma la parte `text/plain` del cuerpo del correo. Se usa para todo texto de más de una frase (`descripcion`, `respuesta`, `cuerpo`, `mensaje`), porque RFC 5322 recomienda asuntos de hasta 78 caracteres por línea y muchos clientes de correo cortan o pliegan los más largos. Ejemplo: `INSERT_FAQ[pregunta="¿Cómo subo una tarea?", respuesta=@cuerpo]`.
 - **Decodificación:** antes de parsear, el asunto se decodifica (RFC 2047: las tildes y la ñ llegan como `=?UTF-8?B?…?=`) y se unen sus líneas plegadas.
-- **Identificadores:** el ticket se identifica por su `codigo` (`TCK-` más 7 dígitos, por ejemplo `TCK-0000105`) y la prioridad por su `codigo` (por ejemplo `"ALTA"`); las demás entidades, por su `id`.
+- **Identificadores:** el ticket se identifica por su `codigo` (`TCK-` más 7 dígitos, por ejemplo `TCK-0000105`) y la prioridad por su `codigo` (por ejemplo `"ALTA"`); los usuarios, por su `ci`; las demás entidades, por su `id`.
 
 ---
 
@@ -69,7 +69,7 @@ flowchart LR
     A[Correo entrante<br/>lector POP3] --> B{¿Responde a<br/>un hilo?}
     B -- sí --> C[Guardar mensaje<br/>y adjuntos] --> D[Cambiar estado<br/>y notificar]
     B -- no --> E{¿El asunto es<br/>un comando?}
-    E -- no --> F[Responder E02<br/>y ayuda]
+    E -- no --> F[Responder error<br/>y ayuda]
     E -- sí --> G{¿Autorizado<br/>y válido?}
     G -- no --> H[Responder error<br/>E01, E03 a E08]
     G -- sí --> I[Ejecutar comando] --> J[Responder resultado]
@@ -77,20 +77,20 @@ flowchart LR
 
 ### 2.1 Detección de respuesta a hilo
 
-Un correo es respuesta a un ticket si se cumple al menos una de estas condiciones, en este orden:
+Antes de leer el asunto como comando, el sistema pregunta a los módulos si el correo responde a un hilo que el sistema inició. Hoy lo hace el módulo de tickets, y solo para correos de un solicitante (el personal de plataforma responde con comandos). Un correo es respuesta a un ticket si se cumple una de estas condiciones, en este orden:
 
-1. `In-Reply-To` o alguno de los `References` coincide con `ticket.correo_hilo`.
-2. El asunto contiene un código de ticket existente con el patrón `TCK-\d{7}` (por ejemplo, `Re: [TCK-0000105] No puedo subir mi tarea`).
+1. `In-Reply-To` o alguno de los `References` coincide con `ticket.correo_hilo`. Vale para cualquier remitente, incluso alguien que no es usuario del sistema (un tercero al que se reenvió el correo).
+2. El asunto contiene el código `TCK-\d{7}` de un ticket que existe (por ejemplo, `Re: [TCK-0000105] No puedo subir mi tarea`) y lo escribe el solicitante de ese ticket. Los códigos son consecutivos y fáciles de adivinar, por eso aquí no basta el código.
 
-Si el correo es respuesta, el sistema hace lo siguiente:
+Si el correo es respuesta, el sistema hace lo siguiente, todo en una sola transacción:
 
-1. Guarda un `ticket_mensaje` con `tipo_emisor = 'CLIENTE'` y `canal_origen = 'EMAIL'`. Usa la parte `text/plain` si existe; si no, la HTML sanitizada. Quita el historial citado (líneas que empiezan con `>` y el bloque desde "El … escribió:").
-2. Busca el usuario por `remitente_correo`; si no lo encuentra, `usuario_id` queda NULL (un tercero en el hilo).
-3. Recorre las partes MIME con `Content-Disposition: attachment` (y las imágenes `inline` con nombre) y guarda cada una en `ticket_adjuntos`: archivo con `nombre_almacenado` UUID en `ruta_almacenado`, `nombre_original` del correo y vínculo al `ticket_mensaje` del paso 1 (RN-18, RN-19).
-4. Aplica el cambio de estado: `ESPERANDO_POR_CLIENTE` o `RESUELTO` pasan a `CLIENTE_ESPERANDO_RESPUESTA`; `CERRADO` no cambia y recibe la respuesta automática de ticket cerrado.
-5. Registra el evento en `ticket_historial` solo si el estado cambió (RN-23) y envía la notificación `RESPUESTA_CLIENTE` o `TICKET_REABIERTO` al técnico asignado.
+1. Guarda un `ticket_mensaje` con `tipo_emisor = 'CLIENTE'` y `canal_origen = 'EMAIL'`. Usa la parte `text/plain` si existe; si no, el HTML sin etiquetas. Quita el historial citado (las líneas que empiezan con `>` y todo lo que sigue a "El … escribió:", "On … wrote:" o "-----Original Message-----").
+2. Busca el usuario por `remitente_correo`; si no lo encuentra, `usuario_ci` queda NULL (un tercero en el hilo).
+3. Guarda cada archivo adjunto del correo en la carpeta `PATH_FILE` con un `nombre_almacenado` UUID y lo registra en `ticket_adjuntos`, vinculado al `ticket_mensaje` del paso 1 (RN-18, RN-19). Un archivo mayor que `ADJUNTOS_MAX_MB` responde error y no se guarda nada.
+4. Aplica el cambio de estado: `ESPERANDO_POR_CLIENTE` o `RESUELTO` pasan a `CLIENTE_ESPERANDO_RESPUESTA`; `CERRADO` no cambia, el mensaje se guarda igual y el solicitante recibe un aviso de que el ticket está cerrado.
+5. Registra el evento en `ticket_historial` solo si el estado cambió (RN-23) y guarda la notificación `RESPUESTA_CLIENTE` o `TICKET_REABIERTO` para el técnico asignado y los directores, a quienes además se les envía un correo de aviso aparte, fuera del hilo del ticket.
 
-Todo esto va en una sola transacción: si falla el guardado de un adjunto, no queda un mensaje a medias.
+Si falla el guardado de un adjunto, no queda un mensaje a medias y los archivos ya escritos se borran.
 
 ### 2.2 Detección de comando
 
@@ -101,15 +101,15 @@ Si no es respuesta, el asunto ya decodificado debe ser `HELP[]` o coincidir comp
 3. Los parámetros tienen la sintaxis correcta, están todos los obligatorios y cada valor tiene el tipo declarado.
 4. Se cumplen las reglas de negocio (unicidad, transiciones de estado, RN-xx).
 
-Los adjuntos de un correo-comando solo se guardan cuando el comando los usa (por ejemplo, `INSERT_TICKET_MENSAJE`). Un correo que no es respuesta ni comando recibe una respuesta con el error `E02` y la indicación de usar `HELP[]`.
+Los adjuntos de un correo-comando solo se guardan cuando el comando los usa (`INSERT_TICKET` e `INSERT_TICKET_MENSAJE`). Un asunto que no tiene la forma de un comando responde `E01` con la forma esperada (`COMANDO[clave=valor, ...]` o `HELP[]`), y uno con forma de comando que no existe responde `E02` con la indicación de usar `HELP[]`.
 
 ---
 
 ## 3. Autorización
 
 - El proyecto obtiene el correo de quien envía cada comando o respuesta y lo busca en `usuario.correo`. Para usar cualquier comando, ese usuario debe existir y estar activo (`activo = TRUE`); si no, responde `E06`.
-- Los comandos de gestión solo los ejecuta un DIRECTOR o un TECNICO activo (RN-01), es decir, con `rol.es_interno = TRUE`.
-- Los solicitantes (`rol.es_interno = FALSE`) solo pueden usar `CREATE_INTERACCION`, `VIEW_INTERACCION` e `INSERT_TICKET`, y responder el hilo de su ticket; nunca ven el ticket en la web (RN-02).
+- Los comandos de gestión solo los ejecuta personal de plataforma activo (RN-01), es decir, con `rol.es_interno = TRUE`: un DIRECTOR o un TECNICO según el comando (el catálogo indica cuál). El rol se valida por su código (`DIR`, `TEC`, …) y por su `es_interno`. Las excepciones son `LIST_CATEGORIA` y `LIST_PRIORIDAD`, que son públicos: los puede enviar cualquiera, incluso quien no está registrado.
+- Los solicitantes (`rol.es_interno = FALSE`) solo pueden usar `CREATE_INTERACCION`, `VIEW_INTERACCION` e `INSERT_TICKET` (más los dos comandos públicos), y responder el hilo de su ticket; nunca ven el ticket en la web (RN-02).
 - Ninguna contraseña viaja en el asunto ni en el cuerpo. Un usuario interno creado por comando queda con la contraseña como cadena vacía.
 - En el catálogo, cada comando indica en la columna Rol quién puede ejecutarlo: D = director, T = técnico, "T (propio)" = el técnico solo accede a sus propios datos o a sus tickets asignados.
 
@@ -119,22 +119,22 @@ Los adjuntos de un correo-comando solo se guardan cuando el comando los usa (por
 
 ### 4.1 Formato
 
-Todo comando recibe un correo de respuesta en el mismo hilo (`In-Reply-To` con el `Message-ID` del comando):
+Todo comando recibe un correo de respuesta (con `In-Reply-To` igual al `Message-ID` del comando, salvo el que inicia el hilo de un ticket):
 
-- **Asunto:** `RE: <COMANDO> - OK` o `RE: <COMANDO> - ERROR <código>`.
+- **Asunto:** el título de la respuesta, por ejemplo `Mesa de ayuda - Categoría Creada`, o `Mesa de ayuda - Error E06` cuando falla. Nunca es una copia del comando recibido, porque el comando puede traer datos privados. La excepción es el correo que inicia el hilo de un ticket, cuyo asunto es `[TCK-0000105] <asunto del ticket>`.
 - **Cuerpo de LIST:** tabla HTML con una fila por registro, más el total y la página (`Página 1 de 4, 73 registros`).
-- **Cuerpo de VIEW:** ficha con todos los campos del registro y sus relaciones (por ejemplo, las categorías de un ticket).
+- **Cuerpo de VIEW:** ficha con todos los campos del registro y sus relaciones (por ejemplo, las categorías de un ticket). Cuando hace falta, la ficha va acompañada de una tabla, como la línea de tiempo de un ticket.
 - **Cuerpo de INSERT, UPDATE y DELETE:** el registro resultante y su identificador (`id` o `codigo`).
-- **Archivos:** ningún correo de salida lleva adjuntos; todas las respuestas son texto. Cada archivo guardado en `ticket_adjuntos` se muestra como un enlace a un endpoint de descarga del backend Spring Boot, por ejemplo `GET /api/adjuntos/{nombre_almacenado}`. Como `nombre_almacenado` es un UUID, el enlace no se puede adivinar.
+- **Archivos:** las respuestas son texto, salvo `VIEW_ADJUNTO`, que lleva un solo archivo adjunto del ticket (guardado en la carpeta `PATH_FILE`, con tope de tamaño `ADJUNTOS_MAX_MB`). `VIEW_TICKET` solo lista cada adjunto con su `id`, nombre y tamaño; el archivo se pide con `VIEW_ADJUNTO[id=...]`.
 
 ### 4.2 Códigos de error
 
 | Código | Significado | Ejemplo |
 |---|---|---|
 | E01 | Sintaxis inválida del asunto | Falta el corchete de cierre |
-| E02 | Comando desconocido o correo no reconocido | `LIST_CATEGORIAS[]` |
-| E03 | Falta un parámetro obligatorio | `VIEW_CATEGORIA[]` |
-| E04 | Tipo de dato incorrecto | `id="uno"` |
+| E02 | Comando desconocido | `LIST_CATEGORIAS[]` |
+| E03 | Falta un parámetro obligatorio (o el cuerpo del correo cuando es el mensaje) | `VIEW_CATEGORIA[]` |
+| E04 | Tipo, longitud o formato de dato incorrecto | `id="uno"` |
 | E05 | Parámetro no definido para ese comando | `VIEW_CATEGORIA[id=1, color="rojo"]` |
 | E06 | Remitente no registrado, inactivo o no autorizado | Un técnico ejecuta `INSERT_USUARIO` |
 | E07 | Registro no encontrado | `VIEW_TICKET[codigo="TCK-9999999"]` |
@@ -148,32 +148,31 @@ Todo comando recibe un correo de respuesta en el mismo hilo (`In-Reply-To` con e
 
 ## 5. Cola de reintentos de correos salientes
 
-Todo correo que el sistema no logra enviar (respuesta a un comando, correo del ticket o aviso al solicitante) se guarda en una lista en memoria dentro del proyecto Java, y un hilo lo reintenta mientras el servidor esté levantado. No se crea ninguna tabla. Un fallo de envío nunca deshace lo que ya se grabó: primero se confirma la transacción y después se envía.
+Todo correo que el sistema no logra enviar por un error temporal (respuesta a un comando, correo del ticket o aviso) se guarda en una cola en memoria dentro del proyecto Java, y un hilo la revisa mientras el servidor esté levantado. No se crea ninguna tabla. Un fallo de envío nunca deshace lo que ya se grabó: primero se confirma la transacción y después se envía.
 
-### 5.1 Objeto `CorreoPendiente`
+### 5.1 Qué se guarda de cada correo
 
-| Atributo | Tipo Java | Uso |
-|---|---|---|
-| `destinatario` | `String` | Dirección a la que va el correo. |
-| `asunto` | `String` | Asunto ya armado, con el `codigo` del ticket si corresponde. |
-| `cuerpo` | `String` | Cuerpo del correo. |
-| `messageId` | `String` | `Message-ID` generado antes del primer intento; se conserva en cada reintento para no romper el hilo. |
-| `inReplyTo` | `String` | `ticket.correo_hilo` o el `Message-ID` del comando al que responde; `null` si inicia hilo. |
-| `intentos` | `int` | Intentos realizados. |
-| `proximoIntento` | `LocalDateTime` | Cuándo toca el siguiente intento. |
-| `ultimoError` | `String` | Respuesta del servidor SMTP o excepción del último intento. |
+Cada correo pendiente conserva el `CorreoSaliente` completo, para que el reintento sea idéntico al primer intento:
 
-La lista es un `ConcurrentLinkedQueue<CorreoPendiente>` (o una `List` sincronizada), porque la llenan los hilos que atienden correos y la vacía el hilo de reintentos al mismo tiempo.
+| Dato | Uso |
+|---|---|
+| destinatario, asunto y cuerpo | Lo que se envía. |
+| `enRespuestaA` | El `Message-ID` al que contesta; `null` si inicia hilo. |
+| `idMensaje` | El `Message-ID` propio, cuando debe ser uno conocido de antemano (el hilo de un ticket); se conserva en cada reintento para no romper el hilo. |
+| archivos | Los adjuntos, por su ruta en disco. |
+| intentos y próximo intento | Cuántas veces se intentó y cuándo toca el siguiente. |
+
+La cola es un `ConcurrentLinkedQueue`, porque la llenan los hilos que atienden correos y la vacía el hilo de reintentos al mismo tiempo.
 
 ### 5.2 Funcionamiento
 
-1. Al fallar un envío, el sistema crea el `CorreoPendiente` con `intentos = 1` y lo agrega a la lista.
-2. Un `ScheduledExecutorService` revisa la lista cada 15 segundos y reintenta los que tienen `proximoIntento` vencido.
-3. Si el servidor SMTP acepta el correo (respuesta 250), se quita de la lista.
-4. Si el error es temporal (códigos 4xx o sin conexión), suma un intento y lo vuelve a intentar a los 15 segundos; la espera es siempre la misma, no aumenta con los errores.
-5. Si el error es permanente (códigos 5xx, por ejemplo un buzón que no existe) o llega a 5 intentos, se quita de la lista, se escribe en el log del servidor y se envía la notificación interna `CORREO_FALLIDO` a los directores.
+1. Al fallar un envío por un error temporal, el sistema agrega el correo a la cola con `intentos = 1`.
+2. Un `ScheduledExecutorService` revisa la cola cada 15 segundos y reintenta los que tienen el próximo intento vencido.
+3. Si el servidor acepta el correo, se quita de la cola.
+4. Si el error es temporal (códigos 4xx o sin conexión), suma un intento y vuelve a intentar a los 15 segundos; la espera es siempre la misma.
+5. Si el error es permanente (códigos 5xx, por ejemplo un buzón que no existe) o llega a 5 intentos, se quita de la cola y se escribe en el log. Todavía no se envía el aviso `CORREO_FALLIDO` a los directores.
 
-Si el servidor se reinicia, los correos que seguían en la lista se pierden; los datos del ticket y de los mensajes no, porque ya están en la base. Como `messageId` ya está guardado en `ticket.correo_hilo`, las respuestas del solicitante siguen encontrando su ticket aunque el primer correo salga con retraso.
+Si el servidor se reinicia, los correos que seguían en la cola se pierden; los datos del ticket y de los mensajes no, porque ya están en la base. Como el `Message-ID` del hilo ya está guardado en `ticket.correo_hilo`, las respuestas del solicitante siguen encontrando su ticket aunque el primer correo salga con retraso.
 
 ---
 

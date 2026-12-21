@@ -60,6 +60,11 @@ public class TicketCategoria {
         return Db.consultarUno("SELECT " + COLUMNAS + " FROM ticket_categoria WHERE ticket_codigo = ? AND categoria_id = ?", TicketCategoria::desde, ticketCodigo, categoriaId);
     }
 
+    public static List<TicketCategoria> listarPorTicket(String ticketCodigo) {
+        return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_categoria WHERE ticket_codigo = ? ORDER BY categoria_id",
+                TicketCategoria::desde, ticketCodigo);
+    }
+
     public static List<TicketCategoria> listar() {
         return Db.consultar("SELECT " + COLUMNAS + " FROM ticket_categoria ORDER BY ticket_codigo, categoria_id", TicketCategoria::desde);
     }
